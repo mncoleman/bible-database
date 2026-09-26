@@ -2,7 +2,7 @@
 
 Personal Bible reading tracker. Ported from mybiblelog-nuxt.
 
-Live at https://bible.mncoleman.com — self-hosted on a single Oracle Cloud ARM instance (`161.153.110.196`), no Vercel, no external services. Supabase was fully removed 2026-07-10 (commit `ffe2343`); the app now runs its own auth and talks straight to Postgres.
+Live at https://bible.mncoleman.com — self-hosted on a single Oracle Cloud ARM instance (`161.153.110.196`), no Vercel, no Supabase, no external services. The app runs its own auth and talks straight to Postgres.
 
 ## Tech Stack
 
@@ -50,7 +50,7 @@ Two containers, one compose project: `app` (bible-database-app, port 3001) and `
 - `SESSION_SECRET` — signs the session JWT
 - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OIDC_CLIENT_SECRET`, `AUTH_STATE_SECRET` — Telegram OIDC
 
-No build-time public env vars remain (the old `NEXT_PUBLIC_SUPABASE_*` pair is gone). The Dockerfile sets placeholder `DATABASE_URL`/`SESSION_SECRET` for `next build` only — no connection is opened at build time.
+Optional overrides the code also reads: `NEXT_PUBLIC_SITE_URL` (when set, `publicOrigin()` returns it instead of the forwarded host) and `TELEGRAM_OIDC_REDIRECT_URI` (replaces the derived Telegram callback URL). The Dockerfile sets placeholder `DATABASE_URL`/`SESSION_SECRET` for `next build` only — no connection is opened at build time.
 
 ## Deployment
 
@@ -84,9 +84,9 @@ All self-contained in `src/lib/auth/`:
 - **Passwords** (`password.ts`): bcryptjs, cost 10. The migrated GoTrue `$2a$10$` hashes verify as-is — old passwords survived the Supabase removal.
 - **Server helpers** (`server.ts`): `getSessionUser()` / `requireUser()` read the cookie via `next/headers`.
 - **Login/logout**: `POST /api/auth/login` (dummy-hash compare on unknown email to keep timing flat), `POST /api/auth/logout`.
-- **Middleware** (`src/proxy.ts`): verifies the JWT (edge-safe, `jose` only — never import `pg` here), redirects pages to `/login`, 401s `/api/*`; public prefixes: `/login`, `/signup`, `/api/auth`.
+- **Middleware** (`src/proxy.ts`): verifies the JWT with `jose` only — keep `pg` out of it (see below), redirects pages to `/login`, 401s `/api/*`; public prefixes: `/login`, `/signup`, `/api/auth`.
 
-**Telegram OIDC** as a second method, configured via `oauth.telegram.org` (`src/lib/telegram-oidc.ts` — unchanged protocol). Bot client_id is the numeric prefix of `TELEGRAM_BOT_TOKEN`. Redirect URI is `https://bible.mncoleman.com/api/auth/telegram/callback`. Sign-in mode mints the session JWT directly in the callback; link mode upserts `telegram_identities`.
+**Telegram OIDC** as a second method, configured via `oauth.telegram.org` (`src/lib/telegram-oidc.ts`). Bot client_id is the numeric prefix of `TELEGRAM_BOT_TOKEN`. Redirect URI is `https://bible.mncoleman.com/api/auth/telegram/callback`. Sign-in mode mints the session JWT directly in the callback; link mode upserts `telegram_identities`.
 
 **Public signup is disabled** — the only way to create an account is through an invite link.
 
@@ -135,7 +135,7 @@ src/
 │   ├── login/                    # Email/password + Telegram sign-in
 │   ├── api/                      # Auth + data route handlers (see Data API)
 │   └── sw.ts                     # Serwist service worker source
-├── proxy.ts                       # Session-verify middleware (jose only, edge-safe)
+├── proxy.ts                       # Session-verify proxy (jose only, no DB)
 ├── components/ui/                 # shadcn/ui primitives — DO NOT edit
 ├── hooks/                         # React Query hooks
 └── lib/
@@ -176,7 +176,7 @@ Caddy serves `_next/static/*` with `Cache-Control: public, max-age=31536000, imm
 ## Conventions
 
 - **Tailwind v4 syntax:** `@import "tailwindcss"` + `@theme inline` + `@custom-variant dark` in globals.css. No tailwind.config.
-- **shadcn/ui:** New York style. Add components with `npx shadcn add <component>`. Don't edit files in `src/components/ui/` directly.
+- **shadcn/ui:** New York style. Add components with `npx shadcn add <component>`. Avoid editing `src/components/ui/`, because re-adding a component with `npx shadcn add` replaces local changes. `progress.tsx` and `sonner.tsx` already carry theme edits; re-apply them if you re-add either.
 - **All pages are `"use client"`** — React Query requires client components. (Exception: `/settings/users` and `/signup/[token]` are server components that render client children, since they need server-side admin gates / token validation.)
 - **Verse ranges are always within a single book** — `validateRange()` enforces this.
 - **Total verse count:** 66 books, 1189 chapters, 31,102 verses (NASB).
@@ -196,9 +196,9 @@ Caddy serves `_next/static/*` with `Cache-Control: public, max-age=31536000, imm
 ## Things that bit us once and shouldn't again
 
 - **`url.origin` inside the Docker container resolves to `http://0.0.0.0:3001/...`** — Caddy terminates TLS upstream, so `req.url` is the Node listen address, not the public URL. Use `publicOrigin(request)` from `src/lib/public-origin.ts` for any redirect that leaves our server. Bit us on Telegram OAuth (`redirect_uri required` error from oauth.telegram.org).
-- **`/api/` GET reads must be NetworkFirst in the service worker, never StaleWhileRevalidate** — SWR returns stale cached data instantly after mutations, making optimistic updates revert. Same bug existed with the old `/rest/` Supabase paths.
-- **`@serwist/next` is webpack-only.** Next 16 defaults `next build` to Turbopack which silently produces no `public/sw.js`. `pnpm/npm run build` is pinned to `next build --webpack`. Dev is fine on Turbopack (Serwist disabled there).
+- **`/api/` GET reads must be NetworkFirst in the service worker, never StaleWhileRevalidate** — SWR returns stale cached data instantly after mutations, making optimistic updates revert.
+- **`@serwist/next` is webpack-only.** Next 16 defaults `next build` to Turbopack which silently produces no `public/sw.js`. `npm run build` is pinned to `next build --webpack`. Dev is fine on Turbopack (Serwist disabled there).
 - **Proxy middleware redirects `/sw.js` to `/login`** if you don't explicitly bypass it. The matcher in `src/proxy.ts` excludes `/sw.js`, `/sw.js.map`, `/swe-worker-*.js`. Don't narrow it.
-- **Never import `pg` (or anything touching `src/lib/db.ts`) from `src/proxy.ts`** — middleware runs on the edge runtime; `jose` is fine, `pg` is not.
+- **Keep `pg` (and anything touching `src/lib/db.ts`) out of `src/proxy.ts`.** Next 16 runs the proxy on the Node.js runtime, so it would load, but the proxy runs on every matched request and the session check is a stateless JWT verify by design.
 - **Old migration 005's CHECK constraints were never applied in prod** and live data violates them (`beam_noise_intensity` 1.25 > 1). `db/schema.sql` intentionally omits them — don't "restore" them without cleaning the data first.
 - **The old GoTrue bcrypt hashes are `$2a$10$`** — bcryptjs verifies them natively. If auth is ever swapped again, hashes must carry over the same way.
