@@ -37,7 +37,7 @@ export function SettingsSheet({
   // Warm the form chunk once the browser is idle after hydration so the first
   // open renders instantly (no "Loading..." flash) without it being first-load JS.
   useEffect(() => {
-    const warm = () => void loadSettingsForm();
+    const warm = () => loadSettingsForm().catch(() => {});
     if ("requestIdleCallback" in window) {
       const id = window.requestIdleCallback(warm);
       return () => window.cancelIdleCallback(id);
