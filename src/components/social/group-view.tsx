@@ -3,8 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, UserMinus } from "lucide-react";
+import { ArrowLeft, UserMinus, UserPlus } from "lucide-react";
 import { toast } from "sonner";
+import { Pill } from "@/components/pill";
 import { ConfirmButton } from "@/components/social/confirm-button";
 import { LinkBox } from "@/components/social/link-box";
 import { PersonRow } from "@/components/social/person-row";
@@ -15,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { useGroup, useSocialAction } from "@/hooks/use-social";
 import { inviteUrl } from "@/lib/social/invite";
 import { cycleByKey, shortDate } from "@/lib/plan/plan";
+import { tally } from "@/lib/social/tally";
 import type { GroupDetail, Person } from "@/lib/social/types";
 
 export function GroupView({ id }: { id: string }) {
@@ -53,6 +55,40 @@ function byPlan(people: Person[]): [string, Person[]][] {
   );
 }
 
+const planLabel = (p: Person) =>
+  p.groupPlan ? cycleByKey(p.groupPlan)!.plan.name : p.plan ? "Own plan" : "No plan";
+
+/** Each plan someone here is on, with how many, in the order they're listed. */
+function planFilters(people: Person[]): [string, number][] {
+  const n = new Map<string, number>();
+  for (const [, list] of byPlan(people)) {
+    for (const p of list) n.set(planLabel(p), (n.get(planLabel(p)) ?? 0) + 1);
+  }
+  return [...n];
+}
+
+function FriendAction({ person: p, link }: { person: Person; link?: "friend" | "sent" | "received" }) {
+  const { run, busy } = useSocialAction();
+  if (link === "friend") return <p className="text-xs text-muted-foreground">Friends</p>;
+  if (link === "sent") return <p className="text-xs text-muted-foreground">Friend request sent</p>;
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className="relative z-10"
+      disabled={busy}
+      aria-label={link ? `Accept ${p.name}'s friend request` : `Add ${p.name} as a friend`}
+      onClick={async () => {
+        const done = link ? await run("answer", { user: p.id, accept: true }) : await run("request", { user: p.id });
+        if (done) toast.success(link ? `You and ${p.name} are now friends` : "Request sent");
+      }}
+    >
+      <UserPlus className="h-4 w-4" />
+      {link ? "Accept request" : "Add friend"}
+    </Button>
+  );
+}
+
 function planHeading(key: string) {
   const c = cycleByKey(key);
   if (c) return `${c.plan.name} plan, ${shortDate(c.start)} to ${shortDate(c.end, true)}`;
@@ -63,18 +99,36 @@ function Group({ group: g }: { group: GroupDetail }) {
   const { run, busy } = useSocialAction();
   const router = useRouter();
   const [name, setName] = useState(g.name);
+  const [picked, setPicked] = useState("All");
+  const plans = planFilters(g.people);
+  // Whoever was in it may have changed plans since.
+  const filter = plans.some(([label]) => label === picked) ? picked : "All";
+  const people = filter === "All" ? g.people : g.people.filter((p) => planLabel(p) === filter);
+  const t = tally(people);
   const gone = async (action: string) => {
     if (await run(action, { group: g.id })) router.replace("/friends");
   };
   const stats = [
-    { label: "Members", value: String(g.members) },
-    { label: "On track", value: g.following ? `${g.onTrack} of ${g.following}` : "0" },
-    { label: "Read today", value: String(g.readToday) },
+    { label: "Members", value: String(t.members) },
+    { label: "On track", value: t.following ? `${t.onTrack} of ${t.following}` : "0" },
+    { label: "Read today", value: String(t.readToday) },
   ];
 
   return (
     <>
       <h1 className="text-2xl font-bold text-balance">{g.name}</h1>
+      {plans.length > 1 && (
+        <div role="group" aria-label="Show people by plan" className="flex flex-wrap gap-1.5">
+          <Pill on={filter === "All"} onClick={() => setPicked("All")}>
+            Everyone ({g.people.length})
+          </Pill>
+          {plans.map(([label, n]) => (
+            <Pill key={label} on={filter === label} onClick={() => setPicked(label)}>
+              {label} ({n})
+            </Pill>
+          ))}
+        </div>
+      )}
       <Card>
         <CardContent>
           <dl className="grid grid-cols-3 gap-4 text-center">
@@ -93,11 +147,11 @@ function Group({ group: g }: { group: GroupDetail }) {
           <CardTitle className="text-base">Members</CardTitle>
         </CardHeader>
         <CardContent>
-          {byPlan(g.people).map(([key, people]) => (
+          {byPlan(people).map(([key, list]) => (
             <section key={key} className="mb-6 last:mb-0">
               <h3 className="mb-3 text-sm font-medium text-muted-foreground">{planHeading(key)}</h3>
               <ul className="divide-y">
-                {people.map((p) => (
+                {list.map((p) => (
                   <PersonRow
                     key={p.id}
                     person={p}
@@ -114,7 +168,7 @@ function Group({ group: g }: { group: GroupDetail }) {
                           title={`Remove ${p.name} from the group?`}
                           text={
                             g.isChallenge
-                              ? "They'll stop seeing the group. They can join again while they're in the Telegram group."
+                              ? "They'll stop seeing the group, but they can join again. To keep someone out for good, remove their account on the Users page."
                               : "They'll stop seeing the group. The invite link changes too, so they can't use the old one to come back."
                           }
                           confirm="Remove"
@@ -124,6 +178,7 @@ function Group({ group: g }: { group: GroupDetail }) {
                         </ConfirmButton>
                       ) : null
                     }
+                    below={p.id !== g.me && <FriendAction person={p} link={g.links[p.id]} />}
                   />
                 ))}
               </ul>

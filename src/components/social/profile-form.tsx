@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useSocialAction } from "@/hooks/use-social";
+import { USERNAME_RULE, usernameFrom } from "@/lib/social/username";
 import type { Social } from "@/lib/social/types";
 
 export function ProfileForm({
@@ -19,6 +20,10 @@ export function ProfileForm({
 }) {
   const { run, busy } = useSocialAction();
   const [name, setName] = useState(profile.name ?? profile.suggestedName);
+  const [username, setUsername] = useState(profile.username ?? usernameFrom(profile.name ?? profile.suggestedName));
+  // Follows the name until they type one of their own. Until then the server
+  // picks, adding a number if this one is taken.
+  const [own, setOwn] = useState(!!profile.username);
   const [findable, setFindable] = useState(profile.findable);
   const [shareChapters, setShareChapters] = useState(profile.shareChapters);
 
@@ -27,7 +32,7 @@ export function ProfileForm({
       className="space-y-4"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (await run("profile", { name, findable, shareChapters })) onSaved?.();
+        if (await run("profile", { name, username: own ? username : "", findable, shareChapters })) onSaved?.();
       }}
     >
       <div className="grid gap-2">
@@ -35,12 +40,45 @@ export function ProfileForm({
         <Input
           id="social-name"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            setName(e.target.value);
+            if (!own) setUsername(usernameFrom(e.target.value));
+          }}
           required
           minLength={2}
           maxLength={40}
           autoComplete="name"
         />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="social-username">Username</Label>
+        <div className="relative">
+          <span aria-hidden className="absolute inset-y-0 left-3 flex items-center text-muted-foreground">
+            @
+          </span>
+          <Input
+            id="social-username"
+            className="pl-8"
+            value={username}
+            onChange={(e) => {
+              setOwn(true);
+              setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""));
+            }}
+            required
+            minLength={3}
+            maxLength={20}
+            pattern="[a-z][a-z0-9_]{2,19}"
+            title={USERNAME_RULE}
+            aria-describedby="social-username-help"
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+        </div>
+        <p id="social-username-help" className="text-xs text-muted-foreground">
+          Only you can have this one, so people with the same name can be told apart. {USERNAME_RULE}
+        </p>
       </div>
       <div className="space-y-1">
         <CheckRow
@@ -48,7 +86,7 @@ export function ProfileForm({
           onChange={setShareChapters}
           label="Also show the chapters I read each day"
         />
-        <CheckRow on={findable} onChange={setFindable} label="Let people find me by searching my name" />
+        <CheckRow on={findable} onChange={setFindable} label="Let people find me by searching my name or username" />
       </div>
       <Button type="submit" disabled={busy} className="relative z-10">
         {submit}

@@ -71,6 +71,8 @@ import {
   type PlanConfig,
   type PlanDay,
 } from "@/lib/plan/plan";
+import { readingLink } from "@/lib/bible/bible-apps";
+import { Pill } from "@/components/pill";
 import { standingOf } from "@/lib/plan/status";
 import { cn } from "@/lib/utils";
 
@@ -105,23 +107,6 @@ function saveLocal(v: Local) {
 }
 
 /* ---------- small controls ---------- */
-
-function Pill({ on, className, ...props }: { on: boolean } & React.ComponentProps<"button">) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      className={cn(
-        "relative z-10 rounded-full border px-3 py-1.5 text-sm transition-colors",
-        on
-          ? "border-primary bg-primary text-primary-foreground"
-          : "border-foreground/15 hover:bg-foreground/10",
-        className
-      )}
-      {...props}
-    />
-  );
-}
 
 function Field({ label, guide, children }: { label: string; guide?: string; children: React.ReactNode }) {
   return (
@@ -812,7 +797,7 @@ function DayList({
                       : dayRuns(d).map((r, i) => (
                           <span key={i}>
                             {i > 0 && ", "}
-                            <a href={chapterUrl(r.a)} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">
+                            <a {...readingLink(chapterUrl(r.a))} className="underline-offset-4 hover:underline">
                               {runText(r)}
                             </a>
                           </span>

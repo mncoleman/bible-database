@@ -18,7 +18,7 @@ import { useUserSettings } from "@/hooks/use-user-settings";
 import { LogEntryCard } from "@/components/bible/log-entry-card";
 import { LogEntryForm } from "@/components/forms/log-entry-form";
 import type { LogEntry } from "@/lib/types";
-import type { BibleApp, BibleVersion } from "@/lib/bible/bible-apps";
+import { DEFAULT_BIBLE_APP, type BibleApp, type BibleVersion } from "@/lib/bible/bible-apps";
 import { toast } from "sonner";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -200,7 +200,7 @@ export default function CalendarPage() {
                   entry={entry}
                   onEdit={(e) => setEditingEntry(e)}
                   onDelete={handleDelete}
-                  bibleApp={(settings?.preferred_bible_app as BibleApp) || "BIBLEGATEWAY"}
+                  bibleApp={(settings?.preferred_bible_app as BibleApp) || DEFAULT_BIBLE_APP}
                   bibleVersion={(settings?.preferred_bible_version as BibleVersion) || "NASB2020"}
                 />
               ))}

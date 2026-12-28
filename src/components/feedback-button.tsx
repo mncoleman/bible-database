@@ -5,6 +5,7 @@ import { useState } from "react";
 import { MessageSquarePlus } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { Pill } from "@/components/pill";
 import { Textarea } from "@/components/textarea";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,7 +18,6 @@ import {
 } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { FEEDBACK_KINDS, FEEDBACK_MAX, type FeedbackKind } from "@/lib/feedback-kinds";
-import { cn } from "@/lib/utils";
 
 export function FeedbackButton() {
   const page = usePathname();
@@ -62,18 +62,9 @@ export function FeedbackButton() {
         >
           <div role="group" aria-label="Kind of feedback" className="flex flex-wrap gap-1.5">
             {(Object.keys(FEEDBACK_KINDS) as FeedbackKind[]).map((k) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={kind === k}
-                onClick={() => setKind(k)}
-                className={cn(
-                  "rounded-full border px-3 py-1.5 text-sm transition-colors",
-                  kind === k ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent"
-                )}
-              >
+              <Pill key={k} on={kind === k} onClick={() => setKind(k)}>
                 {FEEDBACK_KINDS[k].label}
-              </button>
+              </Pill>
             ))}
           </div>
           <Textarea

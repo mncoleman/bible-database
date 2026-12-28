@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, ChevronRight, } from "lucide-react";
+import { PreferencesLink } from "@/components/read/preferences-link";
 import { ReferencesToggle } from "@/components/read/references-toggle";
 import { RelatedPassages } from "@/components/read/related-passages";
 import { TranslationPicker } from "@/components/read/translation-picker";
@@ -168,6 +169,7 @@ export async function Chapter({ params, searchParams, inDialog = false }: Chapte
         <Step to={next} dir="next" inDialog={inDialog} />
       </nav>
       <Credits t={t} />
+      {!inDialog && <PreferencesLink />}
     </article>
   );
 }

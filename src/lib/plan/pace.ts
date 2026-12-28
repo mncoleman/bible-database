@@ -1,5 +1,5 @@
 import Bible from "@/lib/bible/bible";
-import { CHAPTERS, buildPlan, chapterRange, fromIso, readChapters, toIso, type PlanConfig } from "./plan";
+import { CHAPTERS, buildPlan, chapterRange, countsFrom, fromIso, readChapters, toIso, type PlanConfig } from "./plan";
 import { readingStatus } from "./status";
 
 type Entry = { date: string; start_verse_id: number; end_verse_id: number };
@@ -85,4 +85,16 @@ export function catchUpChapters(plan: PlanConfig, entries: readonly Entry[], tod
     }
   }
   return out;
+}
+
+/** The dates and daily goal that go with a plan. Worked out from the plan as it
+ *  was set up: one that's been rearranged only holds the days still to come. */
+export function planGoals(config: PlanConfig) {
+  const plan = buildPlan({ ...config, rb: null });
+  const verses = plan.all.reduce((n, x) => n + versesIn(x), 0);
+  return {
+    daily_verse_count_goal: Math.ceil(verses / Math.max(1, plan.days.length)),
+    look_back_date: toIso(countsFrom(config)),
+    goal_end_date: toIso(config.end),
+  };
 }

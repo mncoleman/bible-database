@@ -38,12 +38,13 @@ create table if not exists user_settings (
   daily_verse_count_goal integer not null default 86,
   look_back_date date,
   preferred_bible_version text default 'NASB2020',
-  preferred_bible_app text default 'BIBLEGATEWAY',
+  preferred_bible_app text default 'BIBLETRACKER',
   start_page text default 'today',
   theme text default 'system',
   goal_end_date date,
   guide_done boolean not null default false,
   display_name text,                                         -- NULL = hasn't set up sharing
+  username text constraint user_settings_username_format check (username ~ '^[a-z][a-z0-9_]{2,19}$'),
   findable boolean not null default false,
   share_chapters boolean not null default false,
   timezone text,                                             -- decides when their day starts
@@ -69,6 +70,7 @@ create table if not exists user_settings (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+create unique index if not exists user_settings_username_idx on user_settings (username);
 -- NOTE: the CHECK constraints from old migration 005 are intentionally
 -- absent — they were never applied to production and live data violates
 -- them (e.g. beam_noise_intensity 1.25 > the constraint's max of 1).

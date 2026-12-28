@@ -12,6 +12,7 @@ import {
 } from "@/lib/bible/recommendations";
 import {
   getAppReadingUrl,
+  readingLink,
   type BibleApp,
   type BibleVersion,
 } from "@/lib/bible/bible-apps";
@@ -36,15 +37,7 @@ function SuggestionRow({
 }) {
   const startParsed = Bible.parseVerseId(rec.startVerseId);
 
-  const handleRead = () => {
-    const url = getAppReadingUrl(
-      bibleApp,
-      bibleVersion,
-      startParsed.book,
-      startParsed.chapter
-    );
-    window.open(url, "_blank", "noopener,noreferrer");
-  };
+  const url = getAppReadingUrl(bibleApp, bibleVersion, startParsed.book, startParsed.chapter);
 
   return (
     <div className="flex flex-col justify-center py-2 overflow-hidden">
@@ -55,8 +48,8 @@ function SuggestionRow({
         </p>
       </div>
       <div className="flex gap-2 mt-4">
-        <Button variant="outline" size="lg" className="flex-1 min-w-0 text-base" onClick={handleRead}>
-          Read
+        <Button asChild variant="outline" size="lg" className="flex-1 min-w-0 text-base">
+          <a {...readingLink(url)}>Read</a>
         </Button>
         <Button
           size="lg"

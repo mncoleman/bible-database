@@ -15,10 +15,10 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { socialCall, useSocial, useSocialAction } from "@/hooks/use-social";
 import { inviteUrl } from "@/lib/social/invite";
-import type { Social } from "@/lib/social/types";
+import type { Named, Social } from "@/lib/social/types";
 
 const WHAT_THEY_SEE =
-  "your name, your plan, how much you've read, whether you're on track, and the last day you read";
+  "your name and username, your plan, how much you've read, whether you're on track, and the last day you read";
 
 export default function FriendsPage() {
   const { data, error, refetch } = useSocial();
@@ -74,7 +74,7 @@ function Connected({ data }: { data: Social }) {
             <ul className="divide-y">
               {data.requests.map((r) => (
                 <li key={r.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                  <span className="min-w-0 truncate font-medium">{r.name}</span>
+                  <Who person={r} />
                   <span className="relative z-10 flex shrink-0 gap-2">
                     <Button size="sm" disabled={busy} onClick={() => run("answer", { user: r.id, accept: true })}>
                       Accept
@@ -168,27 +168,19 @@ function Connected({ data }: { data: Social }) {
               <p className="font-medium">{data.challenge.name}</p>
               <p className="text-sm text-muted-foreground">
                 Join to see how everyone in the challenge is doing. They&apos;ll see your progress too.
-                {data.challenge.confirmTelegram && " First, sign in with Telegram once so we can check you're in the group chat."}
+                You don&apos;t need Telegram.
               </p>
-              {data.challenge.confirmTelegram ? (
-                <Button asChild size="sm" className="relative z-10">
-                  <a href="/api/auth/telegram/start?link=1&next=/friends" rel="nofollow">
-                    Confirm with Telegram
-                  </a>
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  className="relative z-10"
-                  disabled={busy}
-                  onClick={async () => {
-                    const g = await run("join-challenge");
-                    if (g) router.push(`/groups/${g.id}`);
-                  }}
-                >
-                  Join the group
-                </Button>
-              )}
+              <Button
+                size="sm"
+                className="relative z-10"
+                disabled={busy}
+                onClick={async () => {
+                  const g = await run("join-challenge");
+                  if (g) router.push(`/groups/${g.id}`);
+                }}
+              >
+                Join the group
+              </Button>
             </div>
           )}
           {data.groups.length > 0 && (
@@ -254,10 +246,17 @@ function Connected({ data }: { data: Social }) {
   );
 }
 
-function Search({ sent }: { sent: { id: string; name: string }[] }) {
+const Who = ({ person: p }: { person: Named }) => (
+  <span className="min-w-0">
+    <span className="block truncate font-medium">{p.name}</span>
+    {p.username && <span className="block truncate text-xs text-muted-foreground">@{p.username}</span>}
+  </span>
+);
+
+function Search({ sent }: { sent: Named[] }) {
   const { run, busy } = useSocialAction();
   const [q, setQ] = useState("");
-  const [found, setFound] = useState<{ id: string; name: string }[] | null>(null);
+  const [found, setFound] = useState<Named[] | null>(null);
   const [searching, setSearching] = useState(false);
 
   return (
@@ -268,7 +267,7 @@ function Search({ sent }: { sent: { id: string; name: string }[] }) {
           e.preventDefault();
           setSearching(true);
           try {
-            setFound(await socialCall<{ id: string; name: string }[]>("search", { q }));
+            setFound(await socialCall<Named[]>("search", { q }));
           } catch (err) {
             toast.error(err instanceof Error ? err.message : "The search didn't work");
           } finally {
@@ -276,7 +275,7 @@ function Search({ sent }: { sent: { id: string; name: string }[] }) {
           }
         }}
       >
-        <Label htmlFor="friend-search">Or search by name</Label>
+        <Label htmlFor="friend-search">Or search by name or username</Label>
         <div className="relative z-10 flex gap-2">
           <Input
             id="friend-search"
@@ -298,7 +297,7 @@ function Search({ sent }: { sent: { id: string; name: string }[] }) {
             <ul className="divide-y">
               {found.map((p) => (
                 <li key={p.id} className="flex items-center justify-between gap-3 py-2">
-                  <span className="min-w-0 truncate">{p.name}</span>
+                  <Who person={p} />
                   <Button
                     size="sm"
                     variant="outline"
@@ -318,12 +317,12 @@ function Search({ sent }: { sent: { id: string; name: string }[] }) {
             </ul>
           ) : (
             <p className="text-sm text-muted-foreground">
-              Nobody found. Only people who chose to be found show up here, so an invite link may work better.
+              Nobody found. Only people who chose to be found show up here, so an invite link may work better. You can also add people from a group you&apos;re both in.
             </p>
           ))}
       </div>
       {sent.length > 0 && (
-        <p className="text-sm text-muted-foreground">Waiting for an answer from {sent.map((s) => s.name).join(", ")}.</p>
+        <p className="text-sm text-muted-foreground">Waiting for an answer from {sent.map((s) => (s.username ? `${s.name} (@${s.username})` : s.name)).join(", ")}.</p>
       )}
     </div>
   );

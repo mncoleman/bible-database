@@ -30,7 +30,7 @@ import { paceFor } from "@/lib/plan/pace";
 import { count, planTitle } from "@/lib/plan/plan";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import type { BibleApp, BibleVersion } from "@/lib/bible/bible-apps";
+import { DEFAULT_BIBLE_APP, type BibleApp, type BibleVersion } from "@/lib/bible/bible-apps";
 
 const versesText = (n: number) => `${n.toLocaleString()} ${n === 1 ? "verse" : "verses"}`;
 
@@ -200,7 +200,7 @@ export default function TodayPage() {
             entry={todayEntries[0]}
             onEdit={(e) => setEditingEntry(e)}
             onDelete={handleDelete}
-            bibleApp={(settings?.preferred_bible_app as BibleApp) || "BIBLEGATEWAY"}
+            bibleApp={(settings?.preferred_bible_app as BibleApp) || DEFAULT_BIBLE_APP}
             bibleVersion={(settings?.preferred_bible_version as BibleVersion) || "NASB2020"}
           />
         ) : (
@@ -208,7 +208,7 @@ export default function TodayPage() {
             entries={todayEntries}
             onEdit={(e) => setEditingEntry(e)}
             onDelete={handleDelete}
-            bibleApp={(settings?.preferred_bible_app as BibleApp) || "BIBLEGATEWAY"}
+            bibleApp={(settings?.preferred_bible_app as BibleApp) || DEFAULT_BIBLE_APP}
             bibleVersion={(settings?.preferred_bible_version as BibleVersion) || "NASB2020"}
           />
         )}
@@ -217,7 +217,7 @@ export default function TodayPage() {
     suggestions: (
       <ReadingSuggestions
         entries={allEntries}
-        bibleApp={(settings?.preferred_bible_app as BibleApp) || "BIBLEGATEWAY"}
+        bibleApp={(settings?.preferred_bible_app as BibleApp) || DEFAULT_BIBLE_APP}
         bibleVersion={(settings?.preferred_bible_version as BibleVersion) || "NASB2020"}
         onLog={handleLogSuggestion}
       />

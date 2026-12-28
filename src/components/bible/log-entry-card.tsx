@@ -1,6 +1,6 @@
 "use client";
 
-import { MoreHorizontal, Pencil, Trash2, ExternalLink } from "lucide-react";
+import { BookOpen, MoreHorizontal, Pencil, Trash2, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import Bible from "@/lib/bible/bible";
 import type { LogEntry } from "@/lib/types";
-import { getAppReadingUrl, type BibleApp, type BibleVersion } from "@/lib/bible/bible-apps";
+import { DEFAULT_BIBLE_APP, readingLink, getAppReadingUrl, type BibleApp, type BibleVersion } from "@/lib/bible/bible-apps";
 
 type Props = {
   entry: LogEntry;
@@ -25,7 +25,7 @@ export function LogEntryCard({
   entry,
   onEdit,
   onDelete,
-  bibleApp = "BIBLEGATEWAY",
+  bibleApp = DEFAULT_BIBLE_APP,
   bibleVersion = "NASB2020",
 }: Props) {
   const rangeDisplay = Bible.displayVerseRange(
@@ -38,15 +38,7 @@ export function LogEntryCard({
   );
   const startParsed = Bible.parseVerseId(entry.start_verse_id);
 
-  const openInBibleApp = () => {
-    const url = getAppReadingUrl(
-      bibleApp,
-      bibleVersion,
-      startParsed.book,
-      startParsed.chapter
-    );
-    window.open(url, "_blank", "noopener,noreferrer");
-  };
+  const url = getAppReadingUrl(bibleApp, bibleVersion, startParsed.book, startParsed.chapter);
 
   return (
     <Card className="p-4">
@@ -58,8 +50,10 @@ export function LogEntryCard({
           </p>
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          <Button variant="ghost" size="icon" onClick={openInBibleApp} aria-label={`Open ${rangeDisplay} in your Bible app`} title="Open in Bible app">
-            <ExternalLink className="h-4 w-4" />
+          <Button asChild variant="ghost" size="icon">
+            <a {...readingLink(url)} aria-label={`Read ${rangeDisplay}`} title="Read">
+              {url.startsWith("/") ? <BookOpen className="h-4 w-4" /> : <ExternalLink className="h-4 w-4" />}
+            </a>
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

@@ -137,6 +137,8 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 
 - `src/lib/social/store.ts` is the only code that reads one person's data for another. It returns people only through an accepted friendship or a shared group, and must never select an email or Telegram username.
 - Everyone shares name, plan, percent, on track or not, and last day read. Chapters only with `share_chapters`; search only finds `findable` people. Nothing is shared before someone sets `display_name`.
+- `username` is unique and only for telling people apart; everything is keyed by `users.id`, so it can change. Never fill it from an email or Telegram username.
+- Any account can join the challenge group. A friend request needs the other person to be `findable` or in a group with you.
 - `src/lib/plan/status.ts` compares words read against words due (days hold very different numbers of chapters), in the reader's own `timezone`.
 - Friend links are hashed, single use, 14 days. Group links are stored readable so the owner can copy them again; removing someone replaces the link. A declined request stays, looks unanswered to the sender, and can't be repeated.
 - The `group_members_gone` trigger deletes empty groups and passes an ownerless one to its longest member.

@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth/server";
-import Bible from "@/lib/bible/bible";
-import { buildPlan, CHAPTERS, countsFrom, parseConfig, toIso } from "@/lib/plan/plan";
+import { planGoals } from "@/lib/plan/pace";
+import { buildPlan, parseConfig } from "@/lib/plan/plan";
 
 export const dynamic = "force-dynamic";
 
@@ -39,10 +39,7 @@ export async function PUT(request: Request) {
       [user.id, JSON.stringify(config)]
     );
     if (body?.setGoal === true) {
-      const verses = plan.all.reduce((s, x) => {
-        const { b, c } = CHAPTERS[x];
-        return s + Bible.getChapterVerseCount(b + 1, c);
-      }, 0);
+      const goals = planGoals(config);
       await client.query(
         `insert into user_settings (user_id, daily_verse_count_goal, look_back_date, goal_end_date)
          values ($1, $2, $3, $4)
@@ -50,7 +47,7 @@ export async function PUT(request: Request) {
            daily_verse_count_goal = excluded.daily_verse_count_goal,
            look_back_date = excluded.look_back_date,
            goal_end_date = excluded.goal_end_date`,
-        [user.id, Math.ceil(verses / plan.days.length), toIso(countsFrom(config)), toIso(config.end)]
+        [user.id, goals.daily_verse_count_goal, goals.look_back_date, goals.goal_end_date]
       );
     }
     await client.query("commit");

@@ -1,3 +1,4 @@
+import { BOOKS, readHref } from "@/lib/read/books";
 import Bible from "./bible";
 
 export const BibleVersions = {
@@ -17,6 +18,7 @@ export const BibleVersions = {
 export type BibleVersion = keyof typeof BibleVersions;
 
 export const BibleApps = {
+  BIBLETRACKER: "BIBLETRACKER",
   YOUVERSIONAPP: "YOUVERSIONAPP",
   BIBLECOM: "BIBLECOM",
   BLUELETTERBIBLE: "BLUELETTERBIBLE",
@@ -25,6 +27,13 @@ export const BibleApps = {
 } as const;
 
 export type BibleApp = keyof typeof BibleApps;
+
+/** Our own reader, unless someone picks another app. */
+export const DEFAULT_BIBLE_APP: BibleApp = "BIBLETRACKER";
+
+/** Our reader opens in place (see ReaderLinks); other apps get a new tab. */
+export const readingLink = (url: string) =>
+  url.startsWith("/") ? { href: url } : { href: url, target: "_blank", rel: "noopener noreferrer" };
 
 const OSIS: Record<string, string> = {
   Judges: "JDG",
@@ -132,6 +141,8 @@ export const getAppReadingUrl = (
   const bookOsisCode = getOsisCode(bookName);
 
   switch (app) {
+    case BibleApps.BIBLETRACKER:
+      return readHref({ book: BOOKS[bookIndex - 1].id, chapter: chapterIndex });
     case BibleApps.YOUVERSIONAPP: {
       // On mobile, use app URL scheme; on desktop, use Bible.com website
       if (isMobileDevice()) {
@@ -179,6 +190,7 @@ export const bibleVersionLabels: Record<BibleVersion, string> = {
 };
 
 export const bibleAppLabels: Record<BibleApp, string> = {
+  BIBLETRACKER: "Bible Tracker (this site)",
   YOUVERSIONAPP: "YouVersion App",
   BIBLECOM: "Bible.com",
   BLUELETTERBIBLE: "Blue Letter Bible",

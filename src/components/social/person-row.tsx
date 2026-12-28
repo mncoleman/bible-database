@@ -31,6 +31,7 @@ export function PersonRow({
   details = false,
   showPlan = details,
   action,
+  below,
 }: {
   person: Person;
   you?: boolean;
@@ -38,6 +39,7 @@ export function PersonRow({
   details?: boolean;
   showPlan?: boolean;
   action?: React.ReactNode;
+  below?: React.ReactNode;
 }) {
   const s = standing(p);
   const last = p.readToday ? "Read today" : p.lastRead ? `Last read ${day(p.lastRead)}` : "Nothing logged yet";
@@ -49,6 +51,7 @@ export function PersonRow({
             {p.name}
             {you && <span className="font-normal text-muted-foreground"> (you)</span>}
           </p>
+          {details && p.username && <p className="text-xs break-all text-muted-foreground">@{p.username}</p>}
           <p className="text-xs text-muted-foreground">
             {showPlan && p.plan ? `${p.plan}. ${last}` : last}
           </p>
@@ -81,6 +84,7 @@ export function PersonRow({
           )}
         </details>
       )}
+      {below}
     </li>
   );
 }

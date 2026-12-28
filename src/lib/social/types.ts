@@ -3,10 +3,14 @@ import type { ReadingStatus } from "@/lib/plan/status";
 export type Person = ReadingStatus & {
   id: string;
   name: string;
+  username: string | null;
   readToday: boolean;
   /** What they read on each of the last seven days, if they share it. */
   chapters: { date: string; text: string }[] | null;
 };
+
+/** Someone in a list, without their progress. */
+export type Named = { id: string; name: string; username: string | null };
 
 export type GroupSummary = {
   id: string;
@@ -28,17 +32,25 @@ export type Notice = {
 };
 
 export type Social = {
-  profile: { name: string | null; suggestedName: string; findable: boolean; shareChapters: boolean };
+  profile: {
+    name: string | null;
+    suggestedName: string;
+    username: string | null;
+    findable: boolean;
+    shareChapters: boolean;
+  };
   friends: Person[];
-  requests: { id: string; name: string }[];
-  sent: { id: string; name: string }[];
+  requests: Named[];
+  sent: Named[];
   groups: GroupSummary[];
-  /** The challenge group, when this person could join and hasn't. */
-  challenge: { id: string; name: string; confirmTelegram: boolean } | null;
+  /** The challenge group, until they join it. */
+  challenge: { id: string; name: string } | null;
 };
 
 export type GroupDetail = GroupSummary & {
   people: Person[];
+  /** How I'm connected to the others, by id. Missing means not at all. */
+  links: Record<string, "friend" | "sent" | "received">;
   me: string;
   isOwner: boolean;
   canRemove: boolean;

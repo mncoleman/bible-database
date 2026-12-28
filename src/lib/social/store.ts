@@ -1,13 +1,14 @@
 import "server-only";
 import { createHash, randomBytes } from "crypto";
 import type { PoolClient } from "pg";
-import { isGroupMember } from "@/lib/auth/telegram-members";
 import { db } from "@/lib/db";
 import Bible from "@/lib/bible/bible";
 import { countsFrom, parseConfig, toIso } from "@/lib/plan/plan";
 import { readingStatus, todayIn } from "@/lib/plan/status";
 import { cleanText } from "@/lib/public-forms";
-import type { GroupDetail, GroupSummary, InvitePreview, Notice, Person, Social } from "@/lib/social/types";
+import { tally } from "@/lib/social/tally";
+import type { GroupDetail, GroupSummary, InvitePreview, Named, Notice, Person, Social } from "@/lib/social/types";
+import { USERNAME, USERNAME_RULE, usernameFrom } from "@/lib/social/username";
 
 // Nothing here may select an email address or Telegram username: what these
 // functions return is shown to other people.
@@ -35,12 +36,13 @@ async function peopleById(ids: string[]): Promise<Person[]> {
   const { rows: people } = await db.query<{
     id: string;
     name: string;
+    username: string | null;
     timezone: string | null;
     share_chapters: boolean;
     look_back_date: string | null;
     config: unknown;
   }>(
-    `select u.id, s.display_name as name, s.timezone, s.share_chapters, s.look_back_date, p.config
+    `select u.id, s.display_name as name, s.username, s.timezone, s.share_chapters, s.look_back_date, p.config
      from users u
      join user_settings s on s.user_id = u.id
      left join reading_plans p on p.user_id = u.id
@@ -80,6 +82,7 @@ async function peopleById(ids: string[]): Promise<Person[]> {
         return {
           id: p.id,
           name: p.name,
+          username: p.username,
           ...status,
           readToday: status.lastRead === toIso(today),
           chapters: p.share_chapters ? recent(mine, today) : null,
@@ -115,13 +118,12 @@ const summarize = (g: { id: string; name: string; is_challenge: boolean }, peopl
   id: g.id,
   name: g.name,
   isChallenge: g.is_challenge,
-  members: people.length,
-  following: people.filter((p) => p.state === "on-track" || p.state === "ahead" || p.state === "behind").length,
-  onTrack: people.filter((p) => p.state === "on-track" || p.state === "ahead").length,
-  readToday: people.filter((p) => p.readToday).length,
+  ...tally(people),
 });
 
 /* ---------- reading ---------- */
+
+const named = ({ id, name, username }: Named): Named => ({ id, name, username });
 
 export async function getSocial(me: string): Promise<Social | null> {
   const { rows } = await db.query<{
@@ -129,13 +131,10 @@ export async function getSocial(me: string): Promise<Social | null> {
     display_name: string | null;
     findable: boolean | null;
     share_chapters: boolean | null;
-    telegram: boolean;
-    in_chat_known: boolean;
+    username: string | null;
   }>(
     `select case when not exists (select 1 from telegram_identities t
-                where t.user_id = u.id and t.telegram_username = u.name) then u.name end as account_name, s.display_name, s.findable, s.share_chapters,
-            exists (select 1 from telegram_identities t where t.user_id = u.id) as telegram,
-            exists (select 1 from telegram_identities t where t.user_id = u.id and t.chat_user_id is not null) as in_chat_known
+                where t.user_id = u.id and t.telegram_username = u.name) then u.name end as account_name, s.display_name, s.username, s.findable, s.share_chapters
      from users u left join user_settings s on s.user_id = u.id where u.id = $1`,
     [me]
   );
@@ -144,8 +143,8 @@ export async function getSocial(me: string): Promise<Social | null> {
   const r = rows[0];
 
   const [{ rows: links }, { rows: memberships }, { rows: challenge }] = await Promise.all([
-    db.query<{ id: string; name: string; status: string; requested_by: string }>(
-      `select u.id, s.display_name as name, f.status, f.requested_by
+    db.query<Named & { status: string; requested_by: string }>(
+      `select u.id, s.display_name as name, s.username, f.status, f.requested_by
        from friendships f
        join users u on u.id = case when f.user_a = $1 then f.user_b else f.user_a end
        join user_settings s on s.user_id = u.id and s.display_name is not null
@@ -173,20 +172,19 @@ export async function getSocial(me: string): Promise<Social | null> {
     profile: {
       name: r.display_name,
       suggestedName: cleanName(r.account_name),
+      username: r.username,
       findable: r.findable ?? false,
       shareChapters: r.share_chapters ?? false,
     },
     friends: all.filter((p) => isFriend.has(p.id)),
-    requests: links.filter((l) => l.status === "pending" && l.requested_by !== me).map(({ id, name }) => ({ id, name })),
+    requests: links.filter((l) => l.status === "pending" && l.requested_by !== me).map(named),
     // A declined request looks the same as one nobody has answered.
-    sent: links.filter((l) => l.status !== "accepted" && l.requested_by === me).map(({ id, name }) => ({ id, name })),
+    sent: links.filter((l) => l.status !== "accepted" && l.requested_by === me).map(named),
     groups: memberships.map((g) => {
       const inGroup = new Set(g.people);
       return summarize(g, all.filter((p) => inGroup.has(p.id)));
     }),
-    challenge: r.telegram && challenge[0] && !memberships.some((g) => g.is_challenge)
-      ? { ...challenge[0], confirmTelegram: !r.in_chat_known }
-      : null,
+    challenge: memberships.some((g) => g.is_challenge) ? null : (challenge[0] ?? null),
   };
 }
 
@@ -208,11 +206,24 @@ export async function getGroup(me: string, id: string, isAdmin: boolean): Promis
   );
   const g = rows[0];
   if (!g) return null;
-  const people = await peopleById(g.people);
+  const [people, { rows: links }] = await Promise.all([
+    peopleById(g.people),
+    // A declined request still looks sent to whoever asked, and like nothing to
+    // whoever declined it.
+    db.query<{ other: string; link: "friend" | "sent" | "received" }>(
+      `select case when user_a = $1 then user_b else user_a end as other,
+              case when status = 'accepted' then 'friend' when requested_by = $1 then 'sent' else 'received' end as link
+       from friendships
+       where $1 in (user_a, user_b) and (status <> 'declined' or requested_by = $1)
+         and case when user_a = $1 then user_b else user_a end = any($2::uuid[])`,
+      [me, g.people]
+    ),
+  ]);
   const isOwner = g.owner_id === me;
   return {
     ...summarize(g, people),
     people,
+    links: Object.fromEntries(links.map((l) => [l.other, l.link])),
     me,
     isOwner,
     canRemove: isOwner || (g.is_challenge && isAdmin),
@@ -279,15 +290,39 @@ export function cleanName(v: unknown): string {
   return name.includes("@") || !/[\p{L}\p{N}]/u.test(name) ? "" : name;
 }
 
-export async function saveProfile(me: string, v: { name: unknown; findable: unknown; shareChapters: unknown }) {
+export async function saveProfile(me: string, v: { name: unknown; username: unknown; findable: unknown; shareChapters: unknown }) {
   const name = cleanName(v.name);
   if (name.length < 2) throw new SocialError("Enter the name you want others to see, not an email address.");
-  await db.query(
-    `insert into user_settings (user_id, display_name, findable, share_chapters) values ($1, $2, $3, $4)
-     on conflict (user_id) do update set
-       display_name = excluded.display_name, findable = excluded.findable, share_chapters = excluded.share_chapters`,
-    [me, name, v.findable === true, v.shareChapters === true]
+  const username = typeof v.username === "string" ? v.username.trim().replace(/^@/, "").toLowerCase() : "";
+  if (username && !USERNAME.test(username)) throw new SocialError(`That username won't work. ${USERNAME_RULE}`);
+  try {
+    await db.query(
+      // Left blank, they keep the one they have.
+      `insert into user_settings (user_id, display_name, findable, share_chapters, username) values ($1, $2, $3, $4, $5)
+       on conflict (user_id) do update set
+         display_name = excluded.display_name, findable = excluded.findable, share_chapters = excluded.share_chapters,
+         username = case when $6 then excluded.username else coalesce(user_settings.username, excluded.username) end`,
+      [me, name, v.findable === true, v.shareChapters === true, username || (await freeUsername(name)), !!username]
+    );
+  } catch (e) {
+    if ((e as { constraint?: string }).constraint === "user_settings_username_idx") {
+      throw new SocialError("That username is taken. Try another.", 409);
+    }
+    throw e;
+  }
+}
+
+async function freeUsername(name: string) {
+  const base = usernameFrom(name);
+  const { rows } = await db.query<{ username: string }>(
+    "select username from user_settings where username ~ ('^' || $1 || '[0-9]*$')",
+    [base]
   );
+  const taken = new Set(rows.map((r) => r.username));
+  for (let n = 1; ; n++) {
+    const next = n === 1 ? base : `${base}${n}`;
+    if (!taken.has(next)) return next;
+  }
 }
 
 /** Everything that shows someone to others needs a name they picked. */
@@ -298,12 +333,12 @@ export async function requireProfile(me: string) {
 
 /* ---------- friends ---------- */
 
-export async function search(me: string, q: unknown): Promise<{ id: string; name: string }[]> {
-  const text = cleanText(typeof q === "string" ? q.normalize("NFKC") : q, 40);
+export async function search(me: string, q: unknown): Promise<Named[]> {
+  const text = cleanText(typeof q === "string" ? q.normalize("NFKC") : q, 40).replace(/^@/, "");
   if (text.length < 3) throw new SocialError("Type at least three letters.");
-  const { rows } = await db.query<{ id: string; name: string }>(
-    `select u.id, s.display_name as name from user_settings s join users u on u.id = s.user_id
-     where s.findable and s.display_name ilike $2 and u.id <> $1
+  const { rows } = await db.query<Named>(
+    `select u.id, s.display_name as name, s.username from user_settings s join users u on u.id = s.user_id
+     where s.findable and (s.display_name ilike $2 or s.username ilike $2) and u.id <> $1
        and not exists (select 1 from friendships f
          where f.user_a = least(u.id, $1::uuid) and f.user_b = greatest(u.id, $1::uuid)
            and (f.status = 'accepted' or f.requested_by = $1))
@@ -314,8 +349,15 @@ export async function search(me: string, q: unknown): Promise<{ id: string; name
 }
 
 export async function requestFriend(me: string, other: string) {
-  const { rows } = await db.query("select 1 from user_settings where user_id = $1 and findable and display_name is not null", [other]);
-  if (!rows[0] || other === me) throw new SocialError("That person can't be added by search. Send them an invite link instead.");
+  // Being in a group together is enough: they already see each other there.
+  const { rows } = await db.query(
+    `select 1 from user_settings s where s.user_id = $1 and s.display_name is not null
+       and (s.findable or exists (
+         select 1 from group_members a join group_members b on b.group_id = a.group_id
+         where a.user_id = $1 and b.user_id = $2))`,
+    [other, me]
+  );
+  if (!rows[0] || other === me) throw new SocialError("That person can't be added this way. Send them an invite link instead.");
   const [a, b] = pair(me, other);
   // If they had already asked me, asking back is a yes.
   await db.query(
@@ -463,16 +505,11 @@ async function join(me: string, group: string, token?: string) {
   });
 }
 
+/** Open to every account: each one was already let in, by the Telegram group,
+ *  an approved request or an invite. */
 export async function joinChallenge(me: string): Promise<string> {
-  const { rows } = await db.query<{ id: string; chat_user_id: string | null }>(
-    `select g.id, t.chat_user_id from groups g join telegram_identities t on t.user_id = $1 where g.is_challenge`,
-    [me]
-  );
-  if (!rows[0]) throw new SocialError("Link Telegram in Settings to join this group.", 403);
-  if (!rows[0].chat_user_id) throw new SocialError("Confirm with Telegram first.", 403);
-  const inChat = await isGroupMember(rows[0].chat_user_id).catch(() => null);
-  if (inChat === null) throw new SocialError("Couldn't check with Telegram just now. Please try again.", 503);
-  if (!inChat) throw new SocialError("Join the Telegram group first, then try again.", 403);
+  const { rows } = await db.query<{ id: string }>("select id from groups where is_challenge");
+  if (!rows[0]) throw new SocialError("That group no longer exists.", 404);
   await join(me, rows[0].id);
   return rows[0].id;
 }
@@ -543,7 +580,7 @@ export async function removeMember(me: string, group: string, member: string, is
 }
 
 /** Moves friends and groups when two accounts turn out to be the same person. */
-export async function moveSocial(client: { query: (q: string, v: unknown[]) => Promise<unknown> }, from: string, to: string) {
+export async function moveSocial(client: PoolClient, from: string, to: string) {
   await client.query(
     `insert into group_members (group_id, user_id, joined_at)
      select group_id, $2, joined_at from group_members where user_id = $1 on conflict do nothing`,
@@ -560,12 +597,19 @@ export async function moveSocial(client: { query: (q: string, v: unknown[]) => P
      on conflict do nothing`,
     [from, to]
   );
+  // Only the names: being found and sharing chapters are chosen per account.
+  const { rows } = await client.query<{ display_name: string; username: string | null }>(
+    "select display_name, username from user_settings where user_id = $1 and display_name is not null",
+    [from]
+  );
+  if (!rows[0]) return;
+  // Let go of the username first, because no two rows may hold the same one.
+  await client.query("update user_settings set username = null where user_id = $1", [from]);
   await client.query(
-    // Only the name: being found and sharing chapters are chosen per account.
-    `insert into user_settings (user_id, display_name)
-     select $2, display_name from user_settings where user_id = $1 and display_name is not null
-     on conflict (user_id) do update set display_name = excluded.display_name
-       where user_settings.display_name is null`,
-    [from, to]
+    `insert into user_settings (user_id, display_name, username) values ($1, $2, $3)
+     on conflict (user_id) do update set
+       display_name = coalesce(user_settings.display_name, excluded.display_name),
+       username = coalesce(user_settings.username, excluded.username)`,
+    [to, rows[0].display_name, rows[0].username]
   );
 }

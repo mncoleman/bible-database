@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { format, addDays, differenceInCalendarDays, parseISO } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,9 +18,13 @@ import { showGuide } from "@/components/guide";
 import { ColorPicker } from "@/components/color-picker";
 import { useUserSettings, useUpdateUserSettings } from "@/hooks/use-user-settings";
 import { useLogEntries } from "@/hooks/use-log-entries";
+import { useReadingPlan } from "@/hooks/use-reading-plan";
+import { planGoals } from "@/lib/plan/pace";
+import { fromIso, inGroupPlan, planTitle, shortDate } from "@/lib/plan/plan";
 import {
   BibleVersions,
   BibleApps,
+  DEFAULT_BIBLE_APP,
   bibleVersionLabels,
   bibleAppLabels,
   type BibleVersion,
@@ -45,9 +49,26 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
 
   const [dailyGoal, setDailyGoal] = useState(String(settings.daily_verse_count_goal));
   const [bibleVersion, setBibleVersion] = useState(settings.preferred_bible_version);
-  const [bibleApp, setBibleApp] = useState(settings.preferred_bible_app);
+  const [bibleApp, setBibleApp] = useState(settings.preferred_bible_app || DEFAULT_BIBLE_APP);
   const [lookBackDate, setLookBackDate] = useState(settings.look_back_date || "");
   const [goalEndDate, setGoalEndDate] = useState(settings.goal_end_date || "");
+
+  const { data: plan } = useReadingPlan();
+  const goals = plan ? planGoals(plan) : null;
+  const matchesPlan =
+    !!goals &&
+    dailyGoal === String(goals.daily_verse_count_goal) &&
+    lookBackDate === goals.look_back_date &&
+    goalEndDate === goals.goal_end_date;
+
+  // The reader links straight to these. Done once the plan above has loaded,
+  // because it pushes them down.
+  const planLoaded = plan !== undefined;
+  useEffect(() => {
+    if (planLoaded && window.location.hash === "#bible-preferences") {
+      document.getElementById("bible-preferences")?.scrollIntoView({ block: "center" });
+    }
+  }, [planLoaded]);
 
   const TOTAL_VERSES = 31102;
 
@@ -157,6 +178,44 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
               <CardTitle className="text-base">Reading Plan</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
+              {plan !== undefined && (
+                <div className="space-y-3 rounded-lg border p-4 text-sm">
+                  <div className="space-y-1">
+                    <p className="font-medium">
+                      {!plan
+                        ? "You're not on a plan"
+                        : inGroupPlan(plan)
+                          ? `You're on the ${planTitle(plan)}`
+                          : `You're on your ${planTitle(plan).replace("Own", "own")}`}
+                    </p>
+                    <p className="text-muted-foreground">
+                      {matchesPlan
+                        ? "The numbers below come from it."
+                        : goals
+                          ? `The numbers below are your own. The plan's are ${goals.daily_verse_count_goal} verses a day, ${shortDate(fromIso(goals.look_back_date)!, true)} to ${shortDate(fromIso(goals.goal_end_date)!, true)}.`
+                          : "The numbers below are your own."}
+                    </p>
+                  </div>
+                  <div className="relative z-10 flex flex-wrap gap-2">
+                    {goals && !matchesPlan && (
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setDailyGoal(String(goals.daily_verse_count_goal));
+                          setLookBackDate(goals.look_back_date);
+                          setGoalEndDate(goals.goal_end_date);
+                          autosave(goals);
+                        }}
+                      >
+                        Use the plan&apos;s numbers
+                      </Button>
+                    )}
+                    <Button asChild size="sm" variant="outline">
+                      <Link href="/plan">{plan ? "See the plan" : "Choose a plan"}</Link>
+                    </Button>
+                  </div>
+                </div>
+              )}
               <div className="grid gap-2">
                 <Label htmlFor="dailyGoal">Verses per day</Label>
                 <Input
@@ -255,31 +314,13 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
             </CardContent>
           </Card>
 
-          <Card>
+          <Card id="bible-preferences">
             <CardHeader>
               <CardTitle className="text-base">Bible Preferences</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-2">
-                <Label htmlFor="bibleVersion">Bible Version</Label>
-                <Select value={bibleVersion} onValueChange={(v) => {
-                  setBibleVersion(v);
-                  autosave({ preferred_bible_version: v });
-                }}>
-                  <SelectTrigger id="bibleVersion">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {Object.keys(BibleVersions).map((key) => (
-                      <SelectItem key={key} value={key}>
-                        {bibleVersionLabels[key as BibleVersion]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="bibleApp">Bible App</Label>
+                <Label htmlFor="bibleApp">Open chapters in</Label>
                 <Select value={bibleApp} onValueChange={(v) => {
                   setBibleApp(v);
                   autosave({ preferred_bible_app: v });
@@ -296,6 +337,30 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
                   </SelectContent>
                 </Select>
               </div>
+              {bibleApp === "BIBLETRACKER" ? (
+                <p className="text-sm text-muted-foreground">
+                  Choose a translation at the top of any chapter. It&apos;s remembered on this device.
+                </p>
+              ) : (
+                <div className="grid gap-2">
+                  <Label htmlFor="bibleVersion">Bible Version</Label>
+                  <Select value={bibleVersion} onValueChange={(v) => {
+                    setBibleVersion(v);
+                    autosave({ preferred_bible_version: v });
+                  }}>
+                    <SelectTrigger id="bibleVersion">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.keys(BibleVersions).map((key) => (
+                        <SelectItem key={key} value={key}>
+                          {bibleVersionLabels[key as BibleVersion]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
             </CardContent>
           </Card>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { readingLink } from "@/lib/bible/bible-apps";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -68,9 +69,7 @@ export function DayCardBody({
                 {list.map((x) => (
                   <a
                     key={x}
-                    href={chapterUrl(x)}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    {...readingLink(chapterUrl(x))}
                     aria-label={`Read ${runText({ a: x, z: x })}`}
                     className={`relative z-10 flex h-9 min-w-9 items-center justify-center rounded-md border px-2 text-sm tabular-nums transition-colors ${
                       read.has(x)
