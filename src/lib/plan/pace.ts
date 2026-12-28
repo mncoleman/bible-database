@@ -1,5 +1,5 @@
 import Bible from "@/lib/bible/bible";
-import { CHAPTERS, buildPlan, chapterRange, countsFrom, fromIso, readChapters, toIso, type PlanConfig } from "./plan";
+import { CHAPTERS, buildPlan, chapterRange, countsFrom, fromIso, readChapters, toIso, type PlanConfig, type PlanDay } from "./plan";
 import { readingStatus } from "./status";
 
 type Entry = { date: string; start_verse_id: number; end_verse_id: number };
@@ -16,6 +16,9 @@ export type Pace = {
 };
 
 const versesIn = (x: number) => Bible.getChapterVerseCount(CHAPTERS[x].b + 1, CHAPTERS[x].c);
+
+/** Everything a day asks for, with a chapter counted once. */
+export const dayVerses = (d: PlanDay) => [...new Set([...d.ch, ...d.extra])].reduce((n, x) => n + versesIn(x), 0);
 
 /** How someone is doing against their finish date: by the days of their saved
  *  plan if they have one, otherwise by verses against the whole Bible. */

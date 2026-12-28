@@ -14,6 +14,7 @@ import {
   useDeleteLogEntry,
 } from "@/hooks/use-log-entries";
 import { useDateVerseCounts } from "@/hooks/use-date-verse-counts";
+import { useDayGoals } from "@/hooks/use-day-goals";
 import { useUserSettings } from "@/hooks/use-user-settings";
 import { LogEntryCard } from "@/components/bible/log-entry-card";
 import { LogEntryForm } from "@/components/forms/log-entry-form";
@@ -32,7 +33,7 @@ export default function CalendarPage() {
   const { data: entries = [] } = useLogEntries();
   const { data: settings } = useUserSettings();
   const verseCounts = useDateVerseCounts(entries);
-  const dailyGoal = settings?.daily_verse_count_goal ?? 86;
+  const goals = useDayGoals();
 
   const { data: selectedDateEntries = [] } = useLogEntriesByDate(
     selectedDate || ""
@@ -137,10 +138,11 @@ export default function CalendarPage() {
           const dateStr = format(day, "yyyy-MM-dd");
           const count = verseCounts[dateStr] || 0;
           const isSelected = selectedDate === dateStr;
+          const dailyGoal = goals.on(dateStr);
           const goalMet = count >= dailyGoal;
           const hasReading = count > 0;
 
-          const pct = dailyGoal > 0 ? Math.min(count / dailyGoal, 1) : 0;
+          const pct = Math.min(count / dailyGoal, 1);
 
           return (
             <button
@@ -189,8 +191,7 @@ export default function CalendarPage() {
             </Button>
           </div>
           <p className="text-sm text-muted-foreground mb-3">
-            {verseCounts[selectedDate] || 0} verses read
-            {dailyGoal > 0 && ` / ${dailyGoal} goal`}
+            {verseCounts[selectedDate] || 0} verses read / {goals.on(selectedDate)} goal
           </p>
           {selectedDateEntries.length > 0 ? (
             <div className="space-y-2">

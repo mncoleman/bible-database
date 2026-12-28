@@ -113,9 +113,9 @@ const TOOLS: Resource[] = [
 
 function ResourceList({ items }: { items: Resource[] }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {items.map((r) => (
-        <Card key={r.name} className={r.differences && "sm:col-span-2"}>
+        <Card key={r.name} className={r.differences && "sm:col-span-2 lg:col-span-3"}>
           <CardContent className="flex h-full flex-col gap-2">
             <h4 className="font-semibold">{r.name}</h4>
             <p className="text-sm text-muted-foreground">{r.about}</p>
@@ -152,7 +152,7 @@ function ResourceList({ items }: { items: Resource[] }) {
 
 export default function ResourcesPage() {
   return (
-    <div className="mx-auto max-w-3xl space-y-10">
+    <div className="space-y-10">
       <section className="space-y-4">
         <h1 className="text-3xl font-bold tracking-tight text-balance">The Bible Reading Challenge</h1>
         <p className="max-w-prose text-muted-foreground">
@@ -190,7 +190,7 @@ export default function ResourcesPage() {
               If you&apos;re in the Telegram group, sign in with Telegram and you get one right away.
               Otherwise, request one with your email and I&apos;ll approve it.
             </p>
-            <dl className="grid gap-x-8 gap-y-5 text-sm sm:grid-cols-2">
+            <dl className="grid gap-x-8 gap-y-5 text-sm sm:grid-cols-2 lg:grid-cols-4">
               {TRACKER.map((t) => (
                 <div key={t.name} className="space-y-1">
                   <dt className="font-semibold">{t.name}</dt>

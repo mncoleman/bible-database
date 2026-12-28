@@ -22,7 +22,7 @@ import type { GroupDetail, Person } from "@/lib/social/types";
 export function GroupView({ id }: { id: string }) {
   const { data, error } = useGroup(id);
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="space-y-6">
       <Button asChild variant="ghost" size="sm" className="-ml-2">
         <Link href="/groups">
           <ArrowLeft className="h-4 w-4" />

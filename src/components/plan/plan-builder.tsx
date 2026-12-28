@@ -71,6 +71,7 @@ import {
   type PlanConfig,
   type PlanDay,
 } from "@/lib/plan/plan";
+import { MonthRail, monthKey } from "@/components/plan/month-rail";
 import { readingLink } from "@/lib/bible/bible-apps";
 import { Pill } from "@/components/pill";
 import { standingOf } from "@/lib/plan/status";
@@ -479,6 +480,7 @@ function Builder({
                 </div>
               </div>
 
+              <MonthRail key={view} days={days} today={today} read={read} />
               {view === "list" ? (
                 <DayList
                   days={days}
@@ -766,7 +768,7 @@ function DayList({
   return (
     <div className="space-y-6">
       {[...months].map(([name, list]) => (
-        <section key={name}>
+        <section key={name} data-month={monthKey(list[0].d)}>
           <h3 className="mb-1 font-semibold">{name}</h3>
           <ul className="divide-y divide-foreground/10">
             {list.map((d) => {
@@ -838,7 +840,7 @@ function MonthGrid({
         const first = dayNumber(y, m, 1);
         const length = dayNumber(y, m + 1, 0) - first + 1;
         return (
-          <section key={k}>
+          <section key={k} data-month={days.some((d) => monthKey(d.d) === k) ? k : undefined}>
             <h3 className="mb-2 font-semibold">{MONTHS[m]} {y}</h3>
             <div className="grid grid-cols-7 gap-1">
               {WEEKDAYS.map((w) => (

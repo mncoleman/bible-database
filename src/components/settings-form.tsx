@@ -192,6 +192,11 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
                           ? `The numbers below are your own. The plan's are ${goals.daily_verse_count_goal} verses a day, ${shortDate(fromIso(goals.look_back_date)!, true)} to ${shortDate(fromIso(goals.goal_end_date)!, true)}.`
                           : "The numbers below are your own."}
                     </p>
+                    {plan && (
+                      <p className="text-muted-foreground">
+                        Your goal for each day is the number of verses in that day&apos;s reading.
+                      </p>
+                    )}
                   </div>
                   <div className="relative z-10 flex flex-wrap gap-2">
                     {goals && !matchesPlan && (

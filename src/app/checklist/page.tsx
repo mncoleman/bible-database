@@ -20,6 +20,7 @@ import {
   useCreateLogEntry,
   useDeleteLogEntry,
 } from "@/hooks/use-log-entries";
+import { useDayGoals } from "@/hooks/use-day-goals";
 import { useUserSettings } from "@/hooks/use-user-settings";
 import Bible from "@/lib/bible/bible";
 import type { VerseRange } from "@/lib/bible/bible";
@@ -31,7 +32,7 @@ import { toast } from "sonner";
 
 export default function ChecklistPage() {
   const { data: settings, isPending: settingsPending } = useUserSettings();
-  const { data: plan } = useReadingPlan();
+  const { data: plan, isPending: planPending } = useReadingPlan();
   const { data: entries = [], isLoading } = useFilteredLogEntries(settings?.look_back_date);
   const today = useTodayString();
   const { data: todayEntries = [] } = useLogEntriesByDate(today);
@@ -56,7 +57,8 @@ export default function ChecklistPage() {
     [entries]
   );
 
-  const dailyGoal = settings?.daily_verse_count_goal ?? 86;
+  const goals = useDayGoals();
+  const dailyGoal = goals.current(today);
   const todayVerseCount = todayEntries.reduce(
     (sum, entry) =>
       sum + Bible.countRangeVerses(entry.start_verse_id, entry.end_verse_id),
@@ -95,7 +97,7 @@ export default function ChecklistPage() {
       entries,
       start: settings?.look_back_date ?? null,
       end: settings?.goal_end_date ?? null,
-      dailyGoal,
+      dailyGoal: goals.usual,
       today,
     });
     let versesLeft = Math.max(0, pace?.behind ?? 0);
@@ -124,7 +126,7 @@ export default function ChecklistPage() {
     }
 
     return map;
-  }, [plan, everyEntry, entries, today, ranges, settings?.look_back_date, settings?.goal_end_date, dailyGoal]);
+  }, [plan, everyEntry, entries, today, ranges, settings?.look_back_date, settings?.goal_end_date, goals.usual]);
 
   const visibleBooks = compact
     ? books.filter((b) => !completedBookIds.has(String(b.bibleOrder)))
@@ -199,7 +201,7 @@ export default function ChecklistPage() {
     }
   }, [pendingChapters, entries, today, createEntry, deleteEntry]);
 
-  if (isLoading || settingsPending) {
+  if (isLoading || settingsPending || planPending) {
     return (
       <div>
         <h1 className="text-2xl font-bold mb-6">Checklist</h1>

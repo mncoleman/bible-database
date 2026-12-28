@@ -34,7 +34,7 @@ function Testament({ title, newTestament }: { title: string; newTestament: boole
 
 export default function ReadPage() {
   return (
-    <div className="mx-auto max-w-4xl space-y-10">
+    <div className="space-y-10">
       <h1 className="text-3xl font-bold tracking-tight">Read the Bible</h1>
       <Testament title="Old Testament" newTestament={false} />
       <Testament title="New Testament" newTestament />

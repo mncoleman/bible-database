@@ -141,7 +141,7 @@ export function ChallengeYear() {
                   {today >= first && today < first + length && (
                     <span
                       aria-hidden
-                      className="pointer-events-none absolute -inset-y-1 w-0.5 rounded bg-red-500"
+                      className="pointer-events-none absolute -inset-y-1 w-0.5 rounded bg-blue-600 dark:bg-blue-500"
                       style={{ left: `${((today - first + 0.5) / length) * 100}%` }}
                     />
                   )}
@@ -151,7 +151,7 @@ export function ChallengeYear() {
           </div>
         </TooltipProvider>
         <p className="text-sm text-muted-foreground">
-          {shift === 0 && "The red line is today. "}Choose a block to see its daily readings.
+          {shift === 0 && "The blue line is today. "}Choose a block to see its daily readings.
         </p>
       </CardContent>
     </Card>

@@ -21,6 +21,7 @@ import {
   useUpdateLogEntry,
   useDeleteLogEntry,
 } from "@/hooks/use-log-entries";
+import { useDayGoals } from "@/hooks/use-day-goals";
 import { useUserSettings } from "@/hooks/use-user-settings";
 import Bible from "@/lib/bible/bible";
 import type { LogEntry } from "@/lib/types";
@@ -69,7 +70,8 @@ export default function TodayPage() {
     end_verse_id: number;
   } | undefined>(undefined);
 
-  const dailyGoal = settings?.daily_verse_count_goal ?? 86;
+  const goals = useDayGoals();
+  const dailyGoal = goals.current(today);
   const todayVerseCount = todayEntries.reduce(
     (sum, entry) =>
       sum + Bible.countRangeVerses(entry.start_verse_id, entry.end_verse_id),
@@ -96,10 +98,10 @@ export default function TodayPage() {
         entries: (plan ? everyEntry : allEntries) ?? [],
         start: settings?.look_back_date ?? null,
         end: settings?.goal_end_date ?? null,
-        dailyGoal,
+        dailyGoal: goals.usual,
         today,
       }),
-    [plan, everyEntry, allEntries, settings?.look_back_date, settings?.goal_end_date, dailyGoal, today]
+    [plan, everyEntry, allEntries, settings?.look_back_date, settings?.goal_end_date, goals.usual, today]
   );
 
   const [animatedDaily, setAnimatedDaily] = useState(0);
@@ -233,7 +235,7 @@ export default function TodayPage() {
             {pace.start && <PlanRow label="Start" value={longDate(pace.start)} />}
             <PlanRow label="Finish" value={longDate(pace.end)} />
             <PlanRow label="Days left" value={pace.daysLeft.toLocaleString()} />
-            {!plan && <PlanRow label="Daily goal" value={versesText(dailyGoal)} />}
+            {!plan && <PlanRow label="Daily goal" value={versesText(goals.usual)} />}
             <PlanRow label="Needed per day" value={versesText(pace.neededPerDay)} />
             {pace.behind > 0 ? (
               <PlanRow label="Behind by" value={count(pace.behind, pace.unit)} tone="bad" />

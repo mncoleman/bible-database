@@ -147,6 +147,7 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 - **In the group's plan** (`inGroupPlan`) means the whole Bible within the group's dates. Order, reading days and an early finish are each person's choice. They're behind only if they're behind both their own schedule and the group's (`standingOf`), and reading counts from the group's start (`countsFrom`).
 - `telegram_identities.telegram_id` is the sign-in id, different for every app. Bots only know `chat_user_id`; use that to ask about the group chat.
 - The bell in the header (`getNotices`) is worked out from friendships and memberships; only `notifications_seen_at` is stored.
+- On a plan, a day's goal is the verses in that day's reading (`useDayGoals`). `daily_verse_count_goal` is the average, used without a plan and on Metrics and Progress.
 - Today's cards and their order live in `user_settings.dashboard`; the list is `src/lib/dashboard.ts`.
 
 ## Navigation

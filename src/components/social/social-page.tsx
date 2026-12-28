@@ -13,7 +13,7 @@ export const WHAT_THEY_SEE =
 export function SocialPage({ title, children }: { title: string; children: (data: Social) => React.ReactNode }) {
   const { data, error, refetch } = useSocial();
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="space-y-6">
       <h1 className="text-2xl font-bold">{title}</h1>
       {data ? (
         data.profile.name ? (
