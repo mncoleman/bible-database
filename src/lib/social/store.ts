@@ -9,9 +9,10 @@ import { cleanText } from "@/lib/public-forms";
 import { tally } from "@/lib/social/tally";
 import type { GroupDetail, GroupSummary, InvitePreview, Named, Notice, Person, Social } from "@/lib/social/types";
 import { USERNAME, USERNAME_RULE, usernameFrom } from "@/lib/social/username";
+import { refreshTelegramUsername, tell } from "@/lib/telegram-user";
 
-// Nothing here may select an email address or Telegram username: what these
-// functions return is shown to other people.
+// Nothing here may select an email address, or a Telegram username without
+// checking show_telegram: what these functions return is shown to other people.
 
 export class SocialError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -39,13 +40,16 @@ async function peopleById(ids: string[]): Promise<Person[]> {
     username: string | null;
     timezone: string | null;
     share_chapters: boolean;
+    telegram: string | null;
     look_back_date: string | null;
     config: unknown;
   }>(
-    `select u.id, s.display_name as name, s.username, s.timezone, s.share_chapters, s.look_back_date, p.config
+    `select u.id, s.display_name as name, s.username, s.timezone, s.share_chapters, s.look_back_date, p.config,
+            case when s.show_telegram then t.telegram_username end as telegram
      from users u
      join user_settings s on s.user_id = u.id
      left join reading_plans p on p.user_id = u.id
+     left join telegram_identities t on t.user_id = u.id
      where u.id = any($1::uuid[]) and s.display_name is not null`,
     [ids]
   );
@@ -83,6 +87,7 @@ async function peopleById(ids: string[]): Promise<Person[]> {
           id: p.id,
           name: p.name,
           username: p.username,
+          telegram: p.telegram,
           ...status,
           readToday: status.lastRead === toIso(today),
           chapters: p.share_chapters ? recent(mine, today) : null,
@@ -131,16 +136,20 @@ export async function getSocial(me: string): Promise<Social | null> {
     display_name: string | null;
     findable: boolean | null;
     share_chapters: boolean | null;
+    show_telegram: boolean | null;
+    has_telegram: boolean;
     username: string | null;
   }>(
     `select case when not exists (select 1 from telegram_identities t
-                where t.user_id = u.id and t.telegram_username = u.name) then u.name end as account_name, s.display_name, s.username, s.findable, s.share_chapters
+                where t.user_id = u.id and t.telegram_username = u.name) then u.name end as account_name, s.display_name, s.username, s.findable, s.share_chapters, s.show_telegram,
+            exists (select 1 from telegram_identities t where t.user_id = u.id) as has_telegram
      from users u left join user_settings s on s.user_id = u.id where u.id = $1`,
     [me]
   );
   // A session outlives a deleted account.
   if (!rows[0]) return null;
   const r = rows[0];
+  if (r.show_telegram) await refreshTelegramUsername(me, 24 * 3600_000);
 
   const [{ rows: links }, { rows: memberships }, { rows: challenge }] = await Promise.all([
     db.query<Named & { status: string; requested_by: string }>(
@@ -175,6 +184,8 @@ export async function getSocial(me: string): Promise<Social | null> {
       username: r.username,
       findable: r.findable ?? false,
       shareChapters: r.share_chapters ?? false,
+      showTelegram: (r.show_telegram ?? false) && r.has_telegram,
+      hasTelegram: r.has_telegram,
     },
     friends: all.filter((p) => isFriend.has(p.id)),
     requests: links.filter((l) => l.status === "pending" && l.requested_by !== me).map(named),
@@ -294,19 +305,23 @@ export function cleanName(v: unknown): string {
   return name.includes("@") || !/[\p{L}\p{N}]/u.test(name) ? "" : name;
 }
 
-export async function saveProfile(me: string, v: { name: unknown; username: unknown; findable: unknown; shareChapters: unknown }) {
+export async function saveProfile(me: string, v: { name: unknown; username: unknown; findable: unknown; shareChapters: unknown; showTelegram: unknown }) {
   const name = cleanName(v.name);
   if (name.length < 2) throw new SocialError("Enter the name you want others to see, not an email address.");
   const username = typeof v.username === "string" ? v.username.trim().replace(/^@/, "").toLowerCase() : "";
   if (username && !USERNAME.test(username)) throw new SocialError(`That username won't work. ${USERNAME_RULE}`);
+  if (v.showTelegram === true && !(await refreshTelegramUsername(me))) {
+    throw new SocialError("Your Telegram account has no username to show. Choose one in Telegram, then try again.");
+  }
   try {
     await db.query(
       // Left blank, they keep the one they have.
-      `insert into user_settings (user_id, display_name, findable, share_chapters, username) values ($1, $2, $3, $4, $5)
+      `insert into user_settings (user_id, display_name, findable, share_chapters, username, show_telegram) values ($1, $2, $3, $4, $5, $7)
        on conflict (user_id) do update set
          display_name = excluded.display_name, findable = excluded.findable, share_chapters = excluded.share_chapters,
+         show_telegram = excluded.show_telegram,
          username = case when $6 then excluded.username else coalesce(user_settings.username, excluded.username) end`,
-      [me, name, v.findable === true, v.shareChapters === true, username || (await freeUsername(usernameFrom(name))), !!username]
+      [me, name, v.findable === true, v.shareChapters === true, username || (await freeUsername(usernameFrom(name))), !!username, v.showTelegram === true]
     );
   } catch (e) {
     if ((e as { constraint?: string }).constraint === "user_settings_username_idx") {
@@ -341,6 +356,12 @@ export async function requireProfile(me: string) {
   if (!rows[0]) throw new SocialError("Choose the name others will see first.");
 }
 
+const myName = async (me: string) =>
+  (await db.query<{ name: string }>("select display_name as name from user_settings where user_id = $1", [me])).rows[0].name;
+
+const tellFriends = async (me: string, other: string) =>
+  tell(other, `You and ${await myName(me)} are now friends`, { text: "See friends", path: "/friends" });
+
 /* ---------- friends ---------- */
 
 export async function search(me: string, q: unknown): Promise<Named[]> {
@@ -370,12 +391,15 @@ export async function requestFriend(me: string, other: string) {
   if (!rows[0] || other === me) throw new SocialError("That person can't be added this way. Send them an invite link instead.");
   const [a, b] = pair(me, other);
   // If they had already asked me, asking back is a yes.
-  await db.query(
+  const { rows: made } = await db.query<{ status: string }>(
     `insert into friendships (user_a, user_b, requested_by) values ($1, $2, $3)
      on conflict (user_a, user_b) do update set status = 'accepted', accepted_at = now()
-       where friendships.status <> 'accepted' and friendships.requested_by <> $3`,
+       where friendships.status <> 'accepted' and friendships.requested_by <> $3
+     returning status`,
     [a, b, me]
   );
+  if (made[0]?.status === "accepted") await tellFriends(me, other);
+  else if (made[0]) tell(other, `${await myName(me)} wants to be friends`, { text: "See the request", path: "/friends" });
 }
 
 export async function answerFriend(me: string, other: string, accept: boolean) {
@@ -386,6 +410,7 @@ export async function answerFriend(me: string, other: string, accept: boolean) {
     [a, b, me, accept ? "accepted" : "declined"]
   );
   if (!rowCount) throw new SocialError("That request is no longer open.");
+  if (accept) await tellFriends(me, other);
 }
 
 export async function removeFriend(me: string, other: string) {
@@ -451,6 +476,7 @@ export async function acceptInvite(me: string, invite: unknown): Promise<string>
     await join(me, seen.id, readInvite(invite).token);
     return `/groups/${seen.id}`;
   }
+  let friend: string;
   const client = await db.connect();
   try {
     await client.query("begin");
@@ -460,7 +486,8 @@ export async function acceptInvite(me: string, invite: unknown): Promise<string>
       [hash(readInvite(invite).token)]
     );
     if (!rows[0]) throw new SocialError(GONE, 404);
-    const [a, b] = pair(me, rows[0].user_id);
+    friend = rows[0].user_id;
+    const [a, b] = pair(me, friend);
     await client.query(
       `insert into friendships (user_a, user_b, requested_by, status, accepted_at) values ($1, $2, $3, 'accepted', now())
        on conflict (user_a, user_b) do update
@@ -474,6 +501,7 @@ export async function acceptInvite(me: string, invite: unknown): Promise<string>
   } finally {
     client.release();
   }
+  await tellFriends(me, friend);
   return "/friends";
 }
 
@@ -497,10 +525,10 @@ async function transaction<T>(work: (client: PoolClient) => Promise<T>): Promise
 /** Joining, leaving and removing all lock the group first. The trigger that
  *  tidies up after a leaver does too, so any other order can deadlock. */
 const lockGroup = (client: PoolClient, group: string) =>
-  client.query<{ invite_token: string | null }>("select invite_token from groups where id = $1 for update", [group]);
+  client.query<{ name: string; owner_id: string | null; invite_token: string | null }>("select name, owner_id, invite_token from groups where id = $1 for update", [group]);
 
 async function join(me: string, group: string, token?: string) {
-  await transaction(async (client) => {
+  const joined = await transaction(async (client) => {
     // Locked so the limit holds when several people join at once.
     const { rows } = await lockGroup(client, group);
     if (!rows[0]) throw new SocialError("That group no longer exists.", 404);
@@ -511,8 +539,15 @@ async function join(me: string, group: string, token?: string) {
       [group]
     );
     if (n[0].n >= GROUP_MAX) throw new SocialError("That group is full.");
-    await client.query("insert into group_members (group_id, user_id) values ($1, $2) on conflict do nothing", [group, me]);
+    const { rowCount } = await client.query(
+      "insert into group_members (group_id, user_id) values ($1, $2) on conflict do nothing",
+      [group, me]
+    );
+    return rowCount ? rows[0] : null;
   });
+  if (joined?.owner_id && joined.owner_id !== me) {
+    tell(joined.owner_id, `${await myName(me)} joined ${joined.name}`, { text: "See the group", path: `/groups/${group}` });
+  }
 }
 
 /** Open to every account: each one was already let in, by the Telegram group,

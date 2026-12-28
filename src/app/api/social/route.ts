@@ -53,7 +53,7 @@ export async function POST(request: Request) {
     const { rows } = await db.query("select 1 from users where id = $1", [me]);
     if (!rows[0]) return json({ error: "unauthenticated" }, 401);
     if (action === "profile") {
-      await store.saveProfile(me, { name: body.name, username: body.username, findable: body.findable, shareChapters: body.shareChapters });
+      await store.saveProfile(me, { name: body.name, username: body.username, findable: body.findable, shareChapters: body.shareChapters, showTelegram: body.showTelegram });
       return json({ ok: true });
     }
     if (action === "check-username") return json(await store.checkUsername(me, body.username));

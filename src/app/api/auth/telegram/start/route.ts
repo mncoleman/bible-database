@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { safeNext } from "@/lib/safe-next";
 import crypto from "crypto";
 import {
   buildTelegramAuthUrl,
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
   const origin = publicOrigin(request);
   const link = url.searchParams.get("link") === "1";
   const rawNext = url.searchParams.get("next");
-  const next = rawNext && /^\/[^/\\]/.test(rawNext) ? rawNext : undefined;
+  const next = safeNext(rawNext) ?? undefined;
 
   // For link mode, resolve the current user now — cookies are definitely
   // present on this first hop from /settings. We bake the user id into the

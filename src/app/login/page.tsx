@@ -4,6 +4,7 @@ import { useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
+import { safeNext } from "@/lib/safe-next";
 import { TelegramButton } from "@/components/telegram-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,9 +29,8 @@ const ERRORS: Record<string, string> = {
 
 function LoginInner() {
   const searchParams = useSearchParams();
-  const wanted = searchParams.get("next");
-  // Only a page on this site. The part after # isn't sent to the server, but the browser keeps it.
-  const next = wanted && /^\/[^/\\]/.test(wanted) ? wanted : null;
+  // The part after # isn't sent to the server, but the browser keeps it.
+  const next = safeNext(searchParams.get("next"));
   const urlError = searchParams.get("error");
   const initialError = urlError ? ERRORS[urlError] ?? null : null;
 

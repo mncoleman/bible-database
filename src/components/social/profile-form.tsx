@@ -30,13 +30,14 @@ export function ProfileForm({
   if (!own && check.state === "taken") setUsername(check.suggestion);
   const [findable, setFindable] = useState(profile.findable);
   const [shareChapters, setShareChapters] = useState(profile.shareChapters);
+  const [showTelegram, setShowTelegram] = useState(profile.showTelegram);
 
   return (
     <form
       className="space-y-4"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (await run("profile", { name, username: own ? username : "", findable, shareChapters })) onSaved?.();
+        if (await run("profile", { name, username: own ? username : "", findable, shareChapters, showTelegram })) onSaved?.();
       }}
     >
       <div className="grid gap-2">
@@ -113,6 +114,13 @@ export function ProfileForm({
           onChange={setShareChapters}
           label="Also show the chapters read each day"
         />
+        {profile.hasTelegram && (
+          <CheckRow
+            on={showTelegram}
+            onChange={setShowTelegram}
+            label="Show your Telegram username, so people can message you there"
+          />
+        )}
         <CheckRow on={findable} onChange={setFindable} label="Show up when people search by name or username" />
       </div>
       <Button type="submit" disabled={busy || check.state === "taken" || check.state === "checking"} className="relative z-10">

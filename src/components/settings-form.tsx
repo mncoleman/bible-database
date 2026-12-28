@@ -39,6 +39,7 @@ import {
   useTelegramIdentity,
   useUnlinkTelegram,
 } from "@/hooks/use-telegram-identity";
+import { TelegramNotifications } from "@/components/telegram-notifications";
 import { PasswordCard } from "@/components/password-card";
 import { useMe } from "@/hooks/use-me";
 
@@ -547,6 +548,7 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
                     })()}{" "}
                     You can sign in with Telegram from the login screen.
                   </p>
+                  <TelegramNotifications on={telegramIdentity.notify} />
                   {/* Without an email, Telegram is the only way in. */}
                   {me?.email && <Button
                     variant="outline"

@@ -97,6 +97,7 @@ async function finish(origin: string, oauthData: OauthStateData, payload: Telegr
   if (!telegramId) return fail(origin, "invalid_id_token");
   const realId = chatUserId(payload);
   const name = cleanText(payload.name ?? payload.first_name, 80);
+  const username = payload.username ?? payload.preferred_username ?? null;
 
   // ---- LINK MODE ----
   // User id was resolved and baked into the signed state at /start time. We
@@ -108,8 +109,8 @@ async function finish(origin: string, oauthData: OauthStateData, payload: Telegr
 
     // Already linked: this only confirms who they are in the group chat.
     const { rowCount: same } = await db.query(
-      "update telegram_identities set chat_user_id = coalesce($3, chat_user_id) where user_id = $1 and telegram_id = $2",
-      [userId, telegramId, realId]
+      "update telegram_identities set chat_user_id = coalesce($3, chat_user_id), telegram_username = coalesce($4, telegram_username) where user_id = $1 and telegram_id = $2",
+      [userId, telegramId, realId, username]
     );
     if (same) {
       await fillName(userId, name);
@@ -156,8 +157,6 @@ async function finish(origin: string, oauthData: OauthStateData, payload: Telegr
       );
     }
 
-    const telegramUsername = payload.username ?? payload.preferred_username ?? null;
-
     try {
       await db.query(
         `insert into telegram_identities
@@ -173,7 +172,7 @@ async function finish(origin: string, oauthData: OauthStateData, payload: Telegr
         [
           userId,
           telegramId,
-          telegramUsername,
+          username,
           payload.first_name ?? "",
           payload.last_name ?? null,
           payload.photo_url ?? null,
@@ -208,7 +207,11 @@ async function finish(origin: string, oauthData: OauthStateData, payload: Telegr
     if (!user) return fail(origin, "user_not_found");
     await fillName(user.id, name);
     if (realId) {
-      await db.query("update telegram_identities set chat_user_id = $2 where user_id = $1", [user.id, realId]);
+      await db.query("update telegram_identities set chat_user_id = $2, telegram_username = coalesce($3, telegram_username) where user_id = $1", [
+        user.id,
+        realId,
+        username,
+      ]);
     }
   } else {
     // First time here: people in the challenge group get an account on the
@@ -218,7 +221,6 @@ async function finish(origin: string, oauthData: OauthStateData, payload: Telegr
     try {
       if (!(await isGroupMember(realId))) return fail(origin, "telegram_not_in_group");
       if (!rateLimit("telegram-signup-all", 20, 24 * 3600_000)) return fail(origin, "too_many_signups");
-      const username = payload.preferred_username ?? payload.username ?? null;
       user = await createTelegramUser({
         telegramId,
         chatUserId: realId,

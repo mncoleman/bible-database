@@ -10,6 +10,8 @@ export function useTelegramIdentity() {
   return useQuery({
     queryKey: [QUERY_KEY],
     queryFn: () => api<TelegramIdentity | null>("/api/telegram-identity"),
+    // Pressing Start in Telegram turns notifications on, so look again after.
+    refetchOnWindowFocus: "always",
   });
 }
 

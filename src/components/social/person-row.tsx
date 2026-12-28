@@ -1,29 +1,8 @@
 import { Progress } from "@/components/ui/progress";
-import { count, fromIso, shortDate } from "@/lib/plan/plan";
+import { PersonDialog } from "@/components/social/person-dialog";
+import { day, lastRead, standing } from "@/lib/social/standing";
 import type { Person } from "@/lib/social/types";
 import { cn } from "@/lib/utils";
-
-const day = (iso: string) => shortDate(fromIso(iso)!);
-
-export function standing(p: Person): { text: string; tone?: string } {
-  const good = "text-green-700 dark:text-green-400";
-  switch (p.state) {
-    case "on-track":
-      return { text: "On track", tone: good };
-    case "ahead":
-      return { text: `${count(p.days, "day")} ahead`, tone: good };
-    case "behind":
-      return { text: `${count(p.days, "day")} behind`, tone: "text-red-700 dark:text-red-400" };
-    case "finished":
-      return { text: "Finished", tone: good };
-    case "not-started":
-      return { text: `Starts ${day(p.starts!)}` };
-    case "ended":
-      return { text: "Plan ended" };
-    default:
-      return { text: "No plan" };
-  }
-}
 
 export function PersonRow({
   person: p,
@@ -42,13 +21,13 @@ export function PersonRow({
   below?: React.ReactNode;
 }) {
   const s = standing(p);
-  const last = p.readToday ? "Read today" : p.lastRead ? `Last read ${day(p.lastRead)}` : "Nothing logged yet";
+  const last = lastRead(p);
   return (
     <li className="space-y-2 py-3 first:pt-0 last:pb-0">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-medium break-words">
-            {p.name}
+            <PersonDialog person={p} you={you} />
             {you && <span className="font-normal text-muted-foreground"> (you)</span>}
           </p>
           {details && p.username && <p className="text-xs break-all text-muted-foreground">@{p.username}</p>}

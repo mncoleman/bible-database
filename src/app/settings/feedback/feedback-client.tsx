@@ -75,8 +75,8 @@ function FeedbackCard({ item: i, isAdmin }: { item: Item; isAdmin: boolean }) {
     start(async () => {
       try {
         const r = await action();
-        if (r.ok) toast.success(r.message);
-        else toast.error(r.message);
+        if (!r.ok) return void toast.error(r.message);
+        toast.success(r.message);
         after?.();
       } catch {
         toast.error("That didn't work. Please try again.");

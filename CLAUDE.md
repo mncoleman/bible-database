@@ -136,7 +136,7 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 
 `/friends`, `/groups`, `/groups/[id]`, `/invite#f.<token>` or `#g.<token>`, and cards on Today. No messaging, by design.
 
-- `src/lib/social/store.ts` is the only code that reads one person's data for another. It returns people only through an accepted friendship or a shared group, and must never select an email or Telegram username.
+- `src/lib/social/store.ts` is the only code that reads one person's data for another. It returns people only through an accepted friendship or a shared group, and must never select an email. A Telegram username is only returned with `show_telegram`; the profile (`PersonDialog`) links it to `t.me`, which is how people message each other.
 - Everyone shares name, plan, percent, on track or not, and last day read. Chapters only with `share_chapters`; search only finds `findable` people. Nothing is shared before someone sets `display_name`.
 - `username` is unique and only for telling people apart; everything is keyed by `users.id`, so it can change. Never fill it from an email or Telegram username.
 - Any account can join the challenge group. A friend request needs the other person to be `findable` or in a group with you.
@@ -145,6 +145,7 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 - The `group_members_gone` trigger deletes empty groups and passes an ownerless one to its longest member.
 - `/api/social` is `no-store` and `NetworkOnly` in `sw.ts`. Keep it that way.
 - **Feedback** (header button, `/api/feedback`) is private: saved in `feedback`, sent to the admin on Telegram, and listed at `/settings/feedback`, where the admin can reply or delete. Everyone else sees only their own there. A first reply shows in their bell and sends an email without its text. This repo is public, so never put feedback in it or in its issues.
+- **Telegram notifications** (`telegram_notify`, `src/lib/telegram-user.ts`): `tell()` sends what the bell shows. Bots can't write first, so turning them on needs Start pressed in Bible Bot; the webhook then gets `/start notifications`. The webhook must be registered with `allowed_updates: ["callback_query","message"]`.
 - **In the group's plan** (`inGroupPlan`) means the whole Bible within the group's dates. Order, reading days and an early finish are each person's choice. They're behind only if they're behind both their own schedule and the group's (`standingOf`), and reading counts from the group's start (`countsFrom`).
 - `telegram_identities.telegram_id` is the sign-in id, different for every app. Bots only know `chat_user_id`; use that to ask about the group chat.
 - The bell in the header (`getNotices`) is worked out from friendships and memberships; only `notifications_seen_at` is stored.

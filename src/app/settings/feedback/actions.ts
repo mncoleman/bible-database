@@ -7,6 +7,7 @@ import { sendFeedbackReplyEmail } from "@/lib/email";
 import { FEEDBACK_MAX } from "@/lib/feedback-kinds";
 import { cleanText } from "@/lib/public-forms";
 import { siteOrigin } from "@/lib/site";
+import { tell } from "@/lib/telegram-user";
 
 export type Result = { ok: boolean; message: string };
 
@@ -33,13 +34,21 @@ export async function replyToFeedback(id: string, text: string): Promise<Result>
   revalidatePath("/settings/feedback");
   if (!r.first) return { ok: true, message: "Reply updated" };
   if (!r.user_id) return { ok: true, message: "Reply saved, but that account was deleted" };
-  if (!r.email) return { ok: true, message: "Reply sent in the app. That account has no email address." };
+  const announce = () =>
+    tell(r.user_id!, "Your feedback has a reply", { text: "Read the reply", path: `/settings/feedback#${id}` });
+  if (!r.email) {
+    announce();
+    return { ok: true, message: "Reply sent in the app. That account has no email address." };
+  }
   try {
     await sendFeedbackReplyEmail(r.email, `${siteOrigin()}/settings/feedback#${id}`);
+    announce();
     return { ok: true, message: "Reply sent in the app and by email" };
   } catch (e) {
     console.error("[feedback] email failed", e instanceof Error ? e.message : e);
-    return { ok: false, message: "The reply is in the app, but the email didn't send." };
+    // Taken back, so sending it again announces it properly.
+    await db.query("update feedback set reply = null, replied_at = null where id = $1", [id]);
+    return { ok: false, message: "The email didn't send, so the reply wasn't either. Please try again." };
   }
 }
 

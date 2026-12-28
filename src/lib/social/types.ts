@@ -4,6 +4,8 @@ export type Person = ReadingStatus & {
   id: string;
   name: string;
   username: string | null;
+  /** Their Telegram username, if they show it. */
+  telegram: string | null;
   readToday: boolean;
   /** What they read on each of the last seven days, if they share it. */
   chapters: { date: string; text: string }[] | null;
@@ -39,6 +41,8 @@ export type Social = {
     username: string | null;
     findable: boolean;
     shareChapters: boolean;
+    showTelegram: boolean;
+    hasTelegram: boolean;
   };
   friends: Person[];
   requests: Named[];

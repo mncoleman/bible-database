@@ -53,5 +53,7 @@ export type TelegramIdentity = {
   first_name: string;
   last_name: string | null;
   photo_url: string | null;
+  /** Notifications from Bible Bot. */
+  notify: boolean;
   created_at: string;
 };

@@ -47,6 +47,8 @@ create table if not exists user_settings (
   username text constraint user_settings_username_format check (username ~ '^[a-z][a-z0-9_]{2,19}$'),
   findable boolean not null default false,
   share_chapters boolean not null default false,
+  show_telegram boolean not null default false,              -- to friends and groups
+  telegram_notify boolean not null default false,            -- messages from Bible Bot
   timezone text,                                             -- decides when their day starts
   dashboard jsonb,                                           -- order and hidden cards on Today
   notifications_seen_at timestamptz,

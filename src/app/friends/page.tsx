@@ -125,7 +125,7 @@ function Connected({ data }: { data: Social }) {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Friends and people in your groups can see {WHAT_THEY_SEE}. They never see your email.
+            Friends and people in your groups can see {WHAT_THEY_SEE}. They never see your email, or your Telegram username unless you choose to show it.
           </p>
           <ProfileForm profile={data.profile} submit="Save" onSaved={() => toast.success("Saved")} />
           <ConfirmButton
