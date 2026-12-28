@@ -3,10 +3,9 @@
 import { useState, useTransition } from "react";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { AccountRequest } from "@/lib/account-requests";
-import { ArrowLeft, Copy, Trash2, Link2, Mail, UserPlus } from "lucide-react";
+import { Copy, Trash2, Link2, Mail, UserPlus } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -147,15 +146,6 @@ export function UsersPageClient({ initialUsers, initialInvites, requests }: Prop
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-2">
-        <Link
-          href="/settings"
-          className="text-muted-foreground hover:text-foreground inline-flex items-center text-sm"
-        >
-          <ArrowLeft className="w-4 h-4 mr-1" /> Settings
-        </Link>
-      </div>
-
       <div>
         <h1 className="text-2xl font-bold">Users</h1>
         <p className="text-muted-foreground text-sm">

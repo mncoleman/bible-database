@@ -2,24 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
 import {
-  BarChart3,
   BookOpen,
-  Calendar,
-  CheckSquare,
   Flag,
   Library,
   LineChart,
   ListChecks,
   LogIn,
-  MoreHorizontal,
   Moon,
   Settings,
   Sun,
-  Users,
   UsersRound,
-  Workflow,
   type LucideIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -27,57 +20,38 @@ import { AnimatedBibleLogo } from "@/components/bible/animated-bible-logo";
 import { NotificationBell } from "@/components/social/notification-bell";
 import { FeedbackButton } from "@/components/feedback-button";
 import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { useMe } from "@/hooks/use-me";
+import { SECTIONS, placeOf } from "@/lib/nav-order";
 import { cn } from "@/lib/utils";
 
-type Item = { href: string; label: string; icon: LucideIcon };
+type Item = { href: string; label: string; icon: LucideIcon; active: boolean };
 
-const today: Item = { href: "/today", label: "Today", icon: BookOpen };
-const plan: Item = { href: "/plan", label: "Plan", icon: ListChecks };
-const books: Item = { href: "/books", label: "Books", icon: Library };
-const checklist: Item = { href: "/checklist", label: "Checklist", icon: CheckSquare };
-const calendar: Item = { href: "/calendar", label: "Calendar", icon: Calendar };
-const progress: Item = { href: "/progress", label: "Progress", icon: BarChart3 };
-const metrics: Item = { href: "/metrics", label: "Metrics", icon: LineChart };
-const challenge: Item = { href: "/challenge", label: "Challenge", icon: Flag };
-const friends: Item = { href: "/friends", label: "Friends", icon: UsersRound };
-const resources: Item = { href: "/resources", label: "Resources", icon: BookOpen };
-const settings: Item = { href: "/settings", label: "Settings", icon: Settings };
-const users: Item = { href: "/settings/users", label: "Users", icon: Users };
-const workflows: Item = { href: "/settings/workflows", label: "Workflows", icon: Workflow };
-const signIn: Item = { href: "/login", label: "Sign in", icon: LogIn };
+const ICONS: Record<(typeof SECTIONS)[number]["label"], LucideIcon> = {
+  Read: BookOpen,
+  Plan: ListChecks,
+  Metrics: LineChart,
+  Friends: UsersRound,
+  Settings,
+};
 
-function itemsFor(signedIn: boolean, isAdmin: boolean) {
-  if (!signedIn) {
-    return {
-      top: [resources, challenge, plan],
-      topMore: [],
-      bottom: [resources, challenge, plan, signIn],
-      bottomMore: [],
-    };
+function itemsFor(signedIn: boolean, pathname: string): Item[] {
+  const here = placeOf(pathname);
+  if (signedIn) {
+    return SECTIONS.map((s) => ({
+      href: s.pages[0].href,
+      label: s.label,
+      icon: ICONS[s.label],
+      active: s.label === here.section,
+    }));
   }
-  const rest = [friends, challenge, resources, settings, ...(isAdmin ? [users, workflows] : [])];
-  return {
-    top: [today, plan, books, checklist, calendar, progress],
-    topMore: [metrics, ...rest],
-    bottom: [today, plan, checklist, progress],
-    bottomMore: [books, calendar, metrics, ...rest],
-  };
+  return [
+    { href: "/resources", label: "Resources", icon: Library },
+    { href: "/challenge", label: "Challenge", icon: Flag },
+    { href: "/plan", label: "Plan", icon: ListChecks },
+  ].map((x) => ({ ...x, active: x.href === here.href }));
 }
 
 export const PUBLIC = ["/resources", "/challenge", "/plan", "/read", "/login", "/request-account", "/sign-in", "/signup", "/invite"];
-
-/** Nested admin pages have their own entries, so they don't light up Settings. */
-function isActive(pathname: string, href: string) {
-  if (href === "/resources" && pathname === "/") return true;
-  if (href === "/settings") return pathname === href;
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
 
 function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
@@ -94,48 +68,6 @@ function ThemeToggle() {
   );
 }
 
-function MoreMenu({
-  items,
-  side,
-  children,
-}: {
-  items: Item[];
-  side: "top" | "bottom";
-  children: React.ReactNode;
-}) {
-  const pathname = usePathname();
-  const [open, setOpen] = useState(false);
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent
-        side={side}
-        align="end"
-        sideOffset={12}
-        className="w-48 p-1"
-      >
-        {items.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={() => setOpen(false)}
-            className={cn(
-              "flex items-center gap-3 px-3 py-2.5 text-sm rounded-lg",
-              "transition-[background,color] duration-200 ease-out",
-              isActive(pathname, item.href)
-                ? "bg-white/20 dark:bg-white/10 text-foreground font-medium"
-                : "text-muted-foreground hover:text-foreground hover:bg-white/15 dark:hover:bg-white/8 active:opacity-60"
-            )}
-          >
-            <item.icon className="h-4 w-4" />
-            {item.label}
-          </Link>
-        ))}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 const bottomClass = (active: boolean) =>
   cn(
     "flex flex-1 max-w-20 flex-col items-center gap-0.5 py-1.5 rounded-lg",
@@ -143,8 +75,7 @@ const bottomClass = (active: boolean) =>
     active ? "text-foreground" : "text-muted-foreground active:opacity-60"
   );
 
-function BottomNav({ items, more }: { items: Item[]; more: Item[] }) {
-  const pathname = usePathname();
+function BottomNav({ items }: { items: Item[] }) {
   return (
     <nav
       aria-label="Main"
@@ -162,25 +93,14 @@ function BottomNav({ items, more }: { items: Item[]; more: Item[] }) {
           <Link
             key={item.href}
             href={item.href}
-            aria-current={isActive(pathname, item.href) ? "page" : undefined}
-            className={bottomClass(isActive(pathname, item.href))}
+            data-guide={`nav-${item.label.toLowerCase()}`}
+            aria-current={item.active ? "true" : undefined}
+            className={bottomClass(item.active)}
           >
             <item.icon className="h-5 w-5" />
             <span className="text-[0.625rem] leading-tight">{item.label}</span>
           </Link>
         ))}
-        {more.length > 0 && (
-          <MoreMenu items={more} side="top">
-            <button
-              data-guide="more"
-              aria-label="More navigation options"
-              className={bottomClass(more.some((i) => isActive(pathname, i.href)))}
-            >
-              <MoreHorizontal className="h-5 w-5" />
-              <span className="text-[0.625rem] leading-tight">More</span>
-            </button>
-          </MoreMenu>
-        )}
       </div>
     </nav>
   );
@@ -194,6 +114,39 @@ const topClass = (active: boolean) =>
       : "text-muted-foreground hover:text-foreground hover:bg-white/20 dark:hover:bg-white/10"
   );
 
+/** The pages inside the current section. */
+function SectionTabs({ pathname, isAdmin }: { pathname: string; isAdmin: boolean }) {
+  const here = placeOf(pathname);
+  const section = SECTIONS.find((s) => s.label === here.section);
+  const pages = section?.pages.filter((p) => isAdmin || !("admin" in p)) ?? [];
+  if (!here.href || pages.length < 2) return null;
+  return (
+    <nav aria-label={section!.label} className="border-b border-foreground/10 print:hidden">
+      <div className="container mx-auto flex max-w-screen-xl px-2 lg:justify-center lg:gap-2">
+        {pages.map((p) => {
+          const active = p.href === here.href;
+          return (
+            <Link
+              key={p.href}
+              href={p.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "relative flex-1 px-2 py-3 text-center text-sm whitespace-nowrap transition-colors lg:flex-none lg:px-4",
+                "after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:rounded-full",
+                active
+                  ? "font-medium text-foreground after:bg-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {p.label}
+            </Link>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
 export function Nav() {
   const pathname = usePathname();
   const { data: me } = useMe();
@@ -202,7 +155,7 @@ export function Nav() {
   const onPublicPage =
     pathname === "/" || PUBLIC.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   const signedIn = me === undefined ? !onPublicPage : !!me;
-  const { top, topMore, bottom, bottomMore } = itemsFor(signedIn, me?.isAdmin ?? false);
+  const items = itemsFor(signedIn, pathname);
 
   return (
     <>
@@ -231,28 +184,18 @@ export function Nav() {
             </Link>
 
             <nav aria-label="Main" className="hidden lg:flex items-center gap-1">
-              {top.map((item) => {
-                const active = isActive(pathname, item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    className={topClass(active)}
-                  >
-                    <item.icon className="hidden h-4 w-4 xl:block" />
-                    {item.label}
-                  </Link>
-                );
-              })}
-              {topMore.length > 0 && (
-                <MoreMenu items={topMore} side="bottom">
-                  <button data-guide="more" className={topClass(topMore.some((i) => isActive(pathname, i.href)))}>
-                    <MoreHorizontal className="hidden h-4 w-4 xl:block" />
-                    More
-                  </button>
-                </MoreMenu>
-              )}
+              {items.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  data-guide={`nav-${item.label.toLowerCase()}`}
+                  aria-current={item.active ? "true" : undefined}
+                  className={topClass(item.active)}
+                >
+                  <item.icon className="h-4 w-4" />
+                  {item.label}
+                </Link>
+              ))}
             </nav>
 
             <div className="col-start-3 flex items-center gap-1 justify-self-end">
@@ -271,7 +214,11 @@ export function Nav() {
       {/* Holds the header's place. */}
       <div aria-hidden className="h-[calc(3.5rem+1px)] print:hidden" />
 
-      <BottomNav items={bottom} more={bottomMore} />
+      {signedIn && <SectionTabs pathname={pathname} isAdmin={me?.isAdmin ?? false} />}
+
+      <BottomNav
+        items={signedIn ? items : [...items, { href: "/login", label: "Sign in", icon: LogIn, active: pathname === "/login" }]}
+      />
     </>
   );
 }

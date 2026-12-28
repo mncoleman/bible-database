@@ -40,8 +40,6 @@ import {
 } from "@/hooks/use-telegram-identity";
 import { PasswordCard } from "@/components/password-card";
 import { useMe } from "@/hooks/use-me";
-import { useIsAdmin } from "@/hooks/use-is-admin";
-import { Users, Workflow } from "lucide-react";
 
 export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<typeof useUserSettings>["data"]> }) {
   const { data: logEntries = [] } = useLogEntries();
@@ -82,7 +80,6 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
 
   const { data: telegramIdentity, isLoading: telegramLoading } = useTelegramIdentity();
   const unlinkTelegram = useUnlinkTelegram();
-  const { data: isAdmin } = useIsAdmin();
   const { data: me } = useMe();
 
   const handleTelegramUnlink = async () => {
@@ -166,7 +163,7 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
       <h1 className="text-2xl font-bold">Settings</h1>
 
       <Tabs defaultValue="reading" className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="w-full sm:w-fit">
           <TabsTrigger value="reading">Reading</TabsTrigger>
           <TabsTrigger value="display">Display</TabsTrigger>
           <TabsTrigger value="account">Account</TabsTrigger>
@@ -567,31 +564,6 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
               )}
             </CardContent>
           </Card>
-
-          {isAdmin && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Admin</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <p className="text-sm text-muted-foreground">
-                  Account requests, users, and the Telegram posts this app sends.
-                </p>
-                <Button variant="outline" asChild>
-                  <Link href="/settings/users">
-                    <Users className="mr-2 h-4 w-4" />
-                    Users
-                  </Link>
-                </Button>{" "}
-                <Button variant="outline" asChild>
-                  <Link href="/settings/workflows">
-                    <Workflow className="mr-2 h-4 w-4" />
-                    Workflows
-                  </Link>
-                </Button>
-              </CardContent>
-            </Card>
-          )}
 
           <PasswordCard />
 

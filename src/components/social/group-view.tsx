@@ -24,9 +24,9 @@ export function GroupView({ id }: { id: string }) {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <Button asChild variant="ghost" size="sm" className="-ml-2">
-        <Link href="/friends">
+        <Link href="/groups">
           <ArrowLeft className="h-4 w-4" />
-          Friends
+          Groups
         </Link>
       </Button>
       {error ? (
@@ -106,7 +106,7 @@ function Group({ group: g }: { group: GroupDetail }) {
   const people = filter === "All" ? g.people : g.people.filter((p) => planLabel(p) === filter);
   const t = tally(people);
   const gone = async (action: string) => {
-    if (await run(action, { group: g.id })) router.replace("/friends");
+    if (await run(action, { group: g.id })) router.replace("/groups");
   };
   const stats = [
     { label: "Members", value: String(t.members) },

@@ -76,7 +76,7 @@ export function FeedbackButton() {
             required
           />
           <p className="text-sm text-muted-foreground">
-            What you write is posted publicly on GitHub without your name, so leave out anything private.
+            Do NOT include any private or sensitive data.
           </p>
           {send.error && (
             <p className="text-sm text-destructive dark:text-red-400" role="alert">

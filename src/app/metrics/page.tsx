@@ -171,33 +171,33 @@ export default function MetricsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Metrics</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Metrics</h1>
+        <div className="flex flex-wrap gap-3">
+          {lookBackDate && (
+            <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as "lookback" | "all")}>
+              <TabsList>
+                <TabsTrigger value="lookback">
+                  Since {format(parseISO(lookBackDate), "MMM d, yyyy")}
+                </TabsTrigger>
+                <TabsTrigger value="all">
+                  All time
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
 
-      {/* Toggles */}
-      <div className="flex flex-col gap-3">
-        {lookBackDate && (
-          <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as "lookback" | "all")}>
-            <TabsList className="w-full">
-              <TabsTrigger value="lookback" className="flex-1">
-                Since {format(parseISO(lookBackDate), "MMM d, yyyy")}
+          <Tabs value={yAxisUnit} onValueChange={(v) => setYAxisUnit(v as YAxisUnit)}>
+            <TabsList>
+              <TabsTrigger value="verses">
+                Verses
               </TabsTrigger>
-              <TabsTrigger value="all" className="flex-1">
-                All Time
+              <TabsTrigger value="chapters">
+                Chapters
               </TabsTrigger>
             </TabsList>
           </Tabs>
-        )}
-
-        <Tabs value={yAxisUnit} onValueChange={(v) => setYAxisUnit(v as YAxisUnit)}>
-          <TabsList className="w-full">
-            <TabsTrigger value="verses" className="flex-1">
-              Verses
-            </TabsTrigger>
-            <TabsTrigger value="chapters" className="flex-1">
-              Chapters
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+        </div>
       </div>
 
       {/* Reading Stats */}

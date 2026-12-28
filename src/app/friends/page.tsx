@@ -1,67 +1,28 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { UserMinus } from "lucide-react";
 import { ConfirmButton } from "@/components/social/confirm-button";
-import { GroupRow } from "@/components/social/group-row";
 import { LinkBox } from "@/components/social/link-box";
 import { PersonRow } from "@/components/social/person-row";
 import { ProfileForm } from "@/components/social/profile-form";
+import { SocialPage, WHAT_THEY_SEE } from "@/components/social/social-page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { socialCall, useSocial, useSocialAction } from "@/hooks/use-social";
+import { socialCall, useSocialAction } from "@/hooks/use-social";
 import { inviteUrl } from "@/lib/social/invite";
 import type { Named, Social } from "@/lib/social/types";
 
-const WHAT_THEY_SEE =
-  "your name and username, your plan, how much you've read, whether you're on track, and the last day you read";
-
 export default function FriendsPage() {
-  const { data, error, refetch } = useSocial();
-  return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <h1 className="text-2xl font-bold">Friends</h1>
-      {data ? (
-        data.profile.name ? (
-          <Connected data={data} />
-        ) : (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Read with other people</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                Add friends and join groups to see how each other&apos;s reading is going. Friends and
-                people in your groups can see {WHAT_THEY_SEE}. Nobody else can, and nothing is shared
-                until you add a friend or join a group.
-              </p>
-              <ProfileForm profile={data.profile} submit="Continue" />
-            </CardContent>
-          </Card>
-        )
-      ) : error ? (
-        <div className="space-y-3">
-          <p className="text-sm">This page didn&apos;t load. Check your connection and try again.</p>
-          <Button variant="outline" onClick={() => refetch()}>
-            Try again
-          </Button>
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">Loading…</p>
-      )}
-    </div>
-  );
+  return <SocialPage title="Friends">{(data) => <Connected data={data} />}</SocialPage>;
 }
 
 function Connected({ data }: { data: Social }) {
   const { run, busy } = useSocialAction();
-  const router = useRouter();
   const [link, setLink] = useState("");
-  const [groupName, setGroupName] = useState("");
 
   return (
     <>
@@ -155,65 +116,6 @@ function Connected({ data }: { data: Social }) {
             </Button>
           </div>
           <Search sent={data.sent} />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Groups</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          {data.challenge && (
-            <div className="space-y-3 rounded-lg border p-4">
-              <p className="font-medium">{data.challenge.name}</p>
-              <p className="text-sm text-muted-foreground">
-                Join to see how everyone in the challenge is doing. They&apos;ll see your progress too.
-                You don&apos;t need Telegram.
-              </p>
-              <Button
-                size="sm"
-                className="relative z-10"
-                disabled={busy}
-                onClick={async () => {
-                  const g = await run("join-challenge");
-                  if (g) router.push(`/groups/${g.id}`);
-                }}
-              >
-                Join the group
-              </Button>
-            </div>
-          )}
-          {data.groups.length > 0 && (
-            <ul className="divide-y">
-              {data.groups.map((g) => (
-                <GroupRow key={g.id} group={g} />
-              ))}
-            </ul>
-          )}
-          <form
-            className="space-y-2"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const g = await run("create-group", { name: groupName });
-              if (g) router.push(`/groups/${g.id}`);
-            }}
-          >
-            <Label htmlFor="group-name">Start a group</Label>
-            <div className="relative z-10 flex gap-2">
-              <Input
-                id="group-name"
-                value={groupName}
-                onChange={(e) => setGroupName(e.target.value)}
-                placeholder="Group name"
-                required
-                minLength={2}
-                maxLength={60}
-              />
-              <Button type="submit" disabled={busy}>
-                Create
-              </Button>
-            </div>
-          </form>
         </CardContent>
       </Card>
 

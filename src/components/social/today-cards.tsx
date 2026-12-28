@@ -10,12 +10,12 @@ import { count } from "@/lib/plan/plan";
 
 const SHOWN = 5;
 
-function CardTop({ title, link }: { title: string; link: string }) {
+function CardTop({ title, href, link }: { title: string; href: string; link: string }) {
   return (
     <div className="flex items-center justify-between gap-3">
       <h2 className="text-lg font-semibold">{title}</h2>
       <Button asChild variant="ghost" size="sm" className="relative z-10">
-        <Link href="/friends">{link}</Link>
+        <Link href={href}>{link}</Link>
       </Button>
     </div>
   );
@@ -28,7 +28,7 @@ export function FriendsCard() {
   return (
     <Card>
       <CardContent className="space-y-4">
-        <CardTop title="Friends" link={data.friends.length > SHOWN ? `See all ${data.friends.length}` : "See friends"} />
+        <CardTop title="Friends" href="/friends" link={data.friends.length > SHOWN ? `See all ${data.friends.length}` : "See friends"} />
         {data.requests.length > 0 && (
           <p className="text-sm">
             <Link href="/friends" className="relative z-10 font-medium underline underline-offset-4">
@@ -55,7 +55,7 @@ export function GroupsCard() {
   return (
     <Card>
       <CardContent className="space-y-3">
-        <CardTop title="Groups" link="See groups" />
+        <CardTop title="Groups" href="/groups" link="See groups" />
         {data.groups.length > 0 && (
           <ul className="divide-y">
             {data.groups.map((g) => (
@@ -66,7 +66,7 @@ export function GroupsCard() {
         {data.challenge && (
           <p className="text-sm text-muted-foreground">
             {data.challenge.name} has a group here.{" "}
-            <Link href="/friends" className="relative z-10 text-foreground underline underline-offset-4">
+            <Link href="/groups" className="relative z-10 text-foreground underline underline-offset-4">
               Join it
             </Link>{" "}
             to see how everyone&apos;s reading is going.

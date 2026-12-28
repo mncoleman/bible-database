@@ -133,7 +133,7 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 
 ## Friends and groups
 
-`/friends`, `/groups/[id]`, `/invite#f.<token>` or `#g.<token>`, and cards on Today. No messaging, by design.
+`/friends`, `/groups`, `/groups/[id]`, `/invite#f.<token>` or `#g.<token>`, and cards on Today. No messaging, by design.
 
 - `src/lib/social/store.ts` is the only code that reads one person's data for another. It returns people only through an accepted friendship or a shared group, and must never select an email or Telegram username.
 - Everyone shares name, plan, percent, on track or not, and last day read. Chapters only with `share_chapters`; search only finds `findable` people. Nothing is shared before someone sets `display_name`.
@@ -148,6 +148,10 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 - `telegram_identities.telegram_id` is the sign-in id, different for every app. Bots only know `chat_user_id`; use that to ask about the group chat.
 - The bell in the header (`getNotices`) is worked out from friendships and memberships; only `notifications_seen_at` is stored.
 - Today's cards and their order live in `user_settings.dashboard`; the list is `src/lib/dashboard.ts`.
+
+## Navigation
+
+`SECTIONS` in `src/lib/nav-order.ts` is the signed-in menu: Read, Plan, Metrics, Friends, Settings. Each opens on its first page, and its pages are tabs under the header. Add a page there and it shows up in the menu, the tabs and the slide order. Signed-out visitors get Resources, Challenge and Plan.
 
 ## Workflows
 

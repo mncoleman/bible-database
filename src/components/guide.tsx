@@ -49,9 +49,9 @@ const STEPS: Step[] = [
   },
   {
     path: "/today",
-    target: "more",
-    title: "Everything else",
-    text: "Under More you'll find Friends, where you can share your progress and join groups, along with charts and Settings, where you set your daily goal and finish date.",
+    target: "nav-friends",
+    title: "Read with other people",
+    text: "Add friends and join groups here to see how each other's reading is going. Your daily goal and finish date are next to it, in Settings.",
   },
 ];
 

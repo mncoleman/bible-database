@@ -2,9 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { format } from "date-fns";
-import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { DateButton } from "@/components/plan/date-button";
 import { Textarea } from "@/components/textarea";
@@ -57,9 +55,6 @@ export function WorkflowsClient({
 }) {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <Link href="/settings" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="mr-1 h-4 w-4" /> Settings
-      </Link>
       <div>
         <h1 className="text-2xl font-bold">Workflows</h1>
         <p className="text-sm text-muted-foreground">

@@ -158,21 +158,21 @@ export default function ProgressPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Progress</h1>
-
-      {/* View mode toggle */}
-      {lookBackDate && (
-        <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as "lookback" | "all")}>
-          <TabsList className="w-full">
-            <TabsTrigger value="lookback" className="flex-1">
-              Since {format(parseISO(lookBackDate), "MMM d, yyyy")}
-            </TabsTrigger>
-            <TabsTrigger value="all" className="flex-1">
-              All Time
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Progress</h1>
+        {lookBackDate && (
+          <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as "lookback" | "all")}>
+            <TabsList>
+              <TabsTrigger value="lookback">
+                Since {format(parseISO(lookBackDate), "MMM d, yyyy")}
+              </TabsTrigger>
+              <TabsTrigger value="all">
+                All time
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        )}
+      </div>
 
       {/* Your Reading Settings */}
       <Card>
