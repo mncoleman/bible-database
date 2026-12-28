@@ -535,3 +535,15 @@
       sans-serif;
   }
 }
+
+/* iPhones draw date fields as their own control, which ignores the width and
+   spacing set here and spills out of the card. */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+}
+input[type="date"]::-webkit-date-and-time-value {
+  margin: 0;
+  text-align: left;
+}

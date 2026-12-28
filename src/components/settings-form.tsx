@@ -183,24 +183,22 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="lookBackDate">Start date</Label>
-                <div className="px-1">
-                  <Input
-                    id="lookBackDate"
-                    type="date"
-                    value={lookBackDate}
-                    onChange={(e) => {
-                      const newDate = e.target.value;
-                      setLookBackDate(newDate);
-                      const computed = computeDailyGoal(newDate, goalEndDate);
-                      if (computed) {
-                        setDailyGoal(String(computed));
-                        autosave({ look_back_date: newDate || null, daily_verse_count_goal: computed });
-                      } else {
-                        autosave({ look_back_date: newDate || null });
-                      }
-                    }}
-                  />
-                </div>
+                <Input
+                  id="lookBackDate"
+                  type="date"
+                  value={lookBackDate}
+                  onChange={(e) => {
+                    const newDate = e.target.value;
+                    setLookBackDate(newDate);
+                    const computed = computeDailyGoal(newDate, goalEndDate);
+                    if (computed) {
+                      setDailyGoal(String(computed));
+                      autosave({ look_back_date: newDate || null, daily_verse_count_goal: computed });
+                    } else {
+                      autosave({ look_back_date: newDate || null });
+                    }
+                  }}
+                />
                 <p className="text-xs text-muted-foreground">
                   Entries before this date are excluded from progress calculations.
                 </p>
@@ -208,7 +206,7 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="w-fit"
+                    className="-ml-3 w-fit"
                     onClick={() => {
                       setLookBackDate("");
                       autosave({ look_back_date: null });
@@ -220,25 +218,23 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="goalEndDate">End date</Label>
-                <div className="px-1">
-                  <Input
-                    id="goalEndDate"
-                    type="date"
-                    value={goalEndDate}
-                    min={format(addDays(new Date(), 1), "yyyy-MM-dd")}
-                    onChange={(e) => {
-                      const newDate = e.target.value;
-                      setGoalEndDate(newDate);
-                      const computed = computeDailyGoal(lookBackDate, newDate);
-                      if (computed) {
-                        setDailyGoal(String(computed));
-                        autosave({ goal_end_date: newDate || null, daily_verse_count_goal: computed });
-                      } else {
-                        autosave({ goal_end_date: newDate || null });
-                      }
-                    }}
-                  />
-                </div>
+                <Input
+                  id="goalEndDate"
+                  type="date"
+                  value={goalEndDate}
+                  min={format(addDays(new Date(), 1), "yyyy-MM-dd")}
+                  onChange={(e) => {
+                    const newDate = e.target.value;
+                    setGoalEndDate(newDate);
+                    const computed = computeDailyGoal(lookBackDate, newDate);
+                    if (computed) {
+                      setDailyGoal(String(computed));
+                      autosave({ goal_end_date: newDate || null, daily_verse_count_goal: computed });
+                    } else {
+                      autosave({ goal_end_date: newDate || null });
+                    }
+                  }}
+                />
                 <p className="text-xs text-muted-foreground">
                   Your daily verse requirement is calculated from your plan dates.
                 </p>
@@ -246,7 +242,7 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="w-fit"
+                    className="-ml-3 w-fit"
                     onClick={() => {
                       setGoalEndDate("");
                       autosave({ goal_end_date: null });
