@@ -5,7 +5,7 @@ import { parseISO, format } from "date-fns";
 import { Plus } from "lucide-react";
 import { DashboardEditor } from "@/components/dashboard-editor";
 import { FriendsCard, GroupsCard } from "@/components/social/today-cards";
-import { parseDashboard, type CardId } from "@/lib/dashboard";
+import { dashboardRows, parseDashboard, type CardId } from "@/lib/dashboard";
 import { PlanTodayCard } from "@/components/plan/plan-today-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,6 +22,8 @@ import {
   useDeleteLogEntry,
 } from "@/hooks/use-log-entries";
 import { useDayGoals } from "@/hooks/use-day-goals";
+import { useReadingPreferences } from "@/hooks/use-reading-preferences";
+import { useSocial } from "@/hooks/use-social";
 import { useUserSettings } from "@/hooks/use-user-settings";
 import Bible from "@/lib/bible/bible";
 import type { LogEntry } from "@/lib/types";
@@ -31,7 +33,7 @@ import { paceFor } from "@/lib/plan/pace";
 import { count, planTitle } from "@/lib/plan/plan";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { DEFAULT_BIBLE_APP, type BibleApp, type BibleVersion } from "@/lib/bible/bible-apps";
+import { type BibleApp, type BibleVersion } from "@/lib/bible/bible-apps";
 
 const versesText = (n: number) => `${n.toLocaleString()} ${n === 1 ? "verse" : "verses"}`;
 
@@ -55,6 +57,8 @@ export default function TodayPage() {
   const today = useTodayString();
   const { data: todayEntries = [], isLoading } = useLogEntriesByDate(today);
   const { data: settings, isPending: settingsPending } = useUserSettings();
+  const reading = useReadingPreferences();
+  const { isLoading: socialLoading } = useSocial();
   const { data: plan, isPending: planPending } = useReadingPlan();
   const { data: allEntries = [] } = useFilteredLogEntries(settings?.look_back_date);
   const { data: everyEntry } = useLogEntries();
@@ -165,7 +169,7 @@ export default function TodayPage() {
     plan: <PlanTodayCard />,
     goal: (
       <div className="space-y-2">
-        <div className="flex justify-between text-sm">
+        <div className="flex justify-between gap-3 text-sm">
           <span className="text-muted-foreground">Daily Goal</span>
           <span>
             {todayVerseCount} / {dailyGoal} verses ({dailyProgress.toFixed(0)}%)
@@ -176,7 +180,7 @@ export default function TodayPage() {
     ),
     completion: (
       <div className="space-y-2">
-        <div className="flex justify-between text-sm">
+        <div className="flex justify-between gap-3 text-sm">
           <span className="text-muted-foreground">Bible Completion</span>
           <span>
             {totalReadVerses.toLocaleString()} / {totalVerses.toLocaleString()}{" "}
@@ -202,16 +206,16 @@ export default function TodayPage() {
             entry={todayEntries[0]}
             onEdit={(e) => setEditingEntry(e)}
             onDelete={handleDelete}
-            bibleApp={(settings?.preferred_bible_app as BibleApp) || DEFAULT_BIBLE_APP}
-            bibleVersion={(settings?.preferred_bible_version as BibleVersion) || "NASB2020"}
+            bibleApp={reading.app}
+            bibleVersion={reading.version}
           />
         ) : (
           <TodayCarousel
             entries={todayEntries}
             onEdit={(e) => setEditingEntry(e)}
             onDelete={handleDelete}
-            bibleApp={(settings?.preferred_bible_app as BibleApp) || DEFAULT_BIBLE_APP}
-            bibleVersion={(settings?.preferred_bible_version as BibleVersion) || "NASB2020"}
+            bibleApp={reading.app}
+            bibleVersion={reading.version}
           />
         )}
       </div>
@@ -219,8 +223,8 @@ export default function TodayPage() {
     suggestions: (
       <ReadingSuggestions
         entries={allEntries}
-        bibleApp={(settings?.preferred_bible_app as BibleApp) || DEFAULT_BIBLE_APP}
-        bibleVersion={(settings?.preferred_bible_version as BibleVersion) || "NASB2020"}
+        bibleApp={reading.app}
+        bibleVersion={reading.version}
         onLog={handleLogSuggestion}
       />
     ),
@@ -250,8 +254,8 @@ export default function TodayPage() {
     ),
   };
 
-  // Everything here depends on all three, so numbers never show and then jump.
-  const loading = isLoading || settingsPending || planPending;
+  // Waits for all of these, so nothing shows and then jumps.
+  const loading = isLoading || settingsPending || planPending || socialLoading;
 
   return (
     <div className="space-y-6">
@@ -267,10 +271,24 @@ export default function TodayPage() {
       </div>
 
       {loading && <p className="text-sm text-muted-foreground">Loading…</p>}
-      {!loading && dashboard.order
-        .filter((id) => !dashboard.hidden.includes(id))
-        .map((id) => (
-          <Fragment key={id}>{cards[id]}</Fragment>
+      {!loading &&
+        dashboardRows(dashboard).map((row) => (
+          // One column when there are no groups to show beside the bars.
+          <div key={row[0][0]} className="grid gap-6 empty:hidden lg:has-[>:nth-child(2)]:grid-cols-2">
+            {row.map((block) =>
+              block[0] === "goal" || block[0] === "completion" ? (
+                <Card key={block[0]}>
+                  <CardContent className="flex flex-1 flex-col justify-center gap-6">
+                    {block.map((id) => (
+                      <Fragment key={id}>{cards[id]}</Fragment>
+                    ))}
+                  </CardContent>
+                </Card>
+              ) : (
+                <Fragment key={block[0]}>{cards[block[0]]}</Fragment>
+              )
+            )}
+          </div>
         ))}
 
       <LogEntryForm

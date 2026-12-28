@@ -22,6 +22,7 @@ const PUBLIC_PATHS = [
   "/api/auth",
   "/api/bible",
   "/api/account-requests",
+  "/api/reading-preferences",
   "/api/suggestions",
   "/api/telegram/webhook",
 ];

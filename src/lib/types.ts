@@ -17,6 +17,7 @@ export type UserSettings = {
   look_back_date: string | null;
   preferred_bible_version: string;
   preferred_bible_app: string;
+  reader_translation: string | null;
   start_page: string;
   theme: string;
   goal_end_date: string | null;

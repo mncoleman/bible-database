@@ -8,14 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TelegramButton } from "@/components/telegram-button";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { showGuide } from "@/components/guide";
+import { ReadingPreferencesCard } from "@/components/reading-preferences";
 import { DateInput } from "@/components/date-input";
 import { ColorPicker } from "@/components/color-picker";
 import { useUserSettings, useUpdateUserSettings } from "@/hooks/use-user-settings";
@@ -23,15 +17,6 @@ import { useLogEntries } from "@/hooks/use-log-entries";
 import { useReadingPlan } from "@/hooks/use-reading-plan";
 import { planGoals } from "@/lib/plan/pace";
 import { fromIso, inGroupPlan, planTitle, shortDate } from "@/lib/plan/plan";
-import {
-  BibleVersions,
-  BibleApps,
-  DEFAULT_BIBLE_APP,
-  bibleVersionLabels,
-  bibleAppLabels,
-  type BibleVersion,
-  type BibleApp,
-} from "@/lib/bible/bible-apps";
 import Bible from "@/lib/bible/bible";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -49,8 +34,6 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
   const updateSettings = useUpdateUserSettings();
 
   const [dailyGoal, setDailyGoal] = useState(String(settings.daily_verse_count_goal));
-  const [bibleVersion, setBibleVersion] = useState(settings.preferred_bible_version);
-  const [bibleApp, setBibleApp] = useState(settings.preferred_bible_app || DEFAULT_BIBLE_APP);
   const [lookBackDate, setLookBackDate] = useState(settings.look_back_date || "");
   const [goalEndDate, setGoalEndDate] = useState(settings.goal_end_date || "");
 
@@ -315,55 +298,7 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
             </CardContent>
           </Card>
 
-          <Card id="bible-preferences">
-            <CardHeader>
-              <CardTitle className="text-base">Bible Preferences</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-2">
-                <Label htmlFor="bibleApp">Open chapters in</Label>
-                <Select value={bibleApp} onValueChange={(v) => {
-                  setBibleApp(v);
-                  autosave({ preferred_bible_app: v });
-                }}>
-                  <SelectTrigger id="bibleApp">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {Object.keys(BibleApps).map((key) => (
-                      <SelectItem key={key} value={key}>
-                        {bibleAppLabels[key as BibleApp]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              {bibleApp === "BIBLETRACKER" ? (
-                <p className="text-sm text-muted-foreground">
-                  Choose a translation at the top of any chapter. It&apos;s remembered on this device.
-                </p>
-              ) : (
-                <div className="grid gap-2">
-                  <Label htmlFor="bibleVersion">Bible Version</Label>
-                  <Select value={bibleVersion} onValueChange={(v) => {
-                    setBibleVersion(v);
-                    autosave({ preferred_bible_version: v });
-                  }}>
-                    <SelectTrigger id="bibleVersion">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.keys(BibleVersions).map((key) => (
-                        <SelectItem key={key} value={key}>
-                          {bibleVersionLabels[key as BibleVersion]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          <ReadingPreferencesCard />
 
         </TabsContent>
 

@@ -15,11 +15,10 @@ import {
 } from "@/hooks/use-log-entries";
 import { useDateVerseCounts } from "@/hooks/use-date-verse-counts";
 import { useDayGoals } from "@/hooks/use-day-goals";
-import { useUserSettings } from "@/hooks/use-user-settings";
+import { useReadingPreferences } from "@/hooks/use-reading-preferences";
 import { LogEntryCard } from "@/components/bible/log-entry-card";
 import { LogEntryForm } from "@/components/forms/log-entry-form";
 import type { LogEntry } from "@/lib/types";
-import { DEFAULT_BIBLE_APP, type BibleApp, type BibleVersion } from "@/lib/bible/bible-apps";
 import { toast } from "sonner";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -31,7 +30,7 @@ export default function CalendarPage() {
   );
 
   const { data: entries = [] } = useLogEntries();
-  const { data: settings } = useUserSettings();
+  const reading = useReadingPreferences();
   const verseCounts = useDateVerseCounts(entries);
   const goals = useDayGoals();
 
@@ -201,8 +200,8 @@ export default function CalendarPage() {
                   entry={entry}
                   onEdit={(e) => setEditingEntry(e)}
                   onDelete={handleDelete}
-                  bibleApp={(settings?.preferred_bible_app as BibleApp) || DEFAULT_BIBLE_APP}
-                  bibleVersion={(settings?.preferred_bible_version as BibleVersion) || "NASB2020"}
+                  bibleApp={reading.app}
+                  bibleVersion={reading.version}
                 />
               ))}
             </div>

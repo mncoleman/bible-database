@@ -2,21 +2,18 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Check, ChevronDown, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { TRANSLATION_COOKIE } from "@/lib/read/translations";
+import { saveReadingPreferences } from "@/hooks/use-reading-preferences";
 
 type Option = { id: string; short: string; name: string };
 type GatewayOption = { code: string; name: string; href: string };
 
 const rowClass =
   "flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent outline-none";
-
-function remember(id: string) {
-  document.cookie = `${TRANSLATION_COOKIE}=${id}; path=/; max-age=31536000; samesite=lax`;
-}
 
 export function TranslationPicker({
   current,
@@ -39,9 +36,13 @@ export function TranslationPicker({
   const shownHere = here.filter((t) => matches(t.short, t.name));
   const shownGateway = gateway.filter((t) => matches(t.code, t.name));
 
-  function choose(id: string) {
-    remember(id);
+  async function choose(id: string) {
     setOpen(false);
+    try {
+      await saveReadingPreferences({ translation: id });
+    } catch {
+      return void toast.error("That didn't save. Check your connection and try again.");
+    }
     // A ?t= from a shared link would win over the new choice, so load without it.
     const { pathname, search, hash } = window.location;
     if (search) window.location.replace(pathname + hash);

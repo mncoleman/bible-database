@@ -7,6 +7,9 @@ import { ReferencesToggle } from "@/components/read/references-toggle";
 import { RelatedPassages } from "@/components/read/related-passages";
 import { TranslationPicker } from "@/components/read/translation-picker";
 import { VerseTarget } from "@/components/read/verse-target";
+import { getSessionUser } from "@/lib/auth/server";
+import { db } from "@/lib/db";
+import { DEVICE_COOKIE } from "@/lib/read/preferences";
 import { formatRef, getBook, neighbors, readHref, type Ref } from "@/lib/read/books";
 import { loadChapter, loadCrossReferences } from "@/lib/read/text";
 import {
@@ -81,6 +84,17 @@ function Step({ to, dir, inDialog }: { to: Ref | null; dir: "prev" | "next"; inD
   );
 }
 
+/** What a signed-in reader saved, unless this device keeps its own. */
+async function accountTranslation(deviceOnly: boolean) {
+  const user = deviceOnly ? null : await getSessionUser();
+  if (!user) return undefined;
+  const { rows } = await db.query<{ t: string | null }>(
+    "select reader_translation as t from user_settings where user_id = $1",
+    [user.id]
+  );
+  return getTranslation(rows[0]?.t ?? undefined);
+}
+
 /** One chapter, as a page or inside the reader window. */
 export async function Chapter({ params, searchParams, inDialog = false }: ChapterProps & { inDialog?: boolean }) {
   const { book, chapter, label } = await resolveChapter(params);
@@ -89,6 +103,7 @@ export async function Chapter({ params, searchParams, inDialog = false }: Chapte
   const referencesHidden = jar.get(REFERENCES_COOKIE)?.value === "hidden";
   const chosen =
     getTranslation(typeof asked === "string" ? asked.toLowerCase() : undefined) ??
+    (await accountTranslation(jar.has(DEVICE_COOKIE))) ??
     getTranslation(jar.get(TRANSLATION_COOKIE)?.value) ??
     KJV;
 

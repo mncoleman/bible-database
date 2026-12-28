@@ -39,6 +39,7 @@ create table if not exists user_settings (
   look_back_date date,
   preferred_bible_version text default 'NASB2020',
   preferred_bible_app text default 'BIBLETRACKER',
+  reader_translation text,                                   -- for our own reader; NULL = not picked
   start_page text default 'today',
   theme text default 'system',
   goal_end_date date,
