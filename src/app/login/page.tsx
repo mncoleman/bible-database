@@ -32,11 +32,10 @@ function LoginInner() {
   // The part after # isn't sent to the server, but the browser keeps it.
   const next = safeNext(searchParams.get("next"));
   const urlError = searchParams.get("error");
-  const initialError = urlError ? ERRORS[urlError] ?? null : null;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState(initialError ?? "");
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [linkState, setLinkState] = useState<"idle" | "sending" | "sent">("idle");
 
@@ -88,6 +87,26 @@ function LoginInner() {
           <CardTitle className="text-2xl text-center">Bible Tracker</CardTitle>
         </CardHeader>
         <CardContent>
+          <div className="mb-6 space-y-3">
+            {urlError && ERRORS[urlError] && (
+              <p className="text-sm text-destructive dark:text-red-400" role="alert">{ERRORS[urlError]}</p>
+            )}
+            <TelegramButton
+              main
+              className="w-full"
+              href={`/api/auth/telegram/start${next ? `?next=${encodeURIComponent(next)}` : ""}`}
+            >Continue with Telegram</TelegramButton>
+            <p className="text-center text-xs text-muted-foreground">
+              If you&apos;re in the Bible Reading Challenge group, this gives you an account right
+              away. If you already have one with your email, sign in that way and link Telegram in Settings.
+            </p>
+            <div className="flex items-center gap-3 pt-2">
+              <div className="flex-1 border-t" />
+              <span className="text-xs text-muted-foreground">or sign in with your email</span>
+              <div className="flex-1 border-t" />
+            </div>
+          </div>
+
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid gap-2">
               <Label htmlFor="email">Email</Label>
@@ -115,7 +134,7 @@ function LoginInner() {
               />
             </div>
             {error && <p className="text-sm text-destructive dark:text-red-400" role="alert">{error}</p>}
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button type="submit" variant="outline" className="w-full" disabled={loading}>
               {loading ? "Signing in…" : "Sign in"}
             </Button>
             {linkState === "sent" ? (
@@ -134,23 +153,6 @@ function LoginInner() {
               </Button>
             )}
           </form>
-
-          <div className="mt-6 space-y-3">
-            <div className="flex items-center gap-3">
-              <div className="flex-1 border-t" />
-              <span className="text-xs text-muted-foreground">or</span>
-              <div className="flex-1 border-t" />
-            </div>
-
-            <TelegramButton
-              className="w-full"
-              href={`/api/auth/telegram/start${next ? `?next=${encodeURIComponent(next)}` : ""}`}
-            >Continue with Telegram</TelegramButton>
-            <p className="text-center text-xs text-muted-foreground">
-              If you&apos;re in the Bible Reading Challenge group, this gives you an account right
-              away. If you already have one with your email, sign in that way and link Telegram in Settings.
-            </p>
-          </div>
 
           <p className="mt-6 text-center text-sm text-muted-foreground">
             Not in the group?{" "}

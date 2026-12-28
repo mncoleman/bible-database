@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { insideTelegram, signInInsideTelegram } from "@/lib/telegram-in-app";
@@ -8,10 +9,13 @@ import { insideTelegram, signInInsideTelegram } from "@/lib/telegram-in-app";
 export function TelegramButton({
   href = "/api/auth/telegram/start",
   className,
+  main = false,
   children,
 }: {
   href?: string;
   className?: string;
+  /** The page's main button, rather than one option among several. */
+  main?: boolean;
   children: React.ReactNode;
 }) {
   const [state, setState] = useState<"idle" | "waiting" | "failed" | "unsupported">("idle");
@@ -37,8 +41,9 @@ export function TelegramButton({
 
   return (
     <div className="space-y-2">
-      <Button variant="outline" className={className} asChild>
+      <Button variant={main ? "default" : "outline"} size={main ? "lg" : "default"} className={className} asChild>
         <a href={href} rel="nofollow" onClick={onClick}>
+          {main && <Send aria-hidden />}
           {children}
         </a>
       </Button>
