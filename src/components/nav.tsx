@@ -163,6 +163,7 @@ function BottomNav({ items, more }: { items: Item[]; more: Item[] }) {
         {more.length > 0 && (
           <MoreMenu items={more} side="top">
             <button
+              data-guide="more"
               aria-label="More navigation options"
               className={bottomClass(more.some((i) => isActive(pathname, i.href)))}
             >
@@ -235,7 +236,7 @@ export function Nav() {
               })}
               {topMore.length > 0 && (
                 <MoreMenu items={topMore} side="bottom">
-                  <button className={topClass(topMore.some((i) => isActive(pathname, i.href)))}>
+                  <button data-guide="more" className={topClass(topMore.some((i) => isActive(pathname, i.href)))}>
                     <MoreHorizontal className="hidden h-4 w-4 xl:block" />
                     More
                   </button>

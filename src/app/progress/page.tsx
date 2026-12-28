@@ -188,7 +188,7 @@ export default function ProgressPage() {
       </Card>
 
       {/* Your Progress So Far */}
-      <Card>
+      <Card data-guide="progress">
         <CardHeader className="pb-2">
           <CardTitle className="text-base">Your Progress So Far</CardTitle>
         </CardHeader>

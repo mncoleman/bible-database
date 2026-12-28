@@ -18,6 +18,7 @@ export type UserSettings = {
   start_page: string;
   theme: string;
   goal_end_date: string | null;
+  guide_done: boolean;
   // Color customization (HSL format: "220 70% 50%")
   primary_light: string | null;
   accent_light: string | null;

@@ -248,6 +248,7 @@ export default function ChecklistPage() {
           return (
             <AccordionItem
               key={book.bibleOrder}
+              data-guide="checklist"
               value={String(book.bibleOrder)}
               className={fadeIn ? "animate-fade-in" : undefined}
             >

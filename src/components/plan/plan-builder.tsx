@@ -143,9 +143,9 @@ const Box = ({ on }: { on: boolean }) => (
   </span>
 );
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, guide, children }: { label: string; guide?: string; children: React.ReactNode }) {
   return (
-    <div role="group" aria-label={label} className="space-y-2">
+    <div role="group" aria-label={label} data-guide={guide} className="space-y-2">
       <p className="text-sm font-medium">{label}</p>
       {children}
     </div>
@@ -350,6 +350,7 @@ function Builder({
         <Button
           variant="outline"
           className="lg:hidden"
+          data-guide="plan"
           aria-expanded={settingsOpen}
           onClick={() => setSettingsOpen(!settingsOpen)}
         >
@@ -605,7 +606,7 @@ function Settings({
 
   return (
     <div className="space-y-6">
-      <Field label="Group plan">
+      <Field label="Group plan" guide="plan">
         <div className="flex flex-wrap gap-1.5">
           {CHALLENGE_PLANS.map((p) => (
             <Pill

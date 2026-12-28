@@ -13,6 +13,7 @@ const UPDATABLE = [
   "start_page",
   "theme",
   "goal_end_date",
+  "guide_done",
   "primary_light",
   "accent_light",
   "chart_light",

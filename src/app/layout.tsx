@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { QueryProvider } from "@/components/query-provider";
+import { Guide } from "@/components/guide";
 import { Nav } from "@/components/nav";
 import { Toaster } from "@/components/ui/sonner";
 import { CustomColorProvider } from "@/components/custom-color-provider";
@@ -68,6 +69,7 @@ export default function RootLayout({
             </main>
             <ReaderLinks />
             {modal}
+            <Guide />
             <Toaster duration={2000} />
           </QueryProvider>
         </ThemeProvider>

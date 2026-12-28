@@ -40,6 +40,7 @@ create table if not exists user_settings (
   start_page text default 'today',
   theme text default 'system',
   goal_end_date date,
+  guide_done boolean not null default false,
   -- Color customization (HSL format: "220 70% 50%")
   primary_light text,
   accent_light text,

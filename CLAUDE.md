@@ -73,6 +73,8 @@ Secrets in repo settings: `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY`. Pushing to 
 
 Plain Postgres 17 in the `bible-db` container. Canonical schema: `db/schema.sql`, with dated changes in `db/migrations/` (users, log_entries, user_settings, telegram_identities, invites, account_requests, login_tokens, reading_plans, workflows, workflow_runs + `handle_updated_at` triggers). `db/migrate-from-supabase.sh` is the historical one-time migration from the old Supabase stack.
 
+`user_settings.guide_done` records that someone finished or skipped the first-time guide (`src/components/guide.tsx`). It points at elements by their `data-guide` value.
+
 No migration runner; schema changes are applied by hand:
 ```bash
 ssh ubuntu@161.153.110.196 'docker exec -i bible-db psql -U bible -d bible' < some-migration.sql

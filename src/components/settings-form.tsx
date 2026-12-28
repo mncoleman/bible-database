@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { showGuide } from "@/components/guide";
 import { ColorPicker } from "@/components/color-picker";
 import { useUserSettings, useUpdateUserSettings } from "@/hooks/use-user-settings";
 import { useLogEntries } from "@/hooks/use-log-entries";
@@ -404,6 +405,18 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
         </TabsContent>
 
         <TabsContent value="account" className="space-y-4 mt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Guide</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-muted-foreground">A quick look at the tracker&apos;s main features.</p>
+              <Button variant="outline" onClick={showGuide}>
+                Show the guide
+              </Button>
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Data Management</CardTitle>
