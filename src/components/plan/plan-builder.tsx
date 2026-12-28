@@ -39,10 +39,12 @@ import {
   MONTHS,
   NEW_TESTAMENT,
   OLD_TESTAMENT,
+  ORDERS,
   WEEKDAYS,
   bookName,
   buildPlan,
   count,
+  countsFrom,
   currentCycle,
   cycleByKey,
   dateOf,
@@ -53,6 +55,7 @@ import {
   entriesFor,
   freshConfig,
   fromHash,
+  inGroupPlan,
   isCustomized,
   isDayRead,
   minutesText,
@@ -64,9 +67,11 @@ import {
   shortDate,
   toHash,
   toIso,
+  type Order,
   type PlanConfig,
   type PlanDay,
 } from "@/lib/plan/plan";
+import { standingOf } from "@/lib/plan/status";
 import { cn } from "@/lib/utils";
 
 /* ---------- this device's copy, for people without an account ---------- */
@@ -224,7 +229,7 @@ function Builder({
   const qc = useQueryClient();
 
   /* progress: the tracker's log when signed in, this device otherwise */
-  const marks = usePlanMarks(cfg.start, today, !!me);
+  const marks = usePlanMarks(cfg, today, !!me);
   const localDone = local.plans[cfg.k]?.done;
   const localRead = useMemo(() => new Set(localDone ?? []), [localDone]);
   const read = me ? marks.read : localRead;
@@ -239,10 +244,17 @@ function Builder({
         plans: { ...l.plans, [next.k]: { cfg: next, done: l.plans[next.k]?.done ?? [] } },
       }));
   };
-  const edit = (patch: Partial<PlanConfig>) => change({ ...cfg, rb: null, ...patch });
+  const edit = (patch: Partial<PlanConfig>) => {
+    const next = { ...cfg, rb: null, ...patch };
+    // Part way through, only what's still unread is laid out again.
+    const started = today > countsFrom(next) && read.size > 0 && !("rb" in patch);
+    change((started && rebalance(next, read, today)) || next);
+  };
   const choose = (key: string) => {
-    if (me) change(saved?.k === key ? saved : freshConfig(cycleByKey(key)!));
-    else change(local.plans[key]?.cfg ?? freshConfig(cycleByKey(key)!));
+    // A different plan keeps the way they like to read.
+    const { order, days, psalm, proverb } = cfg;
+    const fresh = { ...freshConfig(cycleByKey(key)!), order, days, psalm, proverb };
+    change((me ? (saved?.k === key ? saved : null) : local.plans[key]?.cfg) ?? fresh);
   };
 
   const toggle = (day: PlanDay) => {
@@ -282,9 +294,10 @@ function Builder({
     if (me) void savePlan(next, false);
     else change(next);
   };
-  const undoCatchUp = () => (me && !draft ? void savePlan({ ...cfg, rb: null }, false) : edit({}));
+  const undoCatchUp = () => (me && !draft ? void savePlan({ ...cfg, rb: null }, false) : change({ ...cfg, rb: null }));
 
   const { days } = plan;
+  const staying = !!saved && saved.k === cfg.k && inGroupPlan(saved) && inGroupPlan(cfg);
   const words = (list: number[]) => list.reduce((s, x) => s + CHAPTERS[x].w, 0);
   const total = words(plan.all);
   const got = words(plan.all.filter((x) => read.has(x)));
@@ -293,6 +306,7 @@ function Builder({
     .filter((d) => d.d < today)
     .flatMap((d) => d.ch)
     .filter((x) => !read.has(x)).length;
+  const behind = missed > 0 && standingOf(cfg, read, today).behind > 0;
   const fi = Math.max(
     0,
     focus !== null
@@ -358,6 +372,7 @@ function Builder({
               {shortDate(cfg.start, true)} to {shortDate(cfg.end, true)}, {count(days.length, "reading day")}
               {cfg.rb && " left"}
             </p>
+            <p className="text-sm text-muted-foreground">{ORDERS[cfg.order]}</p>
           </div>
 
           {me && !tracking && (
@@ -365,13 +380,23 @@ function Builder({
               <CardContent className="space-y-3">
                 <p className="text-sm">
                   {saved
-                    ? `You're following the ${planTitle(saved)}. Save to switch to this one. What you've already read stays in your log.`
+                    ? staying
+                      ? `You'll still be in the group's ${planTitle(cfg)}, and what you've already read still counts.`
+                      : `You're following ${inGroupPlan(saved) ? `the group's ${planTitle(saved)}` : "your own plan"}. Save to switch to this one. What you've already read stays in your log.`
                     : "Save this plan to follow it day by day. Marking a day as read adds it to your reading log."}
                 </p>
                 <CheckRow on={setGoal} onChange={setSetGoal} label="Use this plan for my dates and daily goal too" />
                 <div className="flex flex-wrap gap-2">
                   <Button className="relative z-10" onClick={() => savePlan(cfg, setGoal)} disabled={save.isPending || !days.length}>
-                    {save.isPending ? "Saving…" : saved ? "Switch to this plan" : "Follow this plan"}
+                    {save.isPending
+                      ? "Saving…"
+                      : staying
+                        ? "Save changes"
+                        : saved
+                          ? "Switch to this plan"
+                          : inGroupPlan(cfg)
+                            ? `Join the ${planTitle(cfg)}`
+                            : "Follow this plan"}
                   </Button>
                   {saved && (
                     <Button className="relative z-10" variant="outline" onClick={() => setDraft(null)}>
@@ -436,8 +461,10 @@ function Builder({
               </div>
 
               {tracking && missed > 0 && today <= cfg.end && (got > 0 || cfg.rb) && (
-                <Notice action="Spread them over the days left" onAction={catchUp} busy={save.isPending}>
-                  You have {count(missed, "chapter")} to catch up on.
+                <Notice action={behind ? "Spread them over the days left" : "Rearrange what's left"} onAction={catchUp} busy={save.isPending}>
+                  {behind
+                    ? `You have ${count(missed, "chapter")} to catch up on.`
+                    : "You've read enough to be on track, in your own order."}
                 </Notice>
               )}
               {cfg.rb && (
@@ -568,6 +595,7 @@ function Settings({
   edit: (patch: Partial<PlanConfig>) => void;
 }) {
   const cyc = cycleByKey(cfg.k)!;
+  const inGroup = inGroupPlan(cfg);
   const now = currentCycle(cyc.plan, today);
   const cycles = [now, nextCycle(now)];
   if (!cycles.some((c) => c.key === cyc.key)) cycles.push(cyc);
@@ -603,6 +631,63 @@ function Settings({
             </Pill>
           ))}
         </div>
+        {inGroup ? (
+          <p className="text-sm text-muted-foreground">
+            The goal is the whole Bible by {shortDate(cyc.end, true)}. Read it in any order, on any days, and finish
+            early if you like. You&apos;re still in the group&apos;s plan.
+          </p>
+        ) : (
+          <div className="space-y-2 text-sm">
+            <p>
+              This is your own plan, not the group&apos;s {cyc.plan.name} plan, because{" "}
+              {cfg.books.length < ALL_BOOKS.length
+                ? "it leaves out some books"
+                : `it goes outside ${shortDate(cyc.start)} to ${shortDate(cyc.end, true)}`}
+              .
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="relative z-10"
+              onClick={() =>
+                edit({
+                  books: [...ALL_BOOKS],
+                  start: cfg.start >= cyc.start && cfg.start <= cyc.end ? cfg.start : cyc.start,
+                  end: cfg.end <= cyc.end && cfg.end >= cyc.start ? cfg.end : cyc.end,
+                })
+              }
+            >
+              Make it the group&apos;s plan
+            </Button>
+          </div>
+        )}
+      </Field>
+
+      <Field label="How I read it">
+        <div className="flex flex-wrap gap-1.5">
+          {(Object.keys(ORDERS) as Order[]).map((o) => (
+            <Pill key={o} on={cfg.order === o} onClick={() => edit({ order: o })}>
+              {ORDERS[o]}
+            </Pill>
+          ))}
+        </div>
+      </Field>
+
+      <Field label="Days I read">
+        <div className="grid grid-cols-7 gap-1">
+          {WEEKDAYS.map((w, i) => (
+            <Pill key={w} aria-label={w} on={cfg.days.includes(i)} className="px-0" onClick={() => edit({ days: flip(cfg.days, i, "day") })}>
+              {w.slice(0, 2)}
+            </Pill>
+          ))}
+        </div>
+      </Field>
+
+      <Field label="Add to every day">
+        <div className="flex flex-col items-start">
+          <CheckRow on={cfg.psalm} label="One psalm" onChange={(psalm) => edit({ psalm, rb: cfg.rb })} />
+          <CheckRow on={cfg.proverb} label="The proverb for that date" onChange={(proverb) => edit({ proverb, rb: cfg.rb })} />
+        </div>
       </Field>
 
       <Field label="Dates">
@@ -630,16 +715,6 @@ function Settings({
             Start today, finish {shortDate(cfg.end)}
           </Button>
         )}
-      </Field>
-
-      <Field label="Days I read">
-        <div className="grid grid-cols-7 gap-1">
-          {WEEKDAYS.map((w, i) => (
-            <Pill key={w} aria-label={w} on={cfg.days.includes(i)} className="px-0" onClick={() => edit({ days: flip(cfg.days, i, "day") })}>
-              {w.slice(0, 2)}
-            </Pill>
-          ))}
-        </div>
       </Field>
 
       <Field label="Books">
@@ -671,24 +746,9 @@ function Settings({
         )}
       </Field>
 
-      <Field label="Order">
-        <div className="flex flex-wrap gap-1.5">
-          <Pill on={cfg.order === "bible"} onClick={() => edit({ order: "bible" })}>Bible order</Pill>
-          <Pill on={cfg.order === "both"} onClick={() => edit({ order: "both" })}>Old and New each day</Pill>
-          <Pill on={cfg.order === "hebrew"} onClick={() => edit({ order: "hebrew" })}>Hebrew Bible order</Pill>
-        </div>
-      </Field>
-
-      <Field label="Add to every day">
-        <div className="flex flex-col items-start">
-          <CheckRow on={cfg.psalm} label="One psalm" onChange={(psalm) => edit({ psalm, rb: cfg.rb })} />
-          <CheckRow on={cfg.proverb} label="The proverb for that date" onChange={(proverb) => edit({ proverb, rb: cfg.rb })} />
-        </div>
-      </Field>
-
-      {isCustomized(cfg) && (
+      {inGroup && isCustomized(cfg) && (
         <Button variant="outline" size="sm" className="relative z-10" onClick={() => edit(freshConfig(cyc))}>
-          Go back to the group&apos;s {cyc.plan.name} plan
+          Reset my changes
         </Button>
       )}
     </div>

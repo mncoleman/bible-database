@@ -4,7 +4,7 @@ import type { PoolClient } from "pg";
 import { isGroupMember } from "@/lib/auth/telegram-members";
 import { db } from "@/lib/db";
 import Bible from "@/lib/bible/bible";
-import { toIso } from "@/lib/plan/plan";
+import { countsFrom, parseConfig, toIso } from "@/lib/plan/plan";
 import { readingStatus, todayIn } from "@/lib/plan/status";
 import { cleanText } from "@/lib/public-forms";
 import type { GroupDetail, GroupSummary, InvitePreview, Notice, Person, Social } from "@/lib/social/types";
@@ -47,6 +47,10 @@ async function peopleById(ids: string[]): Promise<Person[]> {
      where u.id = any($1::uuid[]) and s.display_name is not null`,
     [ids]
   );
+  const since = people.map((p) => {
+    const config = parseConfig(p.config);
+    return config ? toIso(countsFrom(config)) : (p.look_back_date ?? "-infinity");
+  });
   const { rows: log } = await db.query<{
     user_id: string;
     date: string;
@@ -56,18 +60,14 @@ async function peopleById(ids: string[]): Promise<Person[]> {
     // From the start of their plan (or the date they count from), and always
     // back to the last day they read.
     `select l.user_id, l.date, l.start_verse_id, l.end_verse_id
-     from user_settings s
-     left join reading_plans p on p.user_id = s.user_id
-     cross join lateral (select max(date) as last from log_entries where user_id = s.user_id) m
+     from unnest($1::uuid[], $2::date[]) as p(user_id, since)
+     cross join lateral (select max(date) as last from log_entries where user_id = p.user_id) m
      cross join lateral (
-       select * from log_entries e where e.user_id = s.user_id and e.date >= least(
-         coalesce(date '1970-01-01' + case when p.config->>'start' ~ '^-?[0-9]{1,6}$' then (p.config->>'start')::int end,
-           s.look_back_date, '-infinity'),
-         m.last, current_date - 7)
+       select * from log_entries e
+       where e.user_id = p.user_id and e.date >= least(p.since, m.last, current_date - 7)
        order by e.date desc limit ${ENTRIES_MAX}
-     ) l
-     where s.user_id = any($1::uuid[])`,
-    [people.map((p) => p.id)]
+     ) l`,
+    [people.map((p) => p.id), since]
   );
   const entries = Map.groupBy(log, (e) => e.user_id);
 

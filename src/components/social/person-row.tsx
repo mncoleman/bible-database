@@ -29,12 +29,14 @@ export function PersonRow({
   person: p,
   you = false,
   details = false,
+  showPlan = details,
   action,
 }: {
   person: Person;
   you?: boolean;
   /** Also show the plan's name and what they've read this week. */
   details?: boolean;
+  showPlan?: boolean;
   action?: React.ReactNode;
 }) {
   const s = standing(p);
@@ -48,7 +50,7 @@ export function PersonRow({
             {you && <span className="font-normal text-muted-foreground"> (you)</span>}
           </p>
           <p className="text-xs text-muted-foreground">
-            {details && p.plan ? `${p.plan}. ${last}` : last}
+            {showPlan && p.plan ? `${p.plan}. ${last}` : last}
           </p>
         </div>
         <div className="flex shrink-0 items-start gap-1">

@@ -140,6 +140,7 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 - Friend links are hashed, single use, 14 days. Group links are stored readable so the owner can copy them again; removing someone replaces the link. A declined request stays, looks unanswered to the sender, and can't be repeated.
 - The `group_members_gone` trigger deletes empty groups and passes an ownerless one to its longest member.
 - `/api/social` is `no-store` and `NetworkOnly` in `sw.ts`. Keep it that way.
+- **In the group's plan** (`inGroupPlan`) means the whole Bible within the group's dates. Order, reading days and an early finish are each person's choice. They're behind only if they're behind both their own schedule and the group's (`standingOf`), and reading counts from the group's start (`countsFrom`).
 - `telegram_identities.telegram_id` is the sign-in id, different for every app. Bots only know `chat_user_id`; use that to ask about the group chat.
 - The bell in the header (`getNotices`) is worked out from friendships and memberships; only `notifications_seen_at` is stored.
 - Today's cards and their order live in `user_settings.dashboard`; the list is `src/lib/dashboard.ts`.

@@ -14,7 +14,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useGroup, useSocialAction } from "@/hooks/use-social";
 import { inviteUrl } from "@/lib/social/invite";
-import type { GroupDetail } from "@/lib/social/types";
+import { cycleByKey, shortDate } from "@/lib/plan/plan";
+import type { GroupDetail, Person } from "@/lib/social/types";
 
 export function GroupView({ id }: { id: string }) {
   const { data, error } = useGroup(id);
@@ -35,6 +36,27 @@ export function GroupView({ id }: { id: string }) {
       )}
     </div>
   );
+}
+
+/** Everyone in the same group plan together, soonest finish first, then people
+ *  with their own plan, then those without one. */
+function byPlan(people: Person[]): [string, Person[]][] {
+  const end = (key: string) => cycleByKey(key)?.end ?? (key === "own" ? 1e8 : 1e9);
+  // Not Map.groupBy: phones from before 2024 don't have it.
+  const groups = new Map<string, Person[]>();
+  for (const p of people) {
+    const key = p.groupPlan ?? (p.plan ? "own" : "none");
+    groups.set(key, [...(groups.get(key) ?? []), p]);
+  }
+  return [...groups].sort(
+    ([a], [b]) => end(a) - end(b) || a.localeCompare(b)
+  );
+}
+
+function planHeading(key: string) {
+  const c = cycleByKey(key);
+  if (c) return `${c.plan.name} plan, ${shortDate(c.start)} to ${shortDate(c.end, true)}`;
+  return key === "own" ? "Own plans" : "No plan yet";
 }
 
 function Group({ group: g }: { group: GroupDetail }) {
@@ -71,36 +93,42 @@ function Group({ group: g }: { group: GroupDetail }) {
           <CardTitle className="text-base">Members</CardTitle>
         </CardHeader>
         <CardContent>
-          <ul className="divide-y">
-            {g.people.map((p) => (
-              <PersonRow
-                key={p.id}
-                person={p}
-                you={p.id === g.me}
-                details
-                action={
-                  g.canRemove && p.id !== g.me ? (
-                    <ConfirmButton
-                      variant="ghost"
-                      size="icon"
-                      className="relative z-10 -mt-1.5 text-muted-foreground"
-                      aria-label={`Remove ${p.name}`}
-                      title={`Remove ${p.name} from the group?`}
-                      text={
-                        g.isChallenge
-                          ? "They'll stop seeing the group. They can join again while they're in the Telegram group."
-                          : "They'll stop seeing the group. The invite link changes too, so they can't use the old one to come back."
-                      }
-                      confirm="Remove"
-                      onConfirm={() => run("remove-member", { group: g.id, user: p.id })}
-                    >
-                      <UserMinus className="h-4 w-4" />
-                    </ConfirmButton>
-                  ) : null
-                }
-              />
-            ))}
-          </ul>
+          {byPlan(g.people).map(([key, people]) => (
+            <section key={key} className="mb-6 last:mb-0">
+              <h3 className="mb-3 text-sm font-medium text-muted-foreground">{planHeading(key)}</h3>
+              <ul className="divide-y">
+                {people.map((p) => (
+                  <PersonRow
+                    key={p.id}
+                    person={p}
+                    you={p.id === g.me}
+                    details
+                    showPlan={key === "own"}
+                    action={
+                      g.canRemove && p.id !== g.me ? (
+                        <ConfirmButton
+                          variant="ghost"
+                          size="icon"
+                          className="relative z-10 -mt-1.5 text-muted-foreground"
+                          aria-label={`Remove ${p.name}`}
+                          title={`Remove ${p.name} from the group?`}
+                          text={
+                            g.isChallenge
+                              ? "They'll stop seeing the group. They can join again while they're in the Telegram group."
+                              : "They'll stop seeing the group. The invite link changes too, so they can't use the old one to come back."
+                          }
+                          confirm="Remove"
+                          onConfirm={() => run("remove-member", { group: g.id, user: p.id })}
+                        >
+                          <UserMinus className="h-4 w-4" />
+                        </ConfirmButton>
+                      ) : null
+                    }
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
         </CardContent>
       </Card>
 

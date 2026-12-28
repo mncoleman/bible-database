@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth/server";
 import Bible from "@/lib/bible/bible";
-import { buildPlan, CHAPTERS, parseConfig, toIso } from "@/lib/plan/plan";
+import { buildPlan, CHAPTERS, countsFrom, parseConfig, toIso } from "@/lib/plan/plan";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +50,7 @@ export async function PUT(request: Request) {
            daily_verse_count_goal = excluded.daily_verse_count_goal,
            look_back_date = excluded.look_back_date,
            goal_end_date = excluded.goal_end_date`,
-        [user.id, Math.ceil(verses / plan.days.length), toIso(config.start), toIso(config.end)]
+        [user.id, Math.ceil(verses / plan.days.length), toIso(countsFrom(config)), toIso(config.end)]
       );
     }
     await client.query("commit");

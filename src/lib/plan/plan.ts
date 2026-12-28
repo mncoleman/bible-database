@@ -4,7 +4,15 @@ import { BOOK_WORDS } from "./book-words";
 // The reading plan engine. Dates are whole-day numbers (days since 1970-01-01
 // UTC), so time zones and daylight saving never shift a day.
 
-export type Order = "bible" | "both" | "hebrew";
+/** How the books are laid out. None of these change what counts as done. */
+export const ORDERS = {
+  bible: "Bible order",
+  nt: "New Testament first",
+  both: "Old and New each day",
+  three: "Old, New and Psalms/Proverbs",
+  hebrew: "Hebrew Bible order",
+} as const;
+export type Order = keyof typeof ORDERS;
 
 export type PlanConfig = {
   /** Challenge cycle this plan started from, e.g. "90-2027-1". */
@@ -198,8 +206,30 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 export const isCustomized = (c: PlanConfig) =>
   !same({ ...c, rb: null }, freshConfig(cycleByKey(c.k)!));
 
-export const planTitle = (c: PlanConfig) =>
-  `${cycleByKey(c.k)!.plan.name}${isCustomized(c) ? " plan, customized" : " plan"}`;
+/** Whether this is still the group's plan. The goal is the whole Bible within
+ *  the group's dates; the order, the days and finishing early are up to each
+ *  person. */
+export function inGroupPlan(c: PlanConfig): boolean {
+  const g = cycleByKey(c.k)!;
+  return c.books.length === ALL_BOOKS.length && c.start >= g.start && c.end <= g.end;
+}
+
+/** Reading counts from here. Joining the group's plan late still counts what
+ *  was read since the group began. */
+export const countsFrom = (c: PlanConfig) => (inGroupPlan(c) ? cycleByKey(c.k)!.start : c.start);
+
+const BOOK_SET_NAMES: [string, number[]][] = [
+  ["whole Bible", ALL_BOOKS],
+  ["Old Testament", OLD_TESTAMENT],
+  ["New Testament", NEW_TESTAMENT],
+  ["Gospels", GOSPELS],
+];
+
+export function planTitle(c: PlanConfig) {
+  if (inGroupPlan(c)) return `${cycleByKey(c.k)!.plan.name} plan`;
+  const set = BOOK_SET_NAMES.find(([, b]) => same(b, c.books));
+  return `Own plan (${set ? set[0] : count(c.books.length, "book")})`;
+}
 
 /** Checks untrusted input (request bodies, storage) and returns a clean
  *  config with nothing extra in it, or null. */
@@ -219,7 +249,7 @@ export function parseConfig(v: unknown): PlanConfig | null {
   const books = intSet(o.books, 65);
   const days = intSet(o.days, 6);
   if (!books || !days) return null;
-  if (o.order !== "bible" && o.order !== "both" && o.order !== "hebrew") return null;
+  if (typeof o.order !== "string" || !Object.hasOwn(ORDERS, o.order)) return null;
   let rb: PlanConfig["rb"] = null;
   if (o.rb) {
     const r = o.rb as { from?: unknown; base?: unknown };
@@ -235,7 +265,7 @@ export function parseConfig(v: unknown): PlanConfig | null {
     start: o.start,
     end: o.end,
     books,
-    order: o.order,
+    order: o.order as Order,
     days,
     psalm: o.psalm === true,
     proverb: o.proverb === true,
@@ -306,7 +336,9 @@ export function buildPlan(c: PlanConfig): BuiltPlan {
   const books =
     c.order === "hebrew"
       ? [...HEBREW_ORDER, ...NEW_TESTAMENT].filter((b) => chosen.has(b))
-      : c.books;
+      : c.order === "nt"
+        ? [...c.books.filter((b) => b >= 39), ...c.books.filter((b) => b < 39)]
+        : c.books;
   const chaptersOf = (list: number[]) =>
     list.flatMap((b) => BOOK_WORDS[b][1].map((_, i) => BOOK_START[b] + i));
   const all = chaptersOf(books);
@@ -321,10 +353,17 @@ export function buildPlan(c: PlanConfig): BuiltPlan {
   }
 
   const left = (list: number[]) => chaptersOf(list).filter((x) => !base.has(x));
+  const wisdom = (b: number) => b === PSALMS || b === PROVERBS;
   const tracks =
     c.order === "both"
       ? [left(books.filter((b) => b < 39)), left(books.filter((b) => b >= 39))]
-      : [left(books)];
+      : c.order === "three"
+        ? [
+            left(books.filter((b) => b < 39 && !wisdom(b))),
+            left(books.filter((b) => b >= 39)),
+            left(books.filter(wisdom)),
+          ]
+        : [left(books)];
   const parts = dates.length ? tracks.map((t) => split(t, dates.length)) : [];
 
   const days = dates.map(([d, n], i) => {
@@ -441,9 +480,9 @@ export function chaptersRead(
   return read;
 }
 
-/** Chapters read since the plan started, or set aside as read when catching up. */
+/** Chapters read since the plan (or the group's plan) started, or set aside as read when catching up. */
 export function readChapters(plan: PlanConfig, entries: Parameters<typeof chaptersRead>[0]): Set<number> {
-  const read = chaptersRead(entries, plan.start);
+  const read = chaptersRead(entries, countsFrom(plan));
   for (const [a, z] of plan.rb?.base ?? []) for (let x = a; x <= z && x < CHAPTERS.length; x++) read.add(x);
   return read;
 }
@@ -497,7 +536,7 @@ export function fromHash(hash: string): PlanConfig | null {
   });
   if (books.length) c.books = books;
   const order = h.get("order");
-  if (order === "both" || order === "hebrew") c.order = order;
+  if (order && Object.hasOwn(ORDERS, order)) c.order = order as Order;
   const days = (h.get("days") ?? "").replace(/[^0-6]/g, "");
   if (days) c.days = [...new Set(days)].map(Number);
   c.psalm = h.get("psalm") === "1";

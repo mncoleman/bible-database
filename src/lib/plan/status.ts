@@ -1,6 +1,10 @@
 import {
   buildPlan,
   CHAPTERS,
+  countsFrom,
+  cycleByKey,
+  freshConfig,
+  inGroupPlan,
   readChapters,
   parseConfig,
   planTitle,
@@ -14,6 +18,8 @@ export type PlanState = "not-started" | "on-track" | "ahead" | "behind" | "finis
 
 export type ReadingStatus = {
   plan: string | null;
+  /** Which of the group's plans they're in, e.g. "yr-2027-1". */
+  groupPlan: string | null;
   percent: number;
   /** Null for someone without a saved plan. */
   state: PlanState | null;
@@ -58,7 +64,7 @@ export function readingStatus(
       .filter((e) => !lookBack || e.date >= lookBack)
       .map((e) => ({ startVerseId: e.start_verse_id, endVerseId: e.end_verse_id }));
     const percent = (Bible.countUniqueRangeVerses(ranges) / Bible.getTotalVerseCount()) * 100;
-    return { plan: null, percent: floor(percent), state: null, days: 0, starts: null, lastRead };
+    return { plan: null, groupPlan: null, percent: floor(percent), state: null, days: 0, starts: null, lastRead };
   }
 
   const plan = planFor(config);
@@ -66,6 +72,7 @@ export function readingStatus(
   const done = plan.all.filter((x) => read.has(x)).length;
   const status = (state: PlanState, days = 0): ReadingStatus => ({
     plan: planTitle(config),
+    groupPlan: inGroupPlan(config) ? config.k : null,
     percent: plan.all.length ? floor((done / plan.all.length) * 100) : 0,
     state,
     days,
@@ -74,16 +81,36 @@ export function readingStatus(
   });
 
   if (done >= plan.all.length) return status("finished");
-  if (today < config.start) return status("not-started");
-  if (today > config.end) return status("ended");
+  const { behind, ahead, over } = standingOf(config, read, today);
+  // Before their own start they can't be behind, but someone already keeping up
+  // with the group gets credit for it.
+  if (today < config.start && (behind || !read.size || today < countsFrom(config))) return status("not-started");
+  if (over) return status("ended");
+  if (behind) return status("behind", behind);
+  return ahead ? status("ahead", ahead) : status("on-track");
+}
 
-  // Compared in words, because that's what each day is balanced by: days have
-  // very different numbers of chapters. A quarter of a day either way is close
-  // enough.
+/** Reading days ahead or behind. In the group's plan only the minimum matters,
+ *  so someone is behind only if they're behind both the schedule they made and
+ *  the group's own pace. */
+export function standingOf(config: PlanConfig, read: ReadonlySet<number>, today: number) {
+  const plans = inGroupPlan(config) ? [config, freshConfig(cycleByKey(config.k)!)] : [config];
+  const running = plans.filter((c) => today >= c.start && today <= c.end).map((c) => compare(planFor(c), read, today));
+  return {
+    over: plans.every((c) => today > c.end),
+    behind: running.length ? Math.min(...running.map((r) => r.behind)) : 0,
+    ahead: Math.max(0, ...running.map((r) => r.ahead)),
+  };
+}
+
+// Compared in words, because that's what each day is balanced by: days have
+// very different numbers of chapters. A quarter of a day either way is close
+// enough.
+function compare(plan: BuiltPlan, read: ReadonlySet<number>, today: number) {
   const words = (list: number[]) => list.reduce((n, x) => n + CHAPTERS[x].w, 0);
   const scheduled = plan.days.filter((d) => d.ch.length).map((d) => ({ d: d.d, words: words(d.ch) }));
   const total = scheduled.reduce((n, d) => n + d.words, 0);
-  const have = words(plan.all.filter((x) => read.has(x))) + total / scheduled.length / 4;
+  const have = words(plan.all.filter((x) => read.has(x))) + total / Math.max(1, scheduled.length) / 4;
   let due = words(plan.all) - total;
   let behind = 0;
   let ahead = 0;
@@ -92,8 +119,7 @@ export function readingStatus(
     if (d.d < today && due > have) behind++;
     if (d.d > today && due <= have) ahead++;
   }
-  if (behind) return status("behind", behind);
-  return ahead ? status("ahead", ahead) : status("on-track");
+  return { behind, ahead };
 }
 
 const floor = (n: number) => Math.floor(n * 10) / 10;

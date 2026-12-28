@@ -10,6 +10,7 @@ import { useChapterUrl } from "@/hooks/use-chapter-url";
 import { usePlanMarks } from "@/hooks/use-plan-marks";
 import { useReadingPlan, useSaveReadingPlan } from "@/hooks/use-reading-plan";
 import { useToday } from "@/hooks/use-today";
+import { standingOf } from "@/lib/plan/status";
 import { buildPlan, count, isDayRead, planTitle, rebalance, shortDate } from "@/lib/plan/plan";
 
 /** Today's reading from the saved plan. Shows nothing without one. */
@@ -18,7 +19,7 @@ export function PlanTodayCard() {
   const { data: config } = useReadingPlan();
   const save = useSaveReadingPlan();
   const chapterUrl = useChapterUrl();
-  const { read, toggle, busy, isLoading } = usePlanMarks(config?.start ?? null, today);
+  const { read, toggle, busy, isLoading } = usePlanMarks(config ?? null, today);
   const plan = useMemo(() => (config ? buildPlan(config) : null), [config]);
   if (!config || !plan || today === null || isLoading) return null;
 
@@ -61,9 +62,13 @@ export function PlanTodayCard() {
         )}
         {behind > 0 && !over && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm">
-            <span>You have {count(behind, "chapter")} to catch up on.</span>
+            <span>
+              {standingOf(config, read, today).behind
+                ? `You have ${count(behind, "chapter")} to catch up on.`
+                : "You've read enough to be on track, in your own order."}
+            </span>
             <Button variant="outline" size="sm" className="relative z-10" onClick={catchUp} disabled={save.isPending}>
-              Spread them over the days left
+              {standingOf(config, read, today).behind ? "Spread them over the days left" : "Rearrange what's left"}
             </Button>
           </div>
         )}

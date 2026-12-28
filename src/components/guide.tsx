@@ -33,7 +33,7 @@ const STEPS: Step[] = [
     path: "/plan",
     target: "plan",
     title: "Follow a plan",
-    text: "Pick one of the group's plans or build your own, then choose \"Follow this plan\". Each day's chapters will show up on Today, and marking them read logs them for you.",
+    text: "Join one of the group's plans and read it in whatever order suits you, or build your own. Each day's chapters will show up on Today, and marking them read logs them for you.",
   },
   {
     path: "/checklist",
