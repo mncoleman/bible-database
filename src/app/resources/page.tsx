@@ -81,7 +81,7 @@ const TOOLS: Resource[] = [
   {
     name: "MyBibleLog",
     about:
-      "A free tracker made by someone else. Like the one on this site, it logs the verses you read and shows how far through the Bible you are.",
+      "A tracker made by someone else. Like the one on this site, it logs the verses you read and shows how far through the Bible you are.",
     differences: [
       {
         label: "Only in MyBibleLog",
@@ -186,7 +186,7 @@ export default function ResourcesPage() {
         <Card>
           <CardContent className="space-y-6">
             <p className="max-w-prose text-sm text-muted-foreground">
-              This site has its own reading tracker, and it&apos;s free. You need an account to use it.
+              This site has its own reading tracker. You need an account to use it.
               If you&apos;re in the Telegram group, sign in with Telegram and you get one right away.
               Otherwise, request one with your email and I&apos;ll approve it.
             </p>
