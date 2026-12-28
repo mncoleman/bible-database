@@ -7,17 +7,32 @@ import {
   verifySession,
 } from "@/lib/auth/session";
 
-const PUBLIC_PREFIXES = ["/login", "/signup", "/api/auth"];
+// Pages and routes that work without an account. Each entry matches itself and
+// anything below it ("/plan" and "/plan/x", but not "/planning").
+const PUBLIC_PATHS = [
+  "/login",
+  "/signup",
+  "/sign-in",
+  "/request-account",
+  "/resources",
+  "/challenge",
+  "/plan",
+  "/api/auth",
+  "/api/account-requests",
+  "/api/suggestions",
+  "/api/telegram/webhook",
+];
+
+const isPublicPath = (path: string) =>
+  path === "/" ||
+  PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
 
 export async function proxy(request: NextRequest) {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   const session = token ? await verifySession(token) : null;
 
   if (!session) {
-    const isPublic = PUBLIC_PREFIXES.some((p) =>
-      request.nextUrl.pathname.startsWith(p)
-    );
-    if (isPublic) return NextResponse.next();
+    if (isPublicPath(request.nextUrl.pathname)) return NextResponse.next();
 
     if (request.nextUrl.pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "unauthenticated" }, { status: 401 });

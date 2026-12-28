@@ -247,7 +247,10 @@ const runtimeCaching = [
 
   // --- Cross-origin catch-all ---
   {
-    matcher: ({ sameOrigin }: { sameOrigin: boolean }) => !sameOrigin,
+    // Not Turnstile: the page's CSP allows its script, but a fetch from this
+    // worker falls under connect-src and would be blocked.
+    matcher: ({ sameOrigin, url }: { sameOrigin: boolean; url: URL }) =>
+      !sameOrigin && url.hostname !== "challenges.cloudflare.com",
     handler: new NetworkFirst({
       cacheName: "cross-origin",
       plugins: [

@@ -1,8 +1,8 @@
-# Bible Tracker
+# Via Angusta
 
-Personal Bible reading tracker. Ported from mybiblelog-nuxt.
+Bible reading plans, group resources and a reading tracker. "Via Angusta" is Latin for "narrow road"; render the name with `<ViaAngusta />` (`src/components/via-angusta.tsx`) so hovering explains it. The tracker was ported from mybiblelog-nuxt.
 
-Live at https://bible.mncoleman.com — self-hosted on a single Oracle Cloud ARM instance (`161.153.110.196`), no Vercel, no Supabase, no external services. The app runs its own auth and talks straight to Postgres.
+Live at https://bible.mncoleman.com — self-hosted on a single Oracle Cloud ARM instance (`161.153.110.196`), no Vercel, no Supabase. The app runs its own auth and talks straight to Postgres. Outside services: Resend (sign-in emails), Cloudflare Turnstile (bot check) and Telegram.
 
 ## Tech Stack
 
@@ -48,6 +48,10 @@ Two containers, one compose project: `app` (bible-database-app, port 3001) and `
 - `DATABASE_URL` — `postgresql://bible:<BIBLE_DB_PASSWORD>@db:5432/bible`
 - `BIBLE_DB_PASSWORD` — interpolated into the compose db service
 - `SESSION_SECRET` — signs the session JWT
+- `BIBLE_BOT_TOKEN`, `TELEGRAM_ADMIN_ID`, `TELEGRAM_WEBHOOK_SECRET` — Bible Bot: account-request buttons, suggestions, workflow posts
+- `RESEND_API_KEY`, `EMAIL_FROM` — sign-in emails
+- `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` — public forms refuse everything without these
+- `WORKFLOWS_ENABLED=1` — runs the scheduler; never set it on a second copy
 - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OIDC_CLIENT_SECRET`, `AUTH_STATE_SECRET` — Telegram OIDC
 
 Optional overrides the code also reads: `NEXT_PUBLIC_SITE_URL` (when set, `publicOrigin()` returns it instead of the forwarded host) and `TELEGRAM_OIDC_REDIRECT_URI` (replaces the derived Telegram callback URL). The Dockerfile sets placeholder `DATABASE_URL`/`SESSION_SECRET` for `next build` only — no connection is opened at build time.
@@ -65,7 +69,7 @@ Secrets in repo settings: `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY`. Pushing to 
 
 ## Database
 
-Plain Postgres 17 in the `bible-db` container. Canonical schema: `db/schema.sql` (users, log_entries, user_settings, telegram_identities, invites + `handle_updated_at` triggers). `db/migrate-from-supabase.sh` is the historical one-time migration from the old Supabase stack.
+Plain Postgres 17 in the `bible-db` container. Canonical schema: `db/schema.sql`, with dated changes in `db/migrations/` (users, log_entries, user_settings, telegram_identities, invites, account_requests, login_tokens, reading_plans, workflows, workflow_runs + `handle_updated_at` triggers). `db/migrate-from-supabase.sh` is the historical one-time migration from the old Supabase stack.
 
 No migration runner; schema changes are applied by hand:
 ```bash
@@ -84,11 +88,15 @@ All self-contained in `src/lib/auth/`:
 - **Passwords** (`password.ts`): bcryptjs, cost 10. The migrated GoTrue `$2a$10$` hashes verify as-is — old passwords survived the Supabase removal.
 - **Server helpers** (`server.ts`): `getSessionUser()` / `requireUser()` read the cookie via `next/headers`.
 - **Login/logout**: `POST /api/auth/login` (dummy-hash compare on unknown email to keep timing flat), `POST /api/auth/logout`.
-- **Middleware** (`src/proxy.ts`): verifies the JWT with `jose` only — keep `pg` out of it (see below), redirects pages to `/login`, 401s `/api/*`; public prefixes: `/login`, `/signup`, `/api/auth`.
+- **Middleware** (`src/proxy.ts`): verifies the JWT with `jose` only — keep `pg` out of it (see below), redirects pages to `/login`, 401s `/api/*`; `PUBLIC_PATHS` lists what works signed out.
 
 **Telegram OIDC** as a second method, configured via `oauth.telegram.org` (`src/lib/telegram-oidc.ts`). Bot client_id is the numeric prefix of `TELEGRAM_BOT_TOKEN`. Redirect URI is `https://bible.mncoleman.com/api/auth/telegram/callback`. Sign-in mode mints the session JWT directly in the callback; link mode upserts `telegram_identities`.
 
-**Public signup is disabled** — the only way to create an account is through an invite link.
+**There is no open signup.** An account comes from an approved request or an invite link:
+- `/request-account` → `POST /api/account-requests` (Turnstile + rate limit) → Bible Bot messages the admin with Approve/Deny → `POST /api/telegram/webhook` → `decideRequest()` in `src/lib/account-requests.ts` creates the user and emails a sign-in link. The Users page can do the same.
+- Accounts made this way have `password_hash` NULL. Any password check must treat NULL as "no match", never fall through to the dummy hash.
+- **Emailed links** (`src/lib/auth/login-links.ts`): single use, SHA-256 stored, token after the `#`. `/sign-in` needs a tap because mail scanners open links. "Forgot password" is the same link; using one allows setting a password in Settings without the old one for 30 minutes.
+- Replies on these routes never reveal whether an email has an account.
 
 **Server-side redirect URIs MUST use `publicOrigin(request)`** from `src/lib/public-origin.ts`, NOT `new URL(req.url).origin`. Inside the container, `req.url` resolves to `http://0.0.0.0:3001/...` because Caddy terminates TLS upstream. The helper reads `X-Forwarded-Host` so OAuth providers get the real public URL. Used by `src/app/api/auth/telegram/{start,callback}/route.ts`.
 
@@ -107,6 +115,17 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 - Server action `redeemInvite` (in `src/app/signup/[token]/actions.ts`) runs a transaction: `SELECT ... FOR UPDATE` on the invite, insert into `users` with a bcrypt hash, mark invite used
 - The proxy middleware allows `/signup` through without a session
 
+## Reading plans
+
+`src/lib/plan/plan.ts` is the whole engine: challenge schedule, splitting chapters by word count, catch-up, share links. Dates in it are whole-day numbers. The five group plans are computed from month rules, so nothing needs creating each year.
+
+- `/plan` works signed out (progress in localStorage) and signed in.
+- Signed in, `reading_plans` holds one small config row per user. Progress is NOT stored: it is derived from `log_entries` dated on or after the plan's start, and marking a day writes ordinary log entries.
+
+## Workflows
+
+`src/instrumentation.ts` starts a 30-second scheduler in the app process (`src/lib/workflows/`), managed at `/settings/workflows`: the monthly challenge poll and the Advent readings. Chat ids and readings live in the `workflows` table because this repo is public. The unique `(workflow_key, slot)` in `workflow_runs` is what prevents a double post; a failed post is reported to the admin and not retried.
+
 ## Data API
 
 Client hooks call the app's own routes via `src/lib/api.ts` (thin fetch wrapper, throws on non-2xx):
@@ -114,6 +133,8 @@ Client hooks call the app's own routes via `src/lib/api.ts` (thin fetch wrapper,
 - `GET|POST /api/log-entries`, `PATCH|DELETE /api/log-entries/[id]`, `POST /api/log-entries/bulk`
 - `GET|PUT /api/settings` (PUT is a single upsert, column-whitelisted)
 - `GET /api/telegram-identity`, `POST /api/auth/telegram/unlink`
+- `GET|PUT|DELETE /api/plan`
+- `GET|POST /api/auth/password`
 - `GET /api/me` → `{ id, email, isAdmin }`
 
 `src/lib/db.ts` registers a pg type parser that returns DATE columns as `"YYYY-MM-DD"` strings — the app compares dates with plain string ordering; don't remove it.

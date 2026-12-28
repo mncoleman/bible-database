@@ -1,9 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { format, parseISO } from "date-fns";
+import { format } from "date-fns";
 import { toast } from "sonner";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ViaAngusta } from "@/components/via-angusta";
+import type { AccountRequest } from "@/lib/account-requests";
 import { ArrowLeft, Copy, Trash2, Link2, Mail, UserPlus } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,7 +25,9 @@ import {
 
 import {
   createInvite,
+  decide,
   deleteUser,
+  resendWelcome,
   revokeInvite,
   type AdminUser,
   type Invite,
@@ -31,6 +36,7 @@ import {
 type Props = {
   initialUsers: AdminUser[];
   initialInvites: Invite[];
+  requests: AccountRequest[];
 };
 
 const EXPIRY_OPTIONS = [
@@ -52,7 +58,8 @@ function inviteStatus(invite: Invite): { label: string; tone: "active" | "used" 
   return { label: "Active", tone: "active" };
 }
 
-export function UsersPageClient({ initialUsers, initialInvites }: Props) {
+export function UsersPageClient({ initialUsers, initialInvites, requests }: Props) {
+  const router = useRouter();
   const [users, setUsers] = useState(initialUsers);
   const [invites, setInvites] = useState(initialInvites);
   const [isPending, startTransition] = useTransition();
@@ -115,6 +122,17 @@ export function UsersPageClient({ initialUsers, initialInvites }: Props) {
     });
   };
 
+  const run = (action: () => Promise<{ ok: boolean; message: string }>) =>
+    startTransition(async () => {
+      try {
+        const r = await action();
+        (r.ok ? toast.success : toast.error)(r.message);
+        router.refresh();
+      } catch (e) {
+        toast.error((e as Error).message);
+      }
+    });
+
   const handleDeleteUser = (id: string, email: string | null) => {
     if (!confirm(`Delete ${email ?? "this user"}? Their data will be cascaded.`)) return;
     startTransition(async () => {
@@ -142,9 +160,43 @@ export function UsersPageClient({ initialUsers, initialInvites }: Props) {
       <div>
         <h1 className="text-2xl font-bold">Users</h1>
         <p className="text-muted-foreground text-sm">
-          Manage who can sign in to Bible Tracker.
+          Manage who can sign in to <ViaAngusta />.
         </p>
       </div>
+
+      {requests.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Account requests ({requests.length})</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y">
+              {requests.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                  <div className="min-w-0 flex-1 basis-60">
+                    <p className="text-sm font-medium break-words">{r.name}</p>
+                    <p className="text-sm break-all">{r.email}</p>
+                    {r.message && (
+                      <p className="mt-1 text-sm text-muted-foreground whitespace-pre-line break-words">{r.message}</p>
+                    )}
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {format(new Date(r.created_at), "MMM d, h:mm a")}
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button size="sm" disabled={isPending} onClick={() => run(() => decide(r.id, true))}>
+                      Approve
+                    </Button>
+                    <Button size="sm" variant="outline" disabled={isPending} onClick={() => run(() => decide(r.id, false))}>
+                      Deny
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Create invite */}
       <Card>
@@ -267,12 +319,12 @@ export function UsersPageClient({ initialUsers, initialInvites }: Props) {
                           )}
                         </div>
                         <div className="text-muted-foreground mt-1 text-xs">
-                          Created {format(parseISO(inv.created_at), "MMM d, h:mm a")}
+                          Created {format(new Date(inv.created_at), "MMM d, h:mm a")}
                           {inv.expires_at &&
-                            ` · Expires ${format(parseISO(inv.expires_at), "MMM d")}`}
+                            ` · Expires ${format(new Date(inv.expires_at), "MMM d")}`}
                           {!inv.expires_at && " · Never expires"}
                           {inv.used_at &&
-                            ` · Used by ${inv.used_email ?? "user"} ${format(parseISO(inv.used_at), "MMM d, h:mm a")}`}
+                            ` · Used by ${inv.used_email ?? "user"} ${format(new Date(inv.used_at), "MMM d, h:mm a")}`}
                         </div>
                       </div>
                       <div className="flex shrink-0 gap-1">
@@ -330,13 +382,18 @@ export function UsersPageClient({ initialUsers, initialInvites }: Props) {
             {users.map((u) => (
               <li key={u.id} className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium truncate">{u.email ?? "(no email)"}</div>
+                  <div className="text-sm font-medium truncate">{u.name ? `${u.name}, ` : ""}{u.email ?? "(no email)"}</div>
                   <div className="text-muted-foreground mt-0.5 text-xs">
-                    Joined {format(parseISO(u.created_at), "MMM d, yyyy")}
+                    Joined {format(new Date(u.created_at), "MMM d, yyyy")}
                     {u.last_sign_in_at &&
-                      ` · Last seen ${format(parseISO(u.last_sign_in_at), "MMM d, h:mm a")}`}
+                      ` · Last seen ${format(new Date(u.last_sign_in_at), "MMM d, h:mm a")}`}
                   </div>
                 </div>
+                {!u.last_sign_in_at && (
+                  <Button size="sm" variant="outline" disabled={isPending} onClick={() => run(() => resendWelcome(u.id))}>
+                    Resend email
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="outline"

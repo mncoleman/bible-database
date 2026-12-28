@@ -2,12 +2,16 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { useMe } from "@/hooks/use-me";
 import type { UserSettings } from "@/lib/types";
 
 const QUERY_KEY = "user-settings";
 
 export function useUserSettings() {
+  // The layout uses this on public pages too, where there's nobody signed in.
+  const { data: me } = useMe();
   return useQuery({
+    enabled: !!me,
     queryKey: [QUERY_KEY],
     queryFn: () => api<UserSettings | null>("/api/settings"),
   });

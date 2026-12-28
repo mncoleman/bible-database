@@ -1,0 +1,138 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { useToday } from "@/hooks/use-today";
+import {
+  CHALLENGE_PLANS,
+  MONTHS,
+  count,
+  currentCycle,
+  cycle,
+  dateOf,
+  dayNumber,
+  nextCycle,
+  shortDate,
+} from "@/lib/plan/plan";
+import { cn } from "@/lib/utils";
+
+function statusText(start: number, end: number, today: number) {
+  if (today === start) return `Starts today, ends ${shortDate(end)}`;
+  const ends = end === today ? "ends today" : end - today === 1 ? "ends tomorrow" : `ends ${shortDate(end)}`;
+  return `Day ${today - start + 1} of ${end - start + 1}, ${ends}`;
+}
+
+function upNext(today: number) {
+  const next = CHALLENGE_PLANS.map((p) => nextCycle(currentCycle(p, today)));
+  const start = Math.min(...next.map((c) => c.start));
+  const names = next.filter((c) => c.start === start).map((c) => c.plan.name);
+  const who =
+    names.length === CHALLENGE_PLANS.length
+      ? "All five plans start over"
+      : `${names.join(" and ")} ${names.length > 1 ? "start" : "starts"} over`;
+  const when = start - today === 1 ? "tomorrow" : `in ${count(start - today, "day")}`;
+  return `${who} ${when}, on ${shortDate(start, true)}.`;
+}
+
+/** Where each of the group's plans is today. */
+export function ChallengeNow() {
+  const today = useToday();
+  return (
+    <Card>
+      <CardContent className="space-y-5">
+        {CHALLENGE_PLANS.map((p) => {
+          const c = today === null ? null : currentCycle(p, today);
+          const pct = c ? ((today! - c.start + 1) / (c.end - c.start + 1)) * 100 : 0;
+          return (
+            <div key={p.id} className="space-y-1.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <span className="font-medium">{p.name}</span>
+                <span className="text-sm text-muted-foreground tabular-nums">
+                  {c ? statusText(c.start, c.end, today!) : "\u00a0"}
+                </span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-foreground/10">
+                <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+              </div>
+            </div>
+          );
+        })}
+        <p className="text-sm text-muted-foreground">{today === null ? "\u00a0" : upNext(today)}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** The whole year at a glance. Each block opens that plan in the builder. */
+export function ChallengeYear() {
+  const today = useToday();
+  const [shift, setShift] = useState(0);
+  if (today === null) return <Card className="h-96" />;
+  const year = dateOf(today).y + shift;
+  const first = dayNumber(year, 0, 1);
+  const length = dayNumber(year + 1, 0, 1) - first;
+
+  return (
+    <Card>
+      <CardContent className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold tabular-nums">{year}</h2>
+          <div className="flex gap-1">
+            <Button variant="ghost" size="icon" aria-label="Previous year" disabled={year <= 2025} onClick={() => setShift(shift - 1)}>
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="Next year" disabled={year >= 2098} onClick={() => setShift(shift + 1)}>
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+        <div className="space-y-4">
+          {CHALLENGE_PLANS.map((p) => (
+            <div key={p.id} className="space-y-1.5">
+              <p className="text-sm font-medium">{p.name}</p>
+              <div className="relative flex gap-1">
+                {p.starts.map((s, i) => {
+                  const c = cycle(p, year, i);
+                  const now = today >= c.start && today <= c.end;
+                  const past = today > c.end;
+                  const months = `${MONTHS[s - 1].slice(0, 3)}–${MONTHS[dateOf(c.end).m].slice(0, 3)}`;
+                  return (
+                    <Link
+                      key={c.key}
+                      href={`/plan#plan=${c.key}`}
+                      aria-label={`${p.name} plan, ${shortDate(c.start, true)} to ${shortDate(c.end, true)}`}
+                      style={{ flex: `${c.end - c.start + 1} 1 0` }}
+                      className={cn(
+                        "flex h-9 min-w-0 items-center justify-center overflow-hidden rounded-md border text-[0.6875rem] sm:text-xs transition-colors",
+                        now
+                          ? "border-primary bg-primary text-primary-foreground font-medium"
+                          : past
+                            ? "border-transparent bg-foreground/5 text-muted-foreground hover:bg-foreground/10"
+                            : "border-foreground/15 hover:bg-foreground/10"
+                      )}
+                    >
+                      {months}
+                    </Link>
+                  );
+                })}
+                {today >= first && today < first + length && (
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute -inset-y-1 w-0.5 rounded bg-red-500"
+                    style={{ left: `${((today - first + 0.5) / length) * 100}%` }}
+                  />
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {shift === 0 && "The red line is today. "}Choose a block to see its daily readings.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}

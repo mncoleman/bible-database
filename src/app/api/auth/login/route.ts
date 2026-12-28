@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { findUserByEmail, touchLastSignIn } from "@/lib/auth/users";
 import { verifyPassword } from "@/lib/auth/password";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 import {
   SESSION_COOKIE,
   SESSION_COOKIE_OPTIONS,
@@ -26,6 +27,13 @@ export async function POST(request: Request) {
     );
   }
 
+  if (!rateLimit(`login:${clientIp(request)}`, 20, 15 * 60_000)) {
+    return NextResponse.json(
+      { error: "Too many tries. Wait 15 minutes and try again." },
+      { status: 429 }
+    );
+  }
+
   const user = await findUserByEmail(email);
   // Verify against a dummy hash when the user doesn't exist so response
   // timing doesn't reveal which emails have accounts.
@@ -34,9 +42,10 @@ export async function POST(request: Request) {
     "$2a$10$CwTycUXWue0Thq9StjUM0uJ8oQCkO/9dY0mVLPlbXK2tqUvyfGmLu";
   const valid = await verifyPassword(password, hash);
 
-  if (!user || !valid) {
+  // An account without a password must never match the dummy hash.
+  if (!user || !user.password_hash || !valid) {
     return NextResponse.json(
-      { error: "Invalid login credentials" },
+      { error: "That email and password don't match an account." },
       { status: 401 }
     );
   }

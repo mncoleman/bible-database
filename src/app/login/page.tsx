@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, Suspense } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
+import { ViaAngusta } from "@/components/via-angusta";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,9 +33,27 @@ function LoginInner() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState(initialError ?? "");
   const [loading, setLoading] = useState(false);
+  const [linkState, setLinkState] = useState<"idle" | "sending" | "sent">("idle");
+
+  const emailLink = async () => {
+    setError("");
+    if (!email.trim()) {
+      setError("Enter your email address first.");
+      return;
+    }
+    setLinkState("sending");
+    try {
+      await api("/api/auth/link", { method: "POST", body: JSON.stringify({ email }) });
+      setLinkState("sent");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That didn't send");
+      setLinkState("idle");
+    }
+  };
 
   const clearPageCaches = () => {
     if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({ type: "CLEAR_AUTH_CACHE" });
       navigator.serviceWorker.controller.postMessage({ type: "CLEAR_PAGE_CACHES" });
     }
   };
@@ -60,7 +80,7 @@ function LoginInner() {
     <div className="flex min-h-[80vh] items-center justify-center">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle className="text-2xl text-center">Bible Tracker</CardTitle>
+          <CardTitle className="text-2xl text-center"><ViaAngusta /></CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -69,8 +89,12 @@ function LoginInner() {
               <Input
                 id="email"
                 type="email"
+                autoComplete="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setLinkState("idle");
+                }}
                 required
               />
             </div>
@@ -79,15 +103,31 @@ function LoginInner() {
               <Input
                 id="password"
                 type="password"
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
               />
             </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && <p className="text-sm text-destructive dark:text-red-400" role="alert">{error}</p>}
             <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? "Signing in..." : "Sign In"}
+              {loading ? "Signing in…" : "Sign in"}
             </Button>
+            {linkState === "sent" ? (
+              <p className="text-sm text-center" role="status">
+                If that email has an account, a sign-in link is on its way.
+              </p>
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                className="w-full"
+                onClick={emailLink}
+                disabled={linkState === "sending"}
+              >
+                {linkState === "sending" ? "Sending…" : "Forgot password? Email me a link"}
+              </Button>
+            )}
           </form>
 
           <div className="mt-6 space-y-3">
@@ -103,6 +143,13 @@ function LoginInner() {
               </a>
             </Button>
           </div>
+
+          <p className="mt-6 text-center text-sm text-muted-foreground">
+            No account?{" "}
+            <Link href="/request-account" className="text-foreground underline underline-offset-4">
+              Request one
+            </Link>
+          </p>
         </CardContent>
       </Card>
     </div>

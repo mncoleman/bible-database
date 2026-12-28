@@ -26,7 +26,6 @@ import {
   type BibleApp,
 } from "@/lib/bible/bible-apps";
 import Bible from "@/lib/bible/bible";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Download } from "lucide-react";
@@ -34,13 +33,14 @@ import {
   useTelegramIdentity,
   useUnlinkTelegram,
 } from "@/hooks/use-telegram-identity";
+import { ViaAngusta } from "@/components/via-angusta";
+import { PasswordCard } from "@/components/password-card";
 import { useIsAdmin } from "@/hooks/use-is-admin";
-import { Users } from "lucide-react";
+import { Users, Workflow } from "lucide-react";
 
 export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<typeof useUserSettings>["data"]> }) {
   const { data: logEntries = [] } = useLogEntries();
   const updateSettings = useUpdateUserSettings();
-  const router = useRouter();
 
   const [dailyGoal, setDailyGoal] = useState(settings.daily_verse_count_goal);
   const [bibleVersion, setBibleVersion] = useState(settings.preferred_bible_version);
@@ -127,7 +127,8 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
     if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
       navigator.serviceWorker.controller.postMessage({ type: "CLEAR_AUTH_CACHE" });
     }
-    router.push("/login");
+    // A full load, so nothing from this account stays in memory.
+    window.location.href = "/";
   };
 
   return (
@@ -364,7 +365,7 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
             </CardHeader>
             <CardContent className="space-y-3">
               <p className="text-sm text-muted-foreground">
-                Add Bible Tracker to your home screen for a native app experience with offline access.
+                Add <ViaAngusta /> to your home screen for a native app experience with offline access.
               </p>
 
               <div className="space-y-4 text-sm">
@@ -485,17 +486,25 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
               </CardHeader>
               <CardContent className="space-y-2">
                 <p className="text-sm text-muted-foreground">
-                  Manage users and create invite links.
+                  Account requests, users, and the Telegram posts this app sends.
                 </p>
                 <Button variant="outline" asChild>
                   <Link href="/settings/users">
                     <Users className="mr-2 h-4 w-4" />
-                    Manage users
+                    Users
+                  </Link>
+                </Button>{" "}
+                <Button variant="outline" asChild>
+                  <Link href="/settings/workflows">
+                    <Workflow className="mr-2 h-4 w-4" />
+                    Workflows
                   </Link>
                 </Button>
               </CardContent>
             </Card>
           )}
+
+          <PasswordCard />
 
           <Card>
             <CardHeader>

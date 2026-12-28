@@ -41,7 +41,9 @@ const nextConfig: NextConfig = {
             key: "Content-Security-Policy",
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-inline'",
+              // challenges.cloudflare.com is Turnstile, the bot check on public forms.
+              "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
+              "frame-src https://challenges.cloudflare.com",
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: blob:",
               "font-src 'self'",

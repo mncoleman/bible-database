@@ -1,0 +1,186 @@
+import { randomUUID } from "crypto";
+import { db } from "@/lib/db";
+import { dateOf, toIso } from "@/lib/plan/plan";
+import {
+  botCall,
+  escapeHtml,
+  notifyAdmin,
+  type TelegramMessage,
+} from "@/lib/telegram-bot";
+import { adventMessage, pollMessage, zonedNow } from "./messages";
+import { parseAdventConfig, parsePollConfig, type WorkflowKey } from "./types";
+
+type Row = {
+  key: WorkflowKey;
+  enabled: boolean;
+  enabled_at: Date | null;
+  config: unknown;
+  state: { message_id?: number; chat_id?: string };
+};
+
+type Outcome = { status: "ok" | "skipped"; detail: string };
+
+/** How late a post may still go out, e.g. after a restart. */
+const GRACE_MINUTES = 180;
+
+export const WORKFLOW_NAMES: Record<WorkflowKey, string> = {
+  "challenge-poll": "Monthly challenge poll",
+  "advent-readings": "Advent readings",
+};
+
+async function runPoll(row: Row, test: boolean, now: Date): Promise<Outcome> {
+  const c = parsePollConfig(row.config);
+  const chat = test ? c.test_chat_id : c.chat_id;
+  if (!chat) throw new Error(`No ${test ? "test " : ""}chat ID is set`);
+  const { question, options } = pollMessage(zonedNow(c.timezone, now).day);
+  const sent = await botCall<TelegramMessage>("sendPoll", {
+    chat_id: chat,
+    question: test ? `TEST: ${question}` : question,
+    options: options.map((text) => ({ text })),
+    is_anonymous: false,
+    allows_multiple_answers: false,
+    ...(c.button_text && c.button_url
+      ? { reply_markup: { inline_keyboard: [[{ text: c.button_text, url: c.button_url }]] } }
+      : {}),
+  });
+  if (test) return { status: "ok", detail: "Test poll sent." };
+
+  // Save the new message before touching pins, so a pin problem can't lose it.
+  await db.query("update workflows set state = $2 where key = $1", [
+    row.key,
+    JSON.stringify({ message_id: sent.message_id, chat_id: chat }),
+  ]);
+  if (!c.pin) return { status: "ok", detail: "Poll sent." };
+  const problems: string[] = [];
+  await botCall("pinChatMessage", { chat_id: chat, message_id: sent.message_id }).catch(
+    (e: Error) => problems.push(e.message)
+  );
+  if (row.state.message_id && !problems.length) {
+    await botCall("unpinChatMessage", {
+      chat_id: row.state.chat_id ?? chat,
+      message_id: row.state.message_id,
+    }).catch((e: Error) => problems.push(e.message));
+  }
+  return {
+    status: "ok",
+    detail: problems.length
+      ? `Poll sent, but pinning had a problem: ${problems.join("; ")}`
+      : "Poll sent and pinned.",
+  };
+}
+
+async function runAdvent(row: Row, test: boolean, now: Date): Promise<Outcome> {
+  const c = parseAdventConfig(row.config);
+  const chat = test ? c.test_chat_id : c.chat_id;
+  if (!chat) throw new Error(`No ${test ? "test " : ""}chat ID is set`);
+  let message = adventMessage(c, zonedNow(c.timezone, now).day);
+  if (message.text === null && test) {
+    // Out of season, a test shows day 1.
+    message = adventMessage({ ...c, start_date: toIso(zonedNow(c.timezone, now).day) }, zonedNow(c.timezone, now).day);
+  }
+  if (message.text === null) return { status: "skipped", detail: message.reason };
+  await botCall("sendMessage", {
+    chat_id: chat,
+    text: test ? `TEST\n\n${message.text}` : message.text,
+  });
+  return {
+    status: "ok",
+    detail: test ? "Test message sent." : `Day ${message.day} of ${message.total} sent.`,
+  };
+}
+
+/** Claims the slot, runs the workflow and records what happened. Returns null
+ *  if the slot was already taken. */
+async function execute(
+  row: Row,
+  slot: string,
+  test: boolean,
+  now: Date
+): Promise<WorkflowResult | null> {
+  const { rows } = await db.query<{ id: string }>(
+    `insert into workflow_runs (workflow_key, slot) values ($1, $2)
+     on conflict do nothing returning id`,
+    [row.key, slot]
+  );
+  if (!rows[0]) return null;
+  let result: WorkflowResult;
+  try {
+    result = await (row.key === "challenge-poll" ? runPoll : runAdvent)(row, test, now);
+  } catch (e) {
+    result = { status: "failed", detail: e instanceof Error ? e.message : String(e) };
+  }
+  await db.query("update workflow_runs set status = $2, detail = $3 where id = $1", [
+    rows[0].id,
+    result.status,
+    result.detail,
+  ]);
+  await db.query(
+    `delete from workflow_runs where workflow_key = $1 and id not in
+       (select id from workflow_runs where workflow_key = $1 order by id desc limit 100)`,
+    [row.key]
+  );
+  return result;
+}
+
+export type WorkflowResult = { status: "ok" | "skipped" | "failed"; detail: string };
+
+/** Run now or send a test, from the admin page. */
+export async function runManually(key: WorkflowKey, test: boolean): Promise<WorkflowResult> {
+  const { rows } = await db.query<Row>("select * from workflows where key = $1", [key]);
+  if (!rows[0]) throw new Error("Unknown workflow");
+  return (await execute(rows[0], `${test ? "test" : "manual"}-${randomUUID()}`, test, new Date()))!;
+}
+
+/** When a workflow is due today, or null. */
+export function dueSlot(row: Pick<Row, "key" | "enabled_at" | "config">, now = new Date()): string | null {
+  const c =
+    row.key === "challenge-poll" ? parsePollConfig(row.config) : parseAdventConfig(row.config);
+  const { day, minutes } = zonedNow(c.timezone, now);
+  const [h, m] = c.time.split(":").map(Number);
+  const late = minutes - (h * 60 + m);
+  if (late < 0 || late > GRACE_MINUTES) return null;
+  // Turning a workflow on after its time has passed waits for the next one.
+  const dueAt = now.getTime() - late * 60_000;
+  if (!row.enabled_at || dueAt < row.enabled_at.getTime() - 60_000) return null;
+  if (row.key === "challenge-poll" && dateOf(day).d !== 1) return null;
+  if (row.key === "advent-readings" && adventMessage(parseAdventConfig(c), day).text === null) return null;
+  return toIso(day);
+}
+
+export async function tick(now = new Date()): Promise<void> {
+  const { rows } = await db.query<Row>("select * from workflows where enabled");
+  for (const row of rows) {
+    const slot = dueSlot(row, now);
+    if (!slot) continue;
+    const result = await execute(row, slot, false, now);
+    if (!result) continue;
+    console.log(`[workflow] ${row.key} ${slot}: ${result.status} ${result.detail}`);
+    if (result.status === "failed" || result.detail.includes("problem")) {
+      await notifyAdmin(
+        `<b>${WORKFLOW_NAMES[row.key]}</b> ${result.status === "failed" ? "didn't go out" : "needs a look"}\n\n${escapeHtml(result.detail)}`
+      ).catch((e) => console.error("[workflow] alert failed", e.message));
+    }
+  }
+}
+
+let started = false;
+
+export function startScheduler() {
+  if (started) return;
+  started = true;
+  let busy = false;
+  const beat = async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      await tick();
+    } catch (e) {
+      console.error("[workflow] tick failed", e instanceof Error ? e.message : e);
+    } finally {
+      busy = false;
+    }
+  };
+  setInterval(beat, 30_000).unref();
+  void beat();
+  console.log("[workflow] scheduler running");
+}

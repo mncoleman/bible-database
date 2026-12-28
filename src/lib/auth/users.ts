@@ -4,7 +4,9 @@ import { db } from "@/lib/db";
 export type DbUser = {
   id: string;
   email: string;
-  password_hash: string;
+  /** Null until the user sets one; they sign in by emailed link or Telegram. */
+  password_hash: string | null;
+  name: string | null;
   created_at: string;
   last_sign_in_at: string | null;
 };

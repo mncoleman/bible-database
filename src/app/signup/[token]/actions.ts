@@ -61,6 +61,10 @@ export async function redeemInvite(args: {
     );
 
     await client.query(
+      "insert into user_settings (user_id) values ($1) on conflict do nothing",
+      [created[0].id]
+    );
+    await client.query(
       `update invites
        set used_at = now(), used_by = $1, used_email = $2
        where id = $3`,

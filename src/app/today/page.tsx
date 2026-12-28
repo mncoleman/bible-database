@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { differenceInDays, parseISO, format } from "date-fns";
 import { Plus } from "lucide-react";
+import { PlanTodayCard } from "@/components/plan/plan-today-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -163,6 +164,8 @@ export default function TodayPage() {
           Log Reading
         </Button>
       </div>
+
+      <PlanTodayCard />
 
       {/* Daily Goal */}
       <div className="space-y-2">

@@ -10,24 +10,24 @@ import { PageTransition } from "@/components/page-transition";
 
 export const metadata: Metadata = {
   title: {
-    default: "Bible Tracker",
-    template: "%s | Bible Tracker",
+    default: "Via Angusta",
+    template: "%s | Via Angusta",
   },
-  description: "Personal Bible reading tracker",
+  description: "Bible reading plans, resources and a reading tracker.",
   manifest: "/manifest.json",
   icons: {
     icon: "/icon.svg",
     apple: "/apple-icon.png",
   },
   openGraph: {
-    title: "Bible Tracker",
-    description: "Personal Bible reading tracker",
+    title: "Via Angusta",
+    description: "Bible reading plans, resources and a reading tracker.",
     type: "website",
   },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Bible Tracker",
+    title: "Via Angusta",
   },
 };
 
@@ -59,7 +59,7 @@ export default function RootLayout({
             <CustomColorProvider />
             <BeamsBackground />
             <Nav />
-            <main className="container max-w-screen-xl mx-auto px-4 py-6 pb-20 md:pb-6">
+            <main className="container max-w-screen-xl mx-auto px-4 py-6 pb-20 lg:pb-6">
               <PageTransition>{children}</PageTransition>
             </main>
             <Toaster duration={2000} />

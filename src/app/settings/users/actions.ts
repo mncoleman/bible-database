@@ -2,12 +2,14 @@
 
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/admin";
+import { decideRequest, emailApproval, type AccountRequest } from "@/lib/account-requests";
 import crypto from "crypto";
 import { revalidatePath } from "next/cache";
 
 export type AdminUser = {
   id: string;
   email: string | null;
+  name: string | null;
   created_at: string;
   last_sign_in_at: string | null;
 };
@@ -27,9 +29,42 @@ export type Invite = {
 export async function listUsers(): Promise<AdminUser[]> {
   await requireAdmin();
   const { rows } = await db.query<AdminUser>(
-    "select id, email, created_at, last_sign_in_at from users order by created_at"
+    "select id, email, name, created_at, last_sign_in_at from users order by created_at"
   );
   return rows;
+}
+
+export async function listPendingRequests(): Promise<AccountRequest[]> {
+  await requireAdmin();
+  const { rows } = await db.query<AccountRequest>(
+    "select * from account_requests where status = 'pending' order by created_at"
+  );
+  return rows;
+}
+
+export async function decide(id: string, approve: boolean): Promise<{ ok: boolean; message: string }> {
+  await requireAdmin();
+  const r = await decideRequest(id, approve);
+  revalidatePath("/settings/users");
+  if (!r.ok) return { ok: false, message: r.reason };
+  if (r.emailError) return { ok: false, message: `Approved, but the email failed: ${r.emailError}` };
+  return { ok: true, message: approve ? "Approved. The sign-in email is on its way." : "Request denied" };
+}
+
+/** For someone who was approved but hasn't managed to sign in. */
+export async function resendWelcome(id: string): Promise<{ ok: boolean; message: string }> {
+  await requireAdmin();
+  const { rows } = await db.query<{ email: string; name: string | null }>(
+    "select email, name from users where id = $1",
+    [id]
+  );
+  if (!rows[0]) return { ok: false, message: "That user no longer exists." };
+  try {
+    await emailApproval(id, rows[0].email, rows[0].name ?? "there");
+    return { ok: true, message: "Sign-in email sent" };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "The email could not be sent" };
+  }
 }
 
 export async function listInvites(): Promise<Invite[]> {

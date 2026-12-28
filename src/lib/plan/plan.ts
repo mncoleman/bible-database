@@ -1,0 +1,492 @@
+import Bible from "@/lib/bible/bible";
+import { BOOK_WORDS } from "./book-words";
+
+// The reading plan engine. Dates are whole-day numbers (days since 1970-01-01
+// UTC), so time zones and daylight saving never shift a day.
+
+export type Order = "bible" | "both" | "hebrew";
+
+export type PlanConfig = {
+  /** Challenge cycle this plan started from, e.g. "90-2027-1". */
+  k: string;
+  start: number;
+  end: number;
+  /** Book indexes, 0 = Genesis. */
+  books: number[];
+  order: Order;
+  /** Weekdays read on, 0 = Sunday. */
+  days: number[];
+  psalm: boolean;
+  proverb: boolean;
+  /** Set after catching up: reschedule from this day, leaving out these
+   *  chapters (inclusive index ranges, to keep the saved row tiny). */
+  rb: { from: number; base: [number, number][] } | null;
+};
+
+export type PlanDay = {
+  d: number;
+  /** Chapter indexes, 0 = Genesis 1. */
+  ch: number[];
+  /** Daily psalm / proverb, on top of the plan. */
+  extra: number[];
+  words: number;
+};
+
+export type Chapter = { b: number; c: number; w: number };
+
+export const WORDS_PER_MINUTE = 220;
+export const MAX_PLAN_DAYS = 1096;
+
+/* ---------- chapters ---------- */
+
+export const CHAPTERS: Chapter[] = [];
+export const BOOK_START: number[] = [];
+BOOK_WORDS.forEach(([, words], b) => {
+  BOOK_START.push(CHAPTERS.length);
+  words.forEach((w, i) => CHAPTERS.push({ b, c: i + 1, w }));
+});
+
+const range = (from: number, to: number) =>
+  Array.from({ length: to - from }, (_, i) => from + i);
+export const OLD_TESTAMENT = range(0, 39);
+export const NEW_TESTAMENT = range(39, 66);
+export const ALL_BOOKS = range(0, 66);
+export const GOSPELS = [39, 40, 41, 42];
+const PSALMS = 18;
+const PROVERBS = 19;
+
+const HEBREW_ORDER =
+  "Gen Exod Lev Num Deut Josh Judg 1Sam 2Sam 1Kgs 2Kgs Isa Jer Ezek Hos Joel Amos Obad Jonah Mic Nah Hab Zeph Hag Zech Mal Ps Prov Job Song Ruth Lam Eccl Esth Dan Ezra Neh 1Chr 2Chr"
+    .split(" ")
+    .map(bookIndex);
+
+function bookIndex(osis: string) {
+  return BOOK_WORDS.findIndex(([id]) => id === osis);
+}
+
+export const bookName = (b: number) => Bible.getBookName(b + 1);
+
+export function chapterRange(x: number) {
+  const { b, c } = CHAPTERS[x];
+  return {
+    start: Bible.makeVerseId(b + 1, c, 1),
+    end: Bible.makeVerseId(b + 1, c, Bible.getChapterVerseCount(b + 1, c)),
+  };
+}
+
+export const publicChapterUrl = (x: number) =>
+  `https://mncoleman.com/bible/${BOOK_WORDS[CHAPTERS[x].b][0]}/${CHAPTERS[x].c}/`;
+
+/* ---------- dates ---------- */
+
+export const dayNumber = (y: number, m: number, d: number) =>
+  Math.round(Date.UTC(y, m, d) / 864e5);
+
+export const dateOf = (n: number) => {
+  const t = new Date(n * 864e5);
+  return {
+    y: t.getUTCFullYear(),
+    m: t.getUTCMonth(),
+    d: t.getUTCDate(),
+    w: t.getUTCDay(),
+  };
+};
+
+/** Today in the viewer's own time zone. */
+export const localToday = () => {
+  const t = new Date();
+  return dayNumber(t.getFullYear(), t.getMonth(), t.getDate());
+};
+
+export const toIso = (n: number) => new Date(n * 864e5).toISOString().slice(0, 10);
+
+export function fromIso(s: string | null | undefined): number | null {
+  const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s ?? "");
+  if (!m) return null;
+  const n = dayNumber(+m[1], +m[2] - 1, +m[3]);
+  return toIso(n) === s ? n : null;
+}
+
+export const MONTHS =
+  "January February March April May June July August September October November December".split(" ");
+export const WEEKDAYS =
+  "Sunday Monday Tuesday Wednesday Thursday Friday Saturday".split(" ");
+
+export const shortDate = (n: number, year = false) => {
+  const d = dateOf(n);
+  return `${MONTHS[d.m].slice(0, 3)} ${d.d}${year ? `, ${d.y}` : ""}`;
+};
+
+export const count = (n: number, word: string) =>
+  `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
+
+/* ---------- challenge schedule ---------- */
+
+export type ChallengePlan = { id: string; name: string; months: number; starts: number[] };
+
+export const CHALLENGE_PLANS: ChallengePlan[] = [
+  { id: "60", name: "60 Day", months: 2, starts: [1, 3, 5, 7, 9, 11] },
+  { id: "90", name: "90 Day", months: 3, starts: [1, 4, 7, 10] },
+  { id: "120", name: "120 Day", months: 4, starts: [1, 5, 9] },
+  { id: "bi", name: "Biannual", months: 6, starts: [1, 7] },
+  { id: "yr", name: "Annual", months: 12, starts: [1] },
+];
+
+export type Cycle = {
+  plan: ChallengePlan;
+  year: number;
+  i: number;
+  key: string;
+  start: number;
+  end: number;
+};
+
+export function cycle(plan: ChallengePlan, year: number, i: number): Cycle {
+  return {
+    plan,
+    year,
+    i,
+    key: `${plan.id}-${year}-${i + 1}`,
+    start: dayNumber(year, plan.starts[i] - 1, 1),
+    end: dayNumber(year, plan.starts[i] - 1 + plan.months, 0),
+  };
+}
+
+export function cycleByKey(key: string | null | undefined): Cycle | null {
+  const m = /^(60|90|120|bi|yr)-(20\d\d)-(\d)$/.exec(key ?? "");
+  if (!m) return null;
+  const plan = CHALLENGE_PLANS.find((p) => p.id === m[1])!;
+  const i = +m[3] - 1;
+  return plan.starts[i] ? cycle(plan, +m[2], i) : null;
+}
+
+export function currentCycle(plan: ChallengePlan, today: number): Cycle {
+  const { y } = dateOf(today);
+  return plan.starts
+    .map((_, i) => cycle(plan, y, i))
+    .find((c) => today >= c.start && today <= c.end)!;
+}
+
+export const nextCycle = (c: Cycle): Cycle =>
+  c.plan.starts[c.i + 1]
+    ? cycle(c.plan, c.year, c.i + 1)
+    : cycle(c.plan, c.year + 1, 0);
+
+/* ---------- config ---------- */
+
+export const freshConfig = (c: Cycle): PlanConfig => ({
+  k: c.key,
+  start: c.start,
+  end: c.end,
+  books: [...ALL_BOOKS],
+  order: "bible",
+  days: [0, 1, 2, 3, 4, 5, 6],
+  psalm: false,
+  proverb: false,
+  rb: null,
+});
+
+/** The 90 day plan, or the next one when the current one is nearly over. */
+export function defaultConfig(today: number): PlanConfig {
+  const c = currentCycle(CHALLENGE_PLANS[1], today);
+  return freshConfig(c.end - today < 14 ? nextCycle(c) : c);
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+export const isCustomized = (c: PlanConfig) =>
+  !same({ ...c, rb: null }, freshConfig(cycleByKey(c.k)!));
+
+export const planTitle = (c: PlanConfig) =>
+  `${cycleByKey(c.k)!.plan.name}${isCustomized(c) ? " plan, customized" : " plan"}`;
+
+/** Checks untrusted input (request bodies, storage) and returns a clean
+ *  config with nothing extra in it, or null. */
+export function parseConfig(v: unknown): PlanConfig | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  const int = (x: unknown): x is number => Number.isInteger(x);
+  const intSet = (x: unknown, max: number) => {
+    if (!Array.isArray(x) || !x.length || x.length > max + 1) return null;
+    if (!x.every((n) => int(n) && n >= 0 && n <= max)) return null;
+    return [...new Set(x as number[])].sort((a, b) => a - b);
+  };
+  if (typeof o.k !== "string" || !cycleByKey(o.k)) return null;
+  if (!int(o.start) || !int(o.end)) return null;
+  if (o.start < dayNumber(2020, 0, 1) || o.end > dayNumber(2100, 0, 1)) return null;
+  if (o.end < o.start || o.end - o.start >= MAX_PLAN_DAYS) return null;
+  const books = intSet(o.books, 65);
+  const days = intSet(o.days, 6);
+  if (!books || !days) return null;
+  if (o.order !== "bible" && o.order !== "both" && o.order !== "hebrew") return null;
+  let rb: PlanConfig["rb"] = null;
+  if (o.rb) {
+    const r = o.rb as { from?: unknown; base?: unknown };
+    if (!int(r.from) || !Array.isArray(r.base) || r.base.length > 600) return null;
+    for (const e of r.base) {
+      if (!Array.isArray(e) || e.length !== 2 || !int(e[0]) || !int(e[1])) return null;
+      if (e[0] < 0 || e[1] < e[0] || e[1] >= CHAPTERS.length) return null;
+    }
+    rb = { from: r.from, base: r.base.map((e) => [e[0], e[1]]) };
+  }
+  return {
+    k: o.k,
+    start: o.start,
+    end: o.end,
+    books,
+    order: o.order,
+    days,
+    psalm: o.psalm === true,
+    proverb: o.proverb === true,
+    rb,
+  };
+}
+
+export function toRanges(list: number[]): [number, number][] {
+  const out: [number, number][] = [];
+  for (const x of [...list].sort((a, b) => a - b)) {
+    const last = out[out.length - 1];
+    if (last && last[1] === x - 1) last[1] = x;
+    else out.push([x, x]);
+  }
+  return out;
+}
+
+const fromRanges = (r: [number, number][]) =>
+  r.flatMap(([a, z]) => range(a, z + 1));
+
+/* ---------- building ---------- */
+
+/** Splits a run of chapters into k days, keeping the days as even as possible
+ *  by word count (dynamic programming over squared day lengths). */
+export function split(ch: number[], k: number): number[][] {
+  const n = ch.length;
+  if (k >= n) {
+    const r: number[][] = Array.from({ length: k }, () => []);
+    ch.forEach((c, j) => r[Math.floor((j * k) / n)].push(c));
+    return r;
+  }
+  const sum = new Float64Array(n + 1);
+  ch.forEach((c, i) => (sum[i + 1] = sum[i] + CHAPTERS[c].w));
+  const cap = (sum[n] / k) * 2.5;
+  let prev = new Float64Array(n + 1).fill(Infinity);
+  prev[0] = 0;
+  const back: Int16Array[] = [];
+  for (let i = 1; i <= k; i++) {
+    const cur = new Float64Array(n + 1).fill(Infinity);
+    const b = new Int16Array(n + 1);
+    for (let j = i; j <= n - (k - i); j++) {
+      for (let t = j - 1; t >= i - 1; t--) {
+        const w = sum[j] - sum[t];
+        if (w > cap && t < j - 1) break;
+        const v = prev[t] + w * w;
+        if (v < cur[j]) {
+          cur[j] = v;
+          b[j] = t;
+        }
+      }
+    }
+    back.push(b);
+    prev = cur;
+  }
+  const r: number[][] = [];
+  for (let i = k, j = n; i > 0; i--) {
+    const t = back[i - 1][j];
+    r.unshift(ch.slice(t, j));
+    j = t;
+  }
+  return r;
+}
+
+export type BuiltPlan = { days: PlanDay[]; all: number[] };
+
+export function buildPlan(c: PlanConfig): BuiltPlan {
+  const chosen = new Set(c.books);
+  const books =
+    c.order === "hebrew"
+      ? [...HEBREW_ORDER, ...NEW_TESTAMENT].filter((b) => chosen.has(b))
+      : c.books;
+  const chaptersOf = (list: number[]) =>
+    list.flatMap((b) => BOOK_WORDS[b][1].map((_, i) => BOOK_START[b] + i));
+  const all = chaptersOf(books);
+  const base = new Set(c.rb ? fromRanges(c.rb.base) : []);
+
+  const dates: [day: number, index: number][] = [];
+  let index = 0;
+  for (let d = c.start; d <= c.end; d++) {
+    if (!c.days.includes(dateOf(d).w)) continue;
+    if (!c.rb || d >= c.rb.from) dates.push([d, index]);
+    index++;
+  }
+
+  const left = (list: number[]) => chaptersOf(list).filter((x) => !base.has(x));
+  const tracks =
+    c.order === "both"
+      ? [left(books.filter((b) => b < 39)), left(books.filter((b) => b >= 39))]
+      : [left(books)];
+  const parts = dates.length ? tracks.map((t) => split(t, dates.length)) : [];
+
+  const days = dates.map(([d, n], i) => {
+    const ch = parts.flatMap((p) => p[i]);
+    const extra: number[] = [];
+    if (c.psalm) extra.push(BOOK_START[PSALMS] + (n % 150));
+    if (c.proverb) extra.push(BOOK_START[PROVERBS] + dateOf(d).d - 1);
+    return {
+      d,
+      ch,
+      extra,
+      words: [...ch, ...extra].reduce((s, x) => s + CHAPTERS[x].w, 0),
+    };
+  });
+  return { days, all };
+}
+
+/** Reschedules everything unread over the days that are left. */
+export function rebalance(
+  c: PlanConfig,
+  read: ReadonlySet<number>,
+  today: number
+): PlanConfig | null {
+  const plan = buildPlan(c);
+  const now = plan.days.find((d) => d.d === today);
+  let from = now && isDayRead(now, read) ? today + 1 : today;
+  if (from > c.end) from = today;
+  const next: PlanConfig = {
+    ...c,
+    rb: { from, base: toRanges(plan.all.filter((x) => read.has(x))) },
+  };
+  return buildPlan(next).days.length ? next : null;
+}
+
+export const isDayRead = (d: PlanDay, read: ReadonlySet<number>) =>
+  d.ch.length > 0 && d.ch.every((x) => read.has(x));
+
+/* ---------- text ---------- */
+
+export type Run = { a: number; z: number };
+
+export function toRuns(list: number[]): Run[] {
+  const r: Run[] = [];
+  for (const x of list) {
+    const e = r[r.length - 1];
+    if (e && e.z === x - 1 && CHAPTERS[x].b === CHAPTERS[e.a].b) e.z = x;
+    else r.push({ a: x, z: x });
+  }
+  return r;
+}
+
+export function runText({ a, z }: Run): string {
+  const { b, c } = CHAPTERS[a];
+  if (BOOK_WORDS[b][1].length === 1) return bookName(b);
+  const name = b === PSALMS && a === z ? "Psalm" : bookName(b);
+  return `${name} ${c}${z > a ? `–${CHAPTERS[z].c}` : ""}`;
+}
+
+export const dayRuns = (d: PlanDay): Run[] => [
+  ...toRuns(d.ch),
+  ...d.extra.map((x) => ({ a: x, z: x })),
+];
+
+export const dayText = (d: PlanDay) => dayRuns(d).map(runText).join(", ");
+
+export function minutesText(words: number): string {
+  const m = Math.round(words / WORDS_PER_MINUTE);
+  if (m < 1) return "";
+  if (m < 60) return `${m} min`;
+  return `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
+}
+
+/* ---------- tracker sync ---------- */
+
+/** Chapters fully covered by log entries dated on or after `since`. */
+export function chaptersRead(
+  entries: readonly { date: string; start_verse_id: number; end_verse_id: number }[],
+  since: number
+): Set<number> {
+  const from = toIso(since);
+  const read = new Set<number>();
+  const partial = new Map<number, [number, number][]>();
+  for (const e of entries) {
+    if (e.date < from) continue;
+    const s = Bible.parseVerseId(e.start_verse_id);
+    const t = Bible.parseVerseId(e.end_verse_id);
+    if (s.book !== t.book || !BOOK_WORDS[s.book - 1]) continue;
+    for (let c = Math.max(1, s.chapter); c <= t.chapter; c++) {
+      const x = BOOK_START[s.book - 1] + c - 1;
+      if (!CHAPTERS[x] || CHAPTERS[x].b !== s.book - 1) break;
+      const last = Bible.getChapterVerseCount(s.book, c);
+      const a = c === s.chapter ? s.verse : 1;
+      const z = c === t.chapter ? t.verse : last;
+      if (a <= 1 && z >= last) read.add(x);
+      else partial.set(x, [...(partial.get(x) ?? []), [a, z]]);
+    }
+  }
+  for (const [x, spans] of partial) {
+    if (read.has(x)) continue;
+    let next = 1;
+    for (const [a, z] of spans.sort((p, q) => p[0] - q[0])) {
+      if (a > next) break;
+      next = Math.max(next, z + 1);
+    }
+    const { b, c } = CHAPTERS[x];
+    if (next > Bible.getChapterVerseCount(b + 1, c)) read.add(x);
+  }
+  return read;
+}
+
+/** One log entry per unbroken stretch of chapters, so rows stay few. */
+export const entriesFor = (chapters: number[], date: string) =>
+  toRuns([...new Set(chapters)].sort((a, b) => a - b)).map((r) => ({
+    date,
+    start_verse_id: chapterRange(r.a).start,
+    end_verse_id: chapterRange(r.z).end,
+  }));
+
+/* ---------- sharing ---------- */
+
+export function toHash(c: PlanConfig): string {
+  const q = new URLSearchParams({ plan: c.k });
+  const f = freshConfig(cycleByKey(c.k)!);
+  if (c.start !== f.start || c.end !== f.end) {
+    q.set("start", toIso(c.start));
+    q.set("end", toIso(c.end));
+  }
+  if (!same(c.books, ALL_BOOKS)) {
+    q.set(
+      "books",
+      toRanges(c.books)
+        .map(([a, z]) => BOOK_WORDS[a][0] + (z > a ? `-${BOOK_WORDS[z][0]}` : ""))
+        .join(".")
+    );
+  }
+  if (c.order !== "bible") q.set("order", c.order);
+  if (c.days.length < 7) q.set("days", c.days.join(""));
+  if (c.psalm) q.set("psalm", "1");
+  if (c.proverb) q.set("proverb", "1");
+  return q.toString();
+}
+
+export function fromHash(hash: string): PlanConfig | null {
+  const h = new URLSearchParams(hash.replace(/^#/, ""));
+  const cyc = cycleByKey(h.get("plan"));
+  if (!cyc) return null;
+  const c = freshConfig(cyc);
+  const a = fromIso(h.get("start"));
+  const z = fromIso(h.get("end"));
+  if (a !== null && z !== null) {
+    c.start = a;
+    c.end = z;
+  }
+  const books = (h.get("books") ?? "").split(".").flatMap((t) => {
+    const [x, y] = t.split("-").map(bookIndex);
+    return x < 0 || (y !== undefined && y < 0) ? [] : range(x, (y ?? x) + 1);
+  });
+  if (books.length) c.books = books;
+  const order = h.get("order");
+  if (order === "both" || order === "hebrew") c.order = order;
+  const days = (h.get("days") ?? "").replace(/[^0-6]/g, "");
+  if (days) c.days = [...new Set(days)].map(Number);
+  c.psalm = h.get("psalm") === "1";
+  c.proverb = h.get("proverb") === "1";
+  return parseConfig(c);
+}

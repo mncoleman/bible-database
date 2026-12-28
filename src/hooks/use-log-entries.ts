@@ -7,10 +7,11 @@ import type { LogEntry } from "@/lib/types";
 
 const QUERY_KEY = "log-entries";
 
-export function useLogEntries() {
+export function useLogEntries(enabled = true) {
   return useQuery({
     queryKey: [QUERY_KEY],
     queryFn: () => api<LogEntry[]>("/api/log-entries"),
+    enabled,
   });
 }
 

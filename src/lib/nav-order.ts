@@ -1,10 +1,13 @@
 export const NAV_ROUTES = [
   "/today",
+  "/plan",
   "/books",
   "/checklist",
   "/calendar",
   "/progress",
   "/metrics",
+  "/challenge",
+  "/resources",
   "/settings",
 ] as const;
 

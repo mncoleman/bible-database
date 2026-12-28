@@ -1,7 +1,7 @@
 {
-  "name": "Bible Tracker",
-  "short_name": "Bible Tracker",
-  "description": "Personal Bible reading tracker",
+  "name": "Via Angusta",
+  "short_name": "Via Angusta",
+  "description": "Bible reading plans, resources and a reading tracker.",
   "start_url": "/today",
   "display": "standalone",
   "background_color": "#ffffff",

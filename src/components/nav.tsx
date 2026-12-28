@@ -1,61 +1,94 @@
 "use client";
 
 import Link from "next/link";
-import { AnimatedBibleLogo } from "@/components/bible/animated-bible-logo";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
+  BarChart3,
   BookOpen,
   Calendar,
   CheckSquare,
-  BarChart3,
+  Flag,
+  Library,
   LineChart,
-  Settings,
+  ListChecks,
+  LogIn,
   MoreHorizontal,
-  Sun,
   Moon,
+  Settings,
+  Sun,
+  Users,
+  Workflow,
+  type LucideIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
+import { AnimatedBibleLogo } from "@/components/bible/animated-bible-logo";
+import { ViaAngusta } from "@/components/via-angusta";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { useMe } from "@/hooks/use-me";
 import { cn } from "@/lib/utils";
 
-const navItems = [
-  { href: "/today", label: "Today", icon: BookOpen },
-  { href: "/books", label: "Books", icon: BookOpen },
-  { href: "/checklist", label: "Checklist", icon: CheckSquare },
-  { href: "/calendar", label: "Calendar", icon: Calendar },
-  { href: "/progress", label: "Progress", icon: BarChart3 },
-  { href: "/metrics", label: "Metrics", icon: LineChart },
-  { href: "/settings", label: "Settings", icon: Settings },
-];
+type Item = { href: string; label: string; icon: LucideIcon };
 
-// Bottom nav: primary tabs
-const bottomNavItems = [
-  { href: "/today", label: "Today", icon: BookOpen },
-  { href: "/checklist", label: "Checklist", icon: CheckSquare },
-  { href: "/progress", label: "Progress", icon: BarChart3 },
-];
+const today: Item = { href: "/today", label: "Today", icon: BookOpen };
+const plan: Item = { href: "/plan", label: "Plan", icon: ListChecks };
+const books: Item = { href: "/books", label: "Books", icon: Library };
+const checklist: Item = { href: "/checklist", label: "Checklist", icon: CheckSquare };
+const calendar: Item = { href: "/calendar", label: "Calendar", icon: Calendar };
+const progress: Item = { href: "/progress", label: "Progress", icon: BarChart3 };
+const metrics: Item = { href: "/metrics", label: "Metrics", icon: LineChart };
+const challenge: Item = { href: "/challenge", label: "Challenge", icon: Flag };
+const resources: Item = { href: "/resources", label: "Resources", icon: BookOpen };
+const settings: Item = { href: "/settings", label: "Settings", icon: Settings };
+const users: Item = { href: "/settings/users", label: "Users", icon: Users };
+const workflows: Item = { href: "/settings/workflows", label: "Workflows", icon: Workflow };
+const signIn: Item = { href: "/login", label: "Sign in", icon: LogIn };
 
-// "More" menu items (everything not in the bottom nav)
-const moreMenuItems = [
-  { href: "/books", label: "Books", icon: BookOpen },
-  { href: "/calendar", label: "Calendar", icon: Calendar },
-  { href: "/metrics", label: "Metrics", icon: LineChart },
-  { href: "/settings", label: "Settings", icon: Settings },
-];
+function itemsFor(signedIn: boolean, isAdmin: boolean) {
+  if (!signedIn) {
+    return {
+      top: [resources, challenge, plan],
+      topMore: [],
+      bottom: [resources, challenge, plan, signIn],
+      bottomMore: [],
+    };
+  }
+  const rest = [challenge, resources, settings, ...(isAdmin ? [users, workflows] : [])];
+  return {
+    top: [today, plan, books, checklist, calendar, progress],
+    topMore: [metrics, ...rest],
+    bottom: [today, plan, checklist, progress],
+    bottomMore: [books, calendar, metrics, ...rest],
+  };
+}
+
+const PUBLIC = ["/resources", "/challenge", "/plan", "/login", "/request-account", "/sign-in", "/signup"];
+
+/** Nested admin pages have their own entries, so they don't light up Settings. */
+function isActive(pathname: string, href: string) {
+  if (href === "/resources" && pathname === "/") return true;
+  if (href === "/settings") return pathname === href;
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+const glassPopover = {
+  background: "var(--glass-bg)",
+  backdropFilter: "blur(40px) saturate(var(--glass-saturate))",
+  WebkitBackdropFilter: "blur(40px) saturate(var(--glass-saturate))",
+};
 
 function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
   return (
     <Button
       variant="ghost"
       size="icon"
-      onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+      onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
     >
       <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
       <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
@@ -64,153 +97,173 @@ function ThemeToggle() {
   );
 }
 
-function BottomNav() {
+function MoreMenu({
+  items,
+  side,
+  children,
+}: {
+  items: Item[];
+  side: "top" | "bottom";
+  children: React.ReactNode;
+}) {
   const pathname = usePathname();
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>{children}</PopoverTrigger>
+      <PopoverContent
+        side={side}
+        align="end"
+        sideOffset={12}
+        className="w-48 p-1 bg-transparent border-[var(--glass-border)] shadow-[var(--glass-shadow-inset),0_4px_24px_rgba(0,0,0,0.12)]"
+        style={glassPopover}
+      >
+        {items.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={() => setOpen(false)}
+            className={cn(
+              "flex items-center gap-3 px-3 py-2.5 text-sm rounded-lg",
+              "transition-[background,color] duration-200 ease-out",
+              isActive(pathname, item.href)
+                ? "bg-white/20 dark:bg-white/10 text-foreground font-medium"
+                : "text-muted-foreground hover:text-foreground hover:bg-white/15 dark:hover:bg-white/8 active:opacity-60"
+            )}
+          >
+            <item.icon className="h-4 w-4" />
+            {item.label}
+          </Link>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
 
-  const isMoreActive = moreMenuItems.some(
-    (item) => pathname === item.href || pathname.startsWith(item.href + "/")
+const bottomClass = (active: boolean) =>
+  cn(
+    "flex flex-1 max-w-20 flex-col items-center gap-0.5 py-1.5 rounded-lg",
+    "transition-[color,opacity] duration-200 ease-out",
+    active ? "text-foreground" : "text-muted-foreground active:opacity-60"
   );
 
+function BottomNav({ items, more }: { items: Item[]; more: Item[] }) {
+  const pathname = usePathname();
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 md:hidden" style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))', WebkitBackdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))', borderTop: '1px solid var(--glass-border)', boxShadow: 'var(--glass-shadow-inset), 0 -2px 12px rgba(0,0,0,0.06)' }}>
+    <nav
+      aria-label="Main"
+      className="fixed bottom-0 left-0 right-0 z-50 lg:hidden print:hidden"
+      style={{
+        background: "var(--glass-bg)",
+        backdropFilter: "blur(var(--glass-blur)) saturate(var(--glass-saturate))",
+        WebkitBackdropFilter: "blur(var(--glass-blur)) saturate(var(--glass-saturate))",
+        borderTop: "1px solid var(--glass-border)",
+        boxShadow: "var(--glass-shadow-inset), 0 -2px 12px rgba(0,0,0,0.06)",
+      }}
+    >
       <div className="flex items-center justify-around h-14 px-2">
-        {bottomNavItems.map((item) => {
-          const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                "flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-lg min-w-[4rem]",
-                "transition-[color,opacity] duration-200 ease-out",
-                isActive
-                  ? "text-foreground"
-                  : "text-muted-foreground active:opacity-60"
-              )}
-            >
-              <item.icon className="h-5 w-5" />
-              <span className="text-[0.625rem] leading-tight">{item.label}</span>
-            </Link>
-          );
-        })}
-
-        {/* More button with popover */}
-        <Popover open={moreOpen} onOpenChange={setMoreOpen}>
-          <PopoverTrigger asChild>
+        {items.map((item) => (
+          <Link key={item.href} href={item.href} className={bottomClass(isActive(pathname, item.href))}>
+            <item.icon className="h-5 w-5" />
+            <span className="text-[0.625rem] leading-tight">{item.label}</span>
+          </Link>
+        ))}
+        {more.length > 0 && (
+          <MoreMenu items={more} side="top">
             <button
               aria-label="More navigation options"
-              className={cn(
-                "flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-lg min-w-[4rem]",
-                "transition-[color,opacity] duration-200 ease-out",
-                isMoreActive || moreOpen
-                  ? "text-foreground"
-                  : "text-muted-foreground active:opacity-60"
-              )}
+              className={bottomClass(more.some((i) => isActive(pathname, i.href)))}
             >
               <MoreHorizontal className="h-5 w-5" />
               <span className="text-[0.625rem] leading-tight">More</span>
             </button>
-          </PopoverTrigger>
-          <PopoverContent
-            side="top"
-            align="end"
-            className="w-48 p-1 bg-transparent border-[var(--glass-border)] shadow-[var(--glass-shadow-inset),0_4px_24px_rgba(0,0,0,0.12)]"
-            sideOffset={12}
-            style={{
-              background: 'var(--glass-bg)',
-              backdropFilter: 'blur(40px) saturate(var(--glass-saturate))',
-              WebkitBackdropFilter: 'blur(40px) saturate(var(--glass-saturate))',
-            }}
-          >
-            {moreMenuItems.map((item) => {
-              const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMoreOpen(false)}
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2.5 text-sm rounded-lg",
-                    "transition-[background,color] duration-200 ease-out",
-                    isActive
-                      ? "bg-white/20 dark:bg-white/10 text-foreground font-medium"
-                      : "text-muted-foreground hover:text-foreground hover:bg-white/15 dark:hover:bg-white/8 active:opacity-60"
-                  )}
-                >
-                  <item.icon className="h-4 w-4" />
-                  {item.label}
-                </Link>
-              );
-            })}
-          </PopoverContent>
-        </Popover>
+          </MoreMenu>
+        )}
       </div>
     </nav>
   );
 }
 
+const topClass = (active: boolean) =>
+  cn(
+    "flex items-center gap-2 px-3 py-1.5 text-sm rounded-lg border border-transparent whitespace-nowrap transition-[background,box-shadow,color,border-color] duration-250 ease-out",
+    active
+      ? "text-foreground bg-[var(--glass-bg)] border-[var(--glass-border)] shadow-[var(--glass-shadow-inset),0_1px_4px_rgba(0,0,0,0.06)]"
+      : "text-muted-foreground hover:text-foreground hover:bg-white/20 dark:hover:bg-white/10"
+  );
+
 export function Nav() {
   const pathname = usePathname();
+  const { data: me } = useMe();
+  // Until we know, assume from the page: the tracker is only shown to people
+  // who are signed in.
+  const onPublicPage =
+    pathname === "/" || PUBLIC.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const signedIn = me === undefined ? !onPublicPage : !!me;
+  const { top, topMore, bottom, bottomMore } = itemsFor(signedIn, me?.isAdmin ?? false);
 
   return (
     <>
-      {/* Top header bar — Liquid Glass */}
       <header
-        className="sticky top-0 z-50 w-full"
+        className="sticky top-0 z-50 w-full print:hidden"
         style={{
-          background: 'var(--glass-bg)',
-          backdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
-          WebkitBackdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
-          borderBottom: '1px solid var(--glass-border)',
-          boxShadow: 'var(--glass-shadow-inset), 0 2px 12px rgba(0,0,0,0.06)',
+          background: "var(--glass-bg)",
+          backdropFilter: "blur(var(--glass-blur)) saturate(var(--glass-saturate))",
+          WebkitBackdropFilter: "blur(var(--glass-blur)) saturate(var(--glass-saturate))",
+          borderBottom: "1px solid var(--glass-border)",
+          boxShadow: "var(--glass-shadow-inset), 0 2px 12px rgba(0,0,0,0.06)",
         }}
       >
         <div className="container max-w-screen-xl px-4 mx-auto">
-          <div className="flex h-14 items-center">
-            {/* Left: Brand */}
-            <Link href="/today" className="flex items-center gap-2 font-semibold text-lg shrink-0">
+          {/* Equal side columns keep the links centered on the page, however
+              wide the name and the buttons are. */}
+          <div className="grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-2">
+            <Link
+              href={signedIn ? "/today" : "/"}
+              className="flex items-center gap-2 font-semibold text-lg justify-self-start"
+            >
               <AnimatedBibleLogo className="h-7 w-7" />
-              <span>Bible Tracker</span>
+              <ViaAngusta />
             </Link>
 
-            {/* Center: Desktop nav — flex-1 centers the nav links */}
-            <nav className="hidden md:flex items-center justify-center gap-1 flex-1">
-              {navItems.map((item) => {
-                const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
+            <nav aria-label="Main" className="hidden lg:flex items-center gap-1">
+              {top.map((item) => {
+                const active = isActive(pathname, item.href);
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={cn(
-                      "flex items-center gap-2 px-3 py-1.5 text-sm rounded-lg border border-transparent transition-[background,box-shadow,color,border-color] duration-250 ease-out",
-                      isActive
-                        ? "text-foreground"
-                        : "text-muted-foreground hover:text-foreground hover:bg-white/20 dark:hover:bg-white/10"
-                    )}
-                    style={isActive ? {
-                      background: 'var(--glass-bg)',
-                      borderColor: 'var(--glass-border)',
-                      boxShadow: 'var(--glass-shadow-inset), 0 1px 4px rgba(0,0,0,0.06)',
-                    } : undefined}
+                    aria-current={active ? "page" : undefined}
+                    className={topClass(active)}
                   >
-                    <item.icon className="h-4 w-4" />
+                    <item.icon className="hidden h-4 w-4 xl:block" />
                     {item.label}
                   </Link>
                 );
               })}
+              {topMore.length > 0 && (
+                <MoreMenu items={topMore} side="bottom">
+                  <button className={topClass(topMore.some((i) => isActive(pathname, i.href)))}>
+                    <MoreHorizontal className="hidden h-4 w-4 xl:block" />
+                    More
+                  </button>
+                </MoreMenu>
+              )}
             </nav>
 
-            {/* Right: Theme toggle */}
-            <div className="flex items-center gap-2 ml-auto md:ml-0 shrink-0">
+            <div className="col-start-3 flex items-center gap-1 justify-self-end">
+              {me === null && pathname !== "/login" && (
+                <Button asChild variant="outline" size="sm" className="hidden lg:inline-flex">
+                  <Link href="/login">Sign in</Link>
+                </Button>
+              )}
               <ThemeToggle />
             </div>
           </div>
         </div>
       </header>
 
-      {/* Bottom nav (mobile only) */}
-      <BottomNav />
+      <BottomNav items={bottom} more={bottomMore} />
     </>
   );
 }
