@@ -664,20 +664,22 @@ const displayVerseRange = (
   }
 };
 
+// Anchored, so "John 3:16; John 4" is refused instead of quietly losing half.
 const RegEx = {
   BookChapterVerseToChapterVerse:
-    /((?:\d+\s*)?[\p{L}\p{M}\p{N}\s'-]+)\.?\s+(\d+)\s*:\s*(\d+)\s*[-–—]+\s*(\d+)\s*:\s*(\d+)/iu,
+    /^((?:\d+\s*)?[\p{L}\p{M}\p{N}\s'-]+)\.?\s+(\d+)\s*:\s*(\d+)\s*[-–—]+\s*(\d+)\s*:\s*(\d+)$/iu,
   BookChapterVerseToVerse:
-    /((?:\d+\s*)?[\p{L}\p{M}\p{N}\s'-]+)\.?\s+(\d+)\s*:\s*(\d+)\s*[-–—]+\s*(\d+)/iu,
+    /^((?:\d+\s*)?[\p{L}\p{M}\p{N}\s'-]+)\.?\s+(\d+)\s*:\s*(\d+)\s*[-–—]+\s*(\d+)$/iu,
   BookChapterToChapter:
-    /((?:\d+\s*)?[\p{L}\p{M}\p{N}\s'-]+)\.?\s+(\d+)\s*[-–—]+\s*(\d+)/iu,
+    /^((?:\d+\s*)?[\p{L}\p{M}\p{N}\s'-]+)\.?\s+(\d+)\s*[-–—]+\s*(\d+)$/iu,
   BookChapterVerse:
-    /((?:\d+\s*)?[\p{L}\p{M}\p{N}\s'-]+)\.?\s+(\d+)\s*:\s*(\d+)/iu,
-  BookChapter: /((?:\d+\s*)?[\p{L}\p{M}\p{N}\s'-]+)\.?\s+(\d+)/iu,
-  Book: /((?:\d+\s*)?[\p{L}\p{M}\p{N}\s'-]+)/iu,
+    /^((?:\d+\s*)?[\p{L}\p{M}\p{N}\s'-]+)\.?\s+(\d+)\s*:\s*(\d+)$/iu,
+  BookChapter: /^((?:\d+\s*)?[\p{L}\p{M}\p{N}\s'-]+)\.?\s+(\d+)$/iu,
+  Book: /^((?:\d+\s*)?[\p{L}\p{M}\p{N}\s'-]+)$/iu,
 };
 
-const parseVerseRange = (verseRangeString: string): VerseRange | null => {
+const parseVerseRange = (input: string): VerseRange | null => {
+  const verseRangeString = input.trim();
   const start: {
     book?: string | number;
     chapter?: string | number;

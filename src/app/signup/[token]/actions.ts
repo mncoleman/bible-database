@@ -8,8 +8,12 @@ export async function redeemInvite(args: {
   email: string;
   password: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (args.password.length < 8) {
-    return { ok: false, error: "Password must be at least 8 characters" };
+  // Anyone can call this, so the types aren't a promise.
+  if ([args?.token, args?.email, args?.password].some((v) => typeof v !== "string")) {
+    return { ok: false, error: "Invalid invite" };
+  }
+  if (args.password.length < 8 || Buffer.byteLength(args.password) > 72) {
+    return { ok: false, error: "Use a password of 8 to 72 characters" };
   }
   const submittedEmail = args.email.trim().toLowerCase();
 
@@ -75,10 +79,8 @@ export async function redeemInvite(args: {
     return { ok: true };
   } catch (e) {
     await client.query("rollback");
-    return {
-      ok: false,
-      error: e instanceof Error ? e.message : "Signup failed",
-    };
+    console.error("[signup]", e instanceof Error ? e.message : e);
+    return { ok: false, error: "That didn't work. Please try again." };
   } finally {
     client.release();
   }

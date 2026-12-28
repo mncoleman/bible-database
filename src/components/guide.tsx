@@ -6,6 +6,7 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/hooks/use-me";
+import { keptInvite } from "@/lib/social/invite";
 import { useUpdateUserSettings, useUserSettings } from "@/hooks/use-user-settings";
 
 type Step = {
@@ -50,7 +51,7 @@ const STEPS: Step[] = [
     path: "/today",
     target: "more",
     title: "Everything else",
-    text: "Under More you'll find charts, the group's challenge and Settings, where you set your daily goal and finish date.",
+    text: "Under More you'll find Friends, where you can share your progress and join groups, along with charts and Settings, where you set your daily goal and finish date.",
   },
 ];
 
@@ -78,7 +79,7 @@ export function Guide() {
 
   // null means no settings saved yet; undefined means we don't know.
   const isNew = !!me && (settings === null || settings?.guide_done === false);
-  if (!running && !closed && isNew && STARTS_ON.includes(pathname)) setRunning(true);
+  if (!running && !closed && isNew && !keptInvite() && STARTS_ON.includes(pathname)) setRunning(true);
   if (!me || !(asked || running)) return null;
 
   return (

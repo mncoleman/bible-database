@@ -13,6 +13,7 @@ function Progress({
   return (
     <ProgressPrimitive.Root
       data-slot="progress"
+      value={value}
       data-complete={(value ?? 0) >= 100 ? "true" : undefined}
       className={cn(
         "relative h-3 w-full overflow-hidden rounded-full",

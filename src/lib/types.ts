@@ -1,3 +1,5 @@
+import type { Dashboard } from "@/lib/dashboard";
+
 export type LogEntry = {
   id: string;
   user_id: string;
@@ -19,6 +21,9 @@ export type UserSettings = {
   theme: string;
   goal_end_date: string | null;
   guide_done: boolean;
+  display_name: string | null;
+  timezone: string | null;
+  dashboard: Dashboard | null;
   // Color customization (HSL format: "220 70% 50%")
   primary_light: string | null;
   accent_light: string | null;

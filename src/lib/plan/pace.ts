@@ -1,0 +1,88 @@
+import Bible from "@/lib/bible/bible";
+import { CHAPTERS, buildPlan, chapterRange, fromIso, readChapters, toIso, type PlanConfig } from "./plan";
+import { readingStatus } from "./status";
+
+type Entry = { date: string; start_verse_id: number; end_verse_id: number };
+
+export type Pace = {
+  start: string | null;
+  end: string;
+  /** Counting today. */
+  daysLeft: number;
+  neededPerDay: number;
+  /** Below zero is ahead, zero is on track. */
+  behind: number;
+  unit: "day" | "verse";
+};
+
+const versesIn = (x: number) => Bible.getChapterVerseCount(CHAPTERS[x].b + 1, CHAPTERS[x].c);
+
+/** How someone is doing against their finish date: by the days of their saved
+ *  plan if they have one, otherwise by verses against the whole Bible. */
+export function paceFor(o: {
+  plan: PlanConfig | null;
+  /** From the start date on. */
+  entries: readonly Entry[];
+  start: string | null;
+  end: string | null;
+  dailyGoal: number;
+  today: string;
+}): Pace | null {
+  const today = fromIso(o.today)!;
+  if (o.plan) {
+    if (today < o.plan.start || today > o.plan.end) return null;
+    const plan = buildPlan(o.plan);
+    const status = readingStatus(o.plan, o.entries, null, today);
+    if (status.state === "finished") return null;
+    const read = readChapters(o.plan, o.entries);
+    const left = plan.all.filter((x) => !read.has(x)).reduce((n, x) => n + versesIn(x), 0);
+    const days = plan.days.filter((d) => d.d >= today && d.ch.length).length;
+    return {
+      start: toIso(o.plan.start),
+      end: toIso(o.plan.end),
+      daysLeft: o.plan.end - today + 1,
+      neededPerDay: Math.ceil(left / Math.max(1, days)),
+      behind: status.state === "behind" ? status.days : -status.days,
+      unit: "day",
+    };
+  }
+
+  const end = fromIso(o.end);
+  const start = fromIso(o.start);
+  if (end === null || today > end || (start !== null && today < start)) return null;
+  const read = Bible.countUniqueRangeVerses(
+    o.entries.map((e) => ({ startVerseId: e.start_verse_id, endVerseId: e.end_verse_id }))
+  );
+  const left = Bible.getTotalVerseCount() - read;
+  if (left <= 0) return null;
+  const daysLeft = end - today + 1;
+  const behind = left - o.dailyGoal * daysLeft;
+  return {
+    start: o.start,
+    end: o.end!,
+    daysLeft,
+    neededPerDay: Math.ceil(left / daysLeft),
+    // Having done today's reading, or being a little over because the goal is
+    // rounded up (at most a verse a day), is on track rather than ahead.
+    behind: behind > 0 || behind < -(1.5 * o.dailyGoal + daysLeft) ? behind : 0,
+    unit: "verse",
+  };
+}
+
+/** Chapters to read to be on track, as "book-chapter" with the part still
+ *  needed (0 to 1). */
+export function catchUpChapters(plan: PlanConfig, entries: readonly Entry[], today: string): Map<string, number> {
+  const now = fromIso(today)!;
+  const out = new Map<string, number>();
+  if (now > plan.end) return out;
+  const read = readChapters(plan, entries);
+  for (const d of buildPlan(plan).days) {
+    if (d.d >= now) break;
+    for (const x of d.ch) {
+      if (read.has(x)) continue;
+      const { book, chapter } = Bible.parseVerseId(chapterRange(x).start);
+      out.set(`${book}-${chapter}`, 1);
+    }
+  }
+  return out;
+}

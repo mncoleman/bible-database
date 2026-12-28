@@ -18,8 +18,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  const email = body.email?.trim();
-  const password = body.password;
+  const email = typeof body?.email === "string" ? body.email.trim() : "";
+  const password = typeof body?.password === "string" ? body.password : "";
   if (!email || !password) {
     return NextResponse.json(
       { error: "Email and password are required" },
@@ -27,7 +27,12 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!rateLimit(`login:${clientIp(request)}`, 20, 15 * 60_000)) {
+  // Per account too, or many addresses together could keep guessing. Emailed
+  // links and Telegram still work while this is in effect.
+  if (
+    !rateLimit(`login:${clientIp(request)}`, 20, 15 * 60_000) ||
+    !rateLimit(`login-user:${email.toLowerCase().slice(0, 254)}`, 10, 15 * 60_000)
+  ) {
     return NextResponse.json(
       { error: "Too many tries. Wait 15 minutes and try again." },
       { status: 429 }

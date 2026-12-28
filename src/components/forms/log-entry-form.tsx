@@ -36,6 +36,8 @@ type Props = {
   };
   isLoading?: boolean;
   hideDate?: boolean;
+  /** Changing an existing entry, rather than logging a new one. */
+  editing?: boolean;
 };
 
 function parseInitialValues(initialValues?: Props["initialValues"]) {
@@ -68,6 +70,7 @@ function LogEntryFormInner({
   initialValues,
   isLoading,
   hideDate,
+  editing,
 }: Omit<Props, "open">) {
   const init = parseInitialValues(initialValues);
   const [date, setDate] = useState(init.date);
@@ -115,7 +118,9 @@ function LogEntryFormInner({
     setEndVerse(Bible.getChapterVerseCount(bookIndex, ch));
   };
 
+  const backwards = startChapter > 0 && startChapter === endChapter && startVerse > endVerse;
   const canSubmit =
+    !backwards &&
     bookIndex > 0 &&
     startChapter > 0 &&
     startVerse > 0 &&
@@ -139,7 +144,7 @@ function LogEntryFormInner({
     <>
       <DialogHeader>
         <DialogTitle>
-          {initialValues ? "Edit Reading" : "Log Reading"}
+          {editing ? "Edit Reading" : "Log Reading"}
         </DialogTitle>
       </DialogHeader>
 
@@ -157,12 +162,12 @@ function LogEntryFormInner({
         )}
 
         <div className="grid gap-2">
-          <Label>Book</Label>
+          <Label htmlFor="book">Book</Label>
           <Select
             value={bookIndex ? String(bookIndex) : ""}
             onValueChange={handleBookChange}
           >
-            <SelectTrigger className="w-full">
+            <SelectTrigger id="book" className="w-full">
               <SelectValue placeholder="Select book" />
             </SelectTrigger>
             <SelectContent>
@@ -187,7 +192,7 @@ function LogEntryFormInner({
                   id="startChapter"
                   value={startChapter || ""}
                   onChange={(e) => handleStartChapterChange(e.target.value)}
-                  className="border-input bg-transparent text-sm rounded-md border px-3 h-9 w-full appearance-none"
+                  className="border-input bg-transparent text-base sm:text-sm rounded-md border px-3 h-9 w-full appearance-none"
                 >
                   <option value="" disabled>Ch.</option>
                   {Array.from({ length: chapterCount }, (_, i) => i + 1).map(
@@ -203,7 +208,7 @@ function LogEntryFormInner({
                   id="startVerse"
                   value={startVerse || ""}
                   onChange={(e) => setStartVerse(parseInt(e.target.value))}
-                  className="border-input bg-transparent text-sm rounded-md border px-3 h-9 w-full appearance-none"
+                  className="border-input bg-transparent text-base sm:text-sm rounded-md border px-3 h-9 w-full appearance-none"
                 >
                   <option value="" disabled>Vs.</option>
                   {Array.from(
@@ -223,7 +228,7 @@ function LogEntryFormInner({
                   id="endChapter"
                   value={endChapter || ""}
                   onChange={(e) => handleEndChapterChange(e.target.value)}
-                  className="border-input bg-transparent text-sm rounded-md border px-3 h-9 w-full appearance-none"
+                  className="border-input bg-transparent text-base sm:text-sm rounded-md border px-3 h-9 w-full appearance-none"
                 >
                   <option value="" disabled>Ch.</option>
                   {Array.from({ length: chapterCount }, (_, i) => i + 1)
@@ -239,7 +244,7 @@ function LogEntryFormInner({
                   id="endVerse"
                   value={endVerse || ""}
                   onChange={(e) => setEndVerse(parseInt(e.target.value))}
-                  className="border-input bg-transparent text-sm rounded-md border px-3 h-9 w-full appearance-none"
+                  className="border-input bg-transparent text-base sm:text-sm rounded-md border px-3 h-9 w-full appearance-none"
                 >
                   <option value="" disabled>Vs.</option>
                   {Array.from(
@@ -253,6 +258,11 @@ function LogEntryFormInner({
             </div>
           </>
         )}
+        {backwards && (
+          <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+            The end verse comes before the start verse.
+          </p>
+        )}
       </div>
 
       <DialogFooter>
@@ -260,7 +270,7 @@ function LogEntryFormInner({
           Cancel
         </Button>
         <Button onClick={handleSubmit} disabled={!canSubmit || isLoading}>
-          {isLoading ? "Saving..." : initialValues ? "Update" : "Log Reading"}
+          {isLoading ? "Saving..." : editing ? "Update" : "Log Reading"}
         </Button>
       </DialogFooter>
     </>
@@ -275,6 +285,7 @@ export function LogEntryForm({
   initialValues,
   isLoading,
   hideDate,
+  editing,
 }: Props) {
   const formKey = open
     ? `${initialValues?.start_verse_id ?? "new"}-${initialValues?.end_verse_id ?? "new"}`
@@ -290,6 +301,7 @@ export function LogEntryForm({
           initialValues={initialValues}
           isLoading={isLoading}
           hideDate={hideDate}
+          editing={editing}
         />
       </DialogContent>
     </Dialog>

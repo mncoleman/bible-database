@@ -53,6 +53,9 @@ export function usePlanMarks(since: number | null, today: number | null, enabled
         const from = toIso(since);
         const touching = (entries ?? []).filter((e) => e.date >= from && covers(e));
         const mine = touching.filter((e) => inside(e.start_verse_id) && inside(e.end_verse_id));
+        const gone = new Set(mine.map((e) => e.id));
+        await qc.cancelQueries({ queryKey: ["log-entries"] });
+        qc.setQueryData<LogEntry[]>(["log-entries"], (old) => old?.filter((e) => !gone.has(e.id)));
         await Promise.all(
           mine.map((e) => api(`/api/log-entries/${e.id}`, { method: "DELETE" }))
         );

@@ -21,8 +21,8 @@ export default function BookDetailPage({
   const { bookIndex: bookIndexStr } = use(params);
   const bookIndex = parseInt(bookIndexStr);
   if (isNaN(bookIndex) || bookIndex < 1 || bookIndex > 66) notFound();
-  const { data: settings } = useUserSettings();
-  const { data: entries = [] } = useFilteredLogEntries(settings?.look_back_date);
+  const { data: settings, isPending: settingsPending } = useUserSettings();
+  const { data: entries = [], isLoading } = useFilteredLogEntries(settings?.look_back_date);
 
   const ranges: VerseRange[] = entries.map((e) => ({
     startVerseId: e.start_verse_id,
@@ -34,14 +34,23 @@ export default function BookDetailPage({
   const totalBookVerses = Bible.getBookVerseCount(bookIndex);
   const readBookVerses = Bible.countUniqueBookRangeVerses(bookIndex, ranges);
 
+  if (isLoading || settingsPending) {
+    return (
+      <div>
+        <h1 className="mb-6 text-2xl font-bold">{bookName}</h1>
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <Link href="/books">
-          <Button variant="ghost" size="icon">
+        <Button asChild variant="ghost" size="icon">
+          <Link href="/books" aria-label="All books">
             <ArrowLeft className="h-4 w-4" />
-          </Button>
-        </Link>
+          </Link>
+        </Button>
         <h1 className="text-2xl font-bold">{bookName}</h1>
       </div>
 

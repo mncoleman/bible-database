@@ -26,16 +26,17 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLogEntries, useFilteredLogEntries } from "@/hooks/use-log-entries";
 import { useDateVerseCounts, useDateChapterCounts } from "@/hooks/use-date-verse-counts";
 import { useUserSettings } from "@/hooks/use-user-settings";
-import { todayString } from "@/lib/bible/date-helpers";
+import { useTodayString } from "@/hooks/use-today";
+import { count } from "@/lib/plan/plan";
 import { StatRow } from "@/components/bible/stat-row";
 
 type YAxisUnit = "verses" | "chapters";
 
 export default function MetricsPage() {
-  const { data: settings } = useUserSettings();
+  const { data: settings, isPending: settingsPending } = useUserSettings();
   const { data: allEntries = [], isLoading } = useLogEntries();
   const { data: filteredEntries = [] } = useFilteredLogEntries(settings?.look_back_date);
-  const today = todayString();
+  const today = useTodayString();
 
   const lookBackDate = settings?.look_back_date || null;
   const [viewMode, setViewMode] = useState<"lookback" | "all">("lookback");
@@ -91,13 +92,13 @@ export default function MetricsPage() {
     const weeks: Record<string, { total: number; days: number }> = {};
     for (const date of dateRange) {
       const d = parseISO(date);
-      const weekStart = format(startOfWeek(d, { weekStartsOn: 0 }), "MMM d");
+      const weekStart = format(startOfWeek(d, { weekStartsOn: 0 }), "yyyy-MM-dd");
       if (!weeks[weekStart]) weeks[weekStart] = { total: 0, days: 0 };
       weeks[weekStart].total += activeCounts[date] || 0;
       weeks[weekStart].days += 1;
     }
     return Object.entries(weeks).map(([week, { total, days }]) => ({
-      week,
+      week: format(parseISO(week), "MMM d"),
       average: Math.round(total / days),
     }));
   }, [dateRange, activeCounts]);
@@ -139,8 +140,9 @@ export default function MetricsPage() {
     }
 
     // Current streak: count backwards from today
-    currentStreak = 0;
-    for (let i = dateRange.length - 1; i >= 0; i--) {
+    // Today only counts once something is logged; until then it isn't broken.
+    const last = dateRange.length - 1;
+    for (let i = activeCounts[dateRange[last]] ? last : last - 1; i >= 0; i--) {
       if ((activeCounts[dateRange[i]] || 0) > 0) {
         currentStreak++;
       } else {
@@ -158,7 +160,7 @@ export default function MetricsPage() {
   const mutedColor = "hsl(var(--muted-foreground))";
   const goalColor = "hsl(var(--chart-1))";
 
-  if (isLoading) {
+  if (isLoading || settingsPending) {
     return (
       <div>
         <h1 className="text-2xl font-bold mb-6">Metrics</h1>
@@ -204,8 +206,8 @@ export default function MetricsPage() {
           <CardTitle className="text-base">Reading Stats</CardTitle>
         </CardHeader>
         <CardContent className="divide-y">
-          <StatRow label="Current Streak" value={`${readingStats.currentStreak} days`} />
-          <StatRow label="Longest Streak" value={`${readingStats.longestStreak} days`} />
+          <StatRow label="Current Streak" value={count(readingStats.currentStreak, "day")} />
+          <StatRow label="Longest Streak" value={count(readingStats.longestStreak, "day")} />
           <StatRow
             label="Days with Reading"
             value={`${readingStats.daysWithReading} of ${readingStats.totalDays}`}

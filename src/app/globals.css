@@ -53,7 +53,7 @@
   --secondary: 0 0% 96.1%;
   --secondary-foreground: 0 0% 9%;
   --muted: 0 0% 96.1%;
-  --muted-foreground: 0 0% 45.1%;
+  --muted-foreground: 0 0% 38%;
   --accent: 0 0% 96.1%;
   --accent-foreground: 0 0% 9%;
   --destructive: 0 84.2% 60.2%;
@@ -160,7 +160,7 @@
     rgba(255, 255, 255, 0.08) 75%,
     transparent 100%
   );
-  animation: progress-shine 2s ease-in-out infinite;
+  animation: progress-shine 2s ease-in-out 1 both;
 }
 .dark [data-slot="progress"][data-complete="true"] [data-slot="progress-indicator"]::after {
   background: linear-gradient(
@@ -187,8 +187,6 @@
 /* Liquid Glass active tab style */
 [data-slot="tabs-trigger"][data-state="active"] {
   background: rgba(255, 255, 255, 0.55);
-  backdrop-filter: blur(12px) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(12px) saturate(var(--glass-saturate));
   color: hsl(var(--foreground));
   font-weight: 600;
   box-shadow: var(--glass-shadow-inset), 0 2px 8px rgba(0, 0, 0, 0.08);
@@ -202,11 +200,10 @@
   color: hsl(var(--muted-foreground));
 }
 
-/* Liquid Glass cards — 3D box shadow depth */
+/* Liquid Glass cards — 3D box shadow depth. No backdrop blur here or on the
+   controls: only a smooth gradient is ever behind them, and it slows phones. */
 [data-slot="card"] {
   background: rgba(255, 255, 255, 0.45);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   border-color: var(--glass-border);
   box-shadow:
     /* top highlight edge */
@@ -223,6 +220,7 @@
     0 8px 8px rgba(0, 0, 0, 0.03),
     0 16px 16px rgba(0, 0, 0, 0.02);
   position: relative;
+  isolation: isolate;
 }
 .dark [data-slot="card"] {
   background: rgba(30, 30, 30, 0.45);
@@ -253,8 +251,6 @@
 [data-slot="button"][data-variant="outline"],
 [data-slot="button"][data-variant="secondary"] {
   background: var(--glass-bg);
-  backdrop-filter: blur(8px) saturate(150%);
-  -webkit-backdrop-filter: blur(8px) saturate(150%);
   border-color: var(--glass-border);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06), var(--glass-shadow-inset);
 }
@@ -262,8 +258,6 @@
 /* Liquid Glass select trigger */
 [data-slot="select-trigger"] {
   background: var(--glass-bg);
-  backdrop-filter: blur(8px) saturate(150%);
-  -webkit-backdrop-filter: blur(8px) saturate(150%);
   border-color: var(--glass-border);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06), var(--glass-shadow-inset);
 }
@@ -298,8 +292,6 @@
 /* Liquid Glass tabs list — 3D box shadow */
 [data-slot="tabs-list"] {
   background: rgba(255, 255, 255, 0.40);
-  backdrop-filter: blur(12px) saturate(150%);
-  -webkit-backdrop-filter: blur(12px) saturate(150%);
   border: 1px solid var(--glass-border);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.40),
@@ -318,14 +310,6 @@
     0 2px 2px rgba(0, 0, 0, 0.06),
     0 4px 4px rgba(0, 0, 0, 0.04),
     0 8px 8px rgba(0, 0, 0, 0.03);
-}
-
-/* GPU-accelerated glass surfaces */
-[data-slot="card"],
-[data-slot="dialog-content"],
-[data-slot="popover-content"],
-[data-slot="select-content"] {
-  transform: translateZ(0);
 }
 
 /* ── Glass bubble hover/press effects (iOS-style) ──
@@ -450,8 +434,6 @@
 /* Liquid Glass progress bar */
 [data-slot="progress"] {
   background: var(--glass-bg);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
   border: 1px solid var(--glass-border);
 }
 
@@ -500,12 +482,22 @@
 .bible-page-flip {
   transform-box: view-box;
   transform-origin: 512px 470px;
-  animation: bible-page-flip 5s ease-in-out infinite;
+  animation: bible-page-flip 5s ease-in-out 1 both;
 }
 @media (prefers-reduced-motion: reduce) {
   .bible-page-flip {
     animation: none;
     opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-checklist-toggle,
+  .animate-fade-in {
+    animation-duration: 1ms;
+  }
+  [data-slot="progress-indicator"] {
+    transition: none;
   }
 }
 
@@ -525,7 +517,7 @@
   }
   @media (max-width: 640px) {
     html {
-      font-size: 18px;
+      font-size: 112.5%;
     }
   }
   .recharts-wrapper,

@@ -27,7 +27,8 @@ export function RelatedPassages({ targets, translation }: { targets: string[]; t
       <summary className="w-fit cursor-pointer select-none py-0.5 text-muted-foreground hover:text-foreground">
         Related passages ({refs.length})
       </summary>
-      <ul className="mt-2 space-y-2 border-l pl-3 text-[0.8125rem] leading-snug">
+      {/* Long chapters have over a thousand of these. */}
+      {open && <ul className="mt-2 space-y-2 border-l pl-3 text-[0.8125rem] leading-snug">
         {refs.map(({ target, ref }) => (
           <li key={target}>
             <a href={readHref(ref)} className="font-medium underline underline-offset-2 hover:no-underline">
@@ -36,7 +37,7 @@ export function RelatedPassages({ targets, translation }: { targets: string[]; t
             <span className="text-muted-foreground">{data?.[target] ?? (isLoading ? "Loading…" : "")}</span>
           </li>
         ))}
-      </ul>
+      </ul>}
     </details>
   );
 }

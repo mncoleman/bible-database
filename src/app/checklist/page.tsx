@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useCallback } from "react";
-import { differenceInDays, parseISO } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { Check, ChevronsDownUp, ChevronsUpDown, X } from "lucide-react";
 import {
   Accordion,
@@ -15,6 +15,7 @@ import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import {
   useFilteredLogEntries,
+  useLogEntries,
   useLogEntriesByDate,
   useCreateLogEntry,
   useDeleteLogEntry,
@@ -22,15 +23,20 @@ import {
 import { useUserSettings } from "@/hooks/use-user-settings";
 import Bible from "@/lib/bible/bible";
 import type { VerseRange } from "@/lib/bible/bible";
-import { todayString } from "@/lib/bible/date-helpers";
+import type { BibleBook } from "@/lib/bible/bible-books";
+import { useTodayString } from "@/hooks/use-today";
+import { useReadingPlan } from "@/hooks/use-reading-plan";
+import { catchUpChapters, paceFor } from "@/lib/plan/pace";
 import { toast } from "sonner";
 
 export default function ChecklistPage() {
-  const { data: settings } = useUserSettings();
+  const { data: settings, isPending: settingsPending } = useUserSettings();
+  const { data: plan } = useReadingPlan();
   const { data: entries = [], isLoading } = useFilteredLogEntries(settings?.look_back_date);
-  const today = todayString();
+  const today = useTodayString();
   const { data: todayEntries = [] } = useLogEntriesByDate(today);
   const books = Bible.getBooks();
+  const { data: everyEntry } = useLogEntries();
   const createEntry = useCreateLogEntry();
   const deleteEntry = useDeleteLogEntry();
 
@@ -45,10 +51,10 @@ export default function ChecklistPage() {
     Map<string, { kind: "check" | "uncheck"; nonce: number }>
   >(() => new Map());
 
-  const ranges: VerseRange[] = entries.map((e) => ({
-    startVerseId: e.start_verse_id,
-    endVerseId: e.end_verse_id,
-  }));
+  const ranges: VerseRange[] = useMemo(
+    () => entries.map((e) => ({ startVerseId: e.start_verse_id, endVerseId: e.end_verse_id })),
+    [entries]
+  );
 
   const dailyGoal = settings?.daily_verse_count_goal ?? 86;
   const todayVerseCount = todayEntries.reduce(
@@ -64,33 +70,36 @@ export default function ChecklistPage() {
   // can fade in.
   const [justRevealed, setJustRevealed] = useState(false);
 
-  const completedBookIds = useMemo(() => {
-    const ids = new Set<string>();
-    for (const book of books) {
-      const total = Bible.getBookVerseCount(book.bibleOrder);
-      const read = Bible.countUniqueBookRangeVerses(book.bibleOrder, ranges);
-      if (read >= total) ids.add(String(book.bibleOrder));
-    }
-    return ids;
-  }, [books, ranges]);
+  const readByBook = useMemo(
+    () => new Map(books.map((b) => [b.bibleOrder, Bible.countUniqueBookRangeVerses(b.bibleOrder, ranges)])),
+    [books, ranges]
+  );
+  const completedBookIds = useMemo(
+    () =>
+      new Set(
+        books
+          .filter((b) => readByBook.get(b.bibleOrder)! >= Bible.getBookVerseCount(b.bibleOrder))
+          .map((b) => String(b.bibleOrder))
+      ),
+    [books, readByBook]
+  );
 
   // Catch-up indicator: how many verses behind the reading plan
   const catchupMap = useMemo(() => {
+    // A saved plan knows exactly which chapters are late.
+    if (plan) return catchUpChapters(plan, everyEntry ?? [], today);
+
     const map = new Map<string, number>(); // "bookIndex-chapter" → fraction 0–1
-    const goalEndDate = settings?.goal_end_date ?? null;
-    if (!goalEndDate) return map;
-
-    const daysRemaining = Math.max(0, differenceInDays(parseISO(goalEndDate), new Date()));
-    if (daysRemaining === 0) return map;
-
-    const totalReadVerses = Bible.countUniqueRangeVerses(ranges);
-    const totalVerses = Bible.getTotalVerseCount();
-    const remainingVerses = totalVerses - totalReadVerses;
-    const versesToGetOnTrack = remainingVerses - dailyGoal * daysRemaining;
-
-    if (versesToGetOnTrack <= 0) return map; // on track or ahead
-
-    let versesLeft = versesToGetOnTrack;
+    const pace = paceFor({
+      plan: null,
+      entries,
+      start: settings?.look_back_date ?? null,
+      end: settings?.goal_end_date ?? null,
+      dailyGoal,
+      today,
+    });
+    let versesLeft = Math.max(0, pace?.behind ?? 0);
+    if (!versesLeft) return map;
     const bookCount = Bible.getBookCount();
 
     for (let bookIdx = 1; bookIdx <= bookCount && versesLeft > 0; bookIdx++) {
@@ -115,7 +124,7 @@ export default function ChecklistPage() {
     }
 
     return map;
-  }, [ranges, settings?.goal_end_date, dailyGoal]);
+  }, [plan, everyEntry, entries, today, ranges, settings?.look_back_date, settings?.goal_end_date, dailyGoal]);
 
   const visibleBooks = compact
     ? books.filter((b) => !completedBookIds.has(String(b.bibleOrder)))
@@ -134,6 +143,27 @@ export default function ChecklistPage() {
         return next;
       });
 
+    // Only today's own tick can be undone here. The same chapter may have been
+    // read on other days, and one tap must not erase those.
+    const chStart = Bible.makeVerseId(bookIndex, chapter, 1);
+    const chEnd = Bible.makeVerseId(bookIndex, chapter, Bible.getChapterVerseCount(bookIndex, chapter));
+    const toDelete = isComplete
+      ? entries.filter((e) => e.date === today && e.start_verse_id === chStart && e.end_verse_id === chEnd)
+      : [];
+    if (isComplete && toDelete.length === 0) {
+      clearPending();
+      const whole = entries
+        .filter((e) => e.start_verse_id <= chStart && e.end_verse_id >= chEnd)
+        .sort((a, b) => b.date.localeCompare(a.date))[0];
+      toast.message(
+        whole
+          ? `This was logged ${whole.date === today ? "today with other chapters" : `on ${format(parseISO(whole.date), "MMM d, yyyy")}`}.`
+          : "This chapter was logged in parts.",
+        { description: "You can change it on the Calendar page." }
+      );
+      return;
+    }
+
     // Trigger toggle animation overlay (green check or red X)
     setToggleAnims((prev) => {
       const next = new Map(prev);
@@ -145,17 +175,6 @@ export default function ChecklistPage() {
     });
 
     if (isComplete) {
-      // Uncheck: delete all entries fully contained within this chapter
-      const chStart = Bible.makeVerseId(bookIndex, chapter, 1);
-      const chEnd = Bible.makeVerseId(bookIndex, chapter, Bible.getChapterVerseCount(bookIndex, chapter));
-      const toDelete = entries.filter(
-        (e) => e.start_verse_id >= chStart && e.end_verse_id <= chEnd
-      );
-      if (toDelete.length === 0) {
-        clearPending();
-        toast.error("This chapter was logged as part of a larger range and can't be unchecked here.");
-        return;
-      }
       let remaining = toDelete.length;
       toDelete.forEach((e) => {
         deleteEntry.mutate(e.id, {
@@ -180,7 +199,7 @@ export default function ChecklistPage() {
     }
   }, [pendingChapters, entries, today, createEntry, deleteEntry]);
 
-  if (isLoading) {
+  if (isLoading || settingsPending) {
     return (
       <div>
         <h1 className="text-2xl font-bold mb-6">Checklist</h1>
@@ -198,12 +217,12 @@ export default function ChecklistPage() {
             {compact ? (
               <>
                 <ChevronsUpDown className="h-4 w-4" />
-                Reveal
+                Show finished books
               </>
             ) : (
               <>
                 <ChevronsDownUp className="h-4 w-4" />
-                Compact
+                Hide finished books
               </>
             )}
           </Button>
@@ -227,17 +246,13 @@ export default function ChecklistPage() {
             {todayVerseCount} / {dailyGoal} verses ({dailyProgress.toFixed(0)}%)
           </span>
         </div>
-        <Progress value={dailyProgress} className="bg-muted" />
+        <Progress value={dailyProgress} aria-label="Daily goal" className="bg-muted" />
       </div>
 
       <Accordion type="multiple" className="w-full">
         {visibleBooks.map((book) => {
-          const chapterCount = book.chapterCount;
           const totalVerses = Bible.getBookVerseCount(book.bibleOrder);
-          const readVerses = Bible.countUniqueBookRangeVerses(
-            book.bibleOrder,
-            ranges
-          );
+          const readVerses = readByBook.get(book.bibleOrder)!;
           const isComplete = readVerses >= totalVerses;
           const fadeIn = justRevealed && isComplete;
           const pct =
@@ -264,103 +279,142 @@ export default function ChecklistPage() {
                 </div>
               </AccordionTrigger>
               <AccordionContent>
-                <div className="grid grid-cols-5 gap-1 p-1">
-                  {Array.from({ length: chapterCount }, (_, i) => i + 1).map(
-                    (ch) => {
-                      const chapterVerses = Bible.getChapterVerseCount(
-                        book.bibleOrder,
-                        ch
-                      );
-                      const chapterRead =
-                        Bible.countUniqueBookChapterRangeVerses(
-                          book.bibleOrder,
-                          ch,
-                          ranges
-                        );
-                      const chapterComplete = chapterRead >= chapterVerses;
-                      const chapterPartial = chapterRead > 0 && !chapterComplete;
-                      const chapterKey = `${book.bibleOrder}-${ch}`;
-                      const isPending = pendingChapters.has(chapterKey);
-                      const catchupFraction = catchupMap.get(chapterKey) ?? 0;
-                      const hasCatchup = catchupFraction > 0 && !chapterComplete;
-                      const toggleAnim = toggleAnims.get(chapterKey);
-
-                      return (
-                        <button
-                          key={ch}
-                          type="button"
-                          disabled={isPending}
-                          aria-label={`${book.name} chapter ${ch}${chapterComplete ? ", complete" : chapterPartial ? ", partial" : ""}${hasCatchup ? `, ${Math.round(catchupFraction * 100)}% catch-up` : ""}`}
-                          onClick={() => handleChapterToggle(book.bibleOrder, ch, chapterComplete)}
-                          className={cn(
-                            "relative flex items-center justify-center rounded text-xs font-medium border cursor-pointer transition-colors aspect-square overflow-hidden",
-                            chapterComplete &&
-                              "bg-primary text-primary-foreground border-primary hover:bg-primary/80",
-                            chapterPartial &&
-                              "bg-primary/20 border-primary/50 hover:bg-primary/30",
-                            hasCatchup &&
-                              "border-blue-500/50",
-                            !chapterComplete &&
-                              !chapterPartial &&
-                              !hasCatchup &&
-                              "bg-muted border-border hover:bg-accent"
-                          )}
-                        >
-                          {hasCatchup && (
-                            <span
-                              className="absolute top-0 left-0 h-full bg-blue-500/25 dark:bg-blue-400/30"
-                              style={{ width: `${catchupFraction * 100}%` }}
-                            />
-                          )}
-                          <span className="relative text-2xl sm:text-[3rem] leading-none">{ch}</span>
-                          {chapterComplete && (
-                            <Check className="absolute top-1 right-1 h-4 w-4 sm:h-6 sm:w-6" />
-                          )}
-                          <span className={cn(
-                            "absolute bottom-0.5 left-0.5 text-[0.7rem] sm:text-[1.8rem] leading-none tabular-nums",
-                            chapterComplete ? "opacity-70" : "opacity-50"
-                          )}>
-                            {chapterVerses}
-                          </span>
-                          {toggleAnim && (
-                            <span
-                              key={toggleAnim.nonce}
-                              aria-hidden
-                              className="animate-checklist-toggle pointer-events-none absolute top-1/2 left-1/2 z-10"
-                              onAnimationEnd={() => {
-                                setToggleAnims((prev) => {
-                                  const next = new Map(prev);
-                                  const cur = next.get(chapterKey);
-                                  if (cur && cur.nonce === toggleAnim.nonce) {
-                                    next.delete(chapterKey);
-                                  }
-                                  return next;
-                                });
-                              }}
-                            >
-                              {toggleAnim.kind === "check" ? (
-                                <Check
-                                  className="h-16 w-16 text-green-500"
-                                  strokeWidth={3}
-                                />
-                              ) : (
-                                <X
-                                  className="h-16 w-16 text-red-500"
-                                  strokeWidth={3}
-                                />
-                              )}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    }
-                  )}
-                </div>
+                <ChapterGrid
+                  book={book}
+                  ranges={ranges}
+                  pendingChapters={pendingChapters}
+                  catchupMap={catchupMap}
+                  toggleAnims={toggleAnims}
+                  setToggleAnims={setToggleAnims}
+                  onToggle={handleChapterToggle}
+                />
               </AccordionContent>
             </AccordionItem>
           );
         })}
       </Accordion>
+    </div>
+  );
+}
+
+type ToggleAnims = Map<string, { kind: "check" | "uncheck"; nonce: number }>;
+
+/** Its own component so only open books work out their chapters. */
+function ChapterGrid({
+  book,
+  ranges: allRanges,
+  pendingChapters,
+  catchupMap,
+  toggleAnims,
+  setToggleAnims,
+  onToggle,
+}: {
+  book: BibleBook;
+  ranges: VerseRange[];
+  pendingChapters: Set<string>;
+  catchupMap: Map<string, number>;
+  toggleAnims: ToggleAnims;
+  setToggleAnims: React.Dispatch<React.SetStateAction<ToggleAnims>>;
+  onToggle: (book: number, chapter: number, isComplete: boolean) => void;
+}) {
+  const ranges = useMemo(() => {
+    const from = Bible.makeVerseId(book.bibleOrder, 0, 0);
+    const to = Bible.makeVerseId(book.bibleOrder + 1, 0, 0);
+    return allRanges.filter((r) => r.startVerseId < to && r.endVerseId >= from);
+  }, [allRanges, book.bibleOrder]);
+
+  return (
+    <div className="grid grid-cols-5 gap-1 p-1">
+      {Array.from({ length: book.chapterCount }, (_, i) => i + 1).map(
+        (ch) => {
+          const chapterVerses = Bible.getChapterVerseCount(
+            book.bibleOrder,
+            ch
+          );
+          const chapterRead =
+            Bible.countUniqueBookChapterRangeVerses(
+              book.bibleOrder,
+              ch,
+              ranges
+            );
+          const chapterComplete = chapterRead >= chapterVerses;
+          const chapterPartial = chapterRead > 0 && !chapterComplete;
+          const chapterKey = `${book.bibleOrder}-${ch}`;
+          const isPending = pendingChapters.has(chapterKey);
+          const catchupFraction = catchupMap.get(chapterKey) ?? 0;
+          const hasCatchup = catchupFraction > 0 && !chapterComplete;
+          const toggleAnim = toggleAnims.get(chapterKey);
+
+          return (
+            <button
+              key={ch}
+              type="button"
+              disabled={isPending}
+              aria-label={`${book.name} chapter ${ch}${chapterComplete ? ", complete" : chapterPartial ? ", partial" : ""}${hasCatchup ? `, ${Math.round(catchupFraction * 100)}% catch-up` : ""}`}
+              onClick={() => onToggle(book.bibleOrder, ch, chapterComplete)}
+              className={cn(
+                "relative flex items-center justify-center rounded text-xs font-medium border cursor-pointer transition-colors aspect-square overflow-hidden",
+                chapterComplete &&
+                  "bg-primary text-primary-foreground border-primary hover:bg-primary/80",
+                chapterPartial &&
+                  "bg-primary/20 border-primary/50 hover:bg-primary/30",
+                hasCatchup &&
+                  "border-blue-500/50",
+                !chapterComplete &&
+                  !chapterPartial &&
+                  !hasCatchup &&
+                  "bg-muted border-border hover:bg-accent"
+              )}
+            >
+              {hasCatchup && (
+                <span
+                  className="absolute top-0 left-0 h-full bg-blue-500/25 dark:bg-blue-400/30"
+                  style={{ width: `${catchupFraction * 100}%` }}
+                />
+              )}
+              <span className="relative text-2xl sm:text-[3rem] leading-none">{ch}</span>
+              {chapterComplete && (
+                <Check className="absolute top-1 right-1 h-4 w-4 sm:h-6 sm:w-6" />
+              )}
+              <span className={cn(
+                "absolute bottom-0.5 left-0.5 text-[0.7rem] sm:text-[1.8rem] leading-none tabular-nums",
+                chapterComplete ? "opacity-80" : "opacity-75"
+              )}>
+                {chapterVerses}
+              </span>
+              {toggleAnim && (
+                <span
+                  key={toggleAnim.nonce}
+                  aria-hidden
+                  className="animate-checklist-toggle pointer-events-none absolute top-1/2 left-1/2 z-10"
+                  onAnimationEnd={() => {
+                    setToggleAnims((prev) => {
+                      const next = new Map(prev);
+                      const cur = next.get(chapterKey);
+                      if (cur && cur.nonce === toggleAnim.nonce) {
+                        next.delete(chapterKey);
+                      }
+                      return next;
+                    });
+                  }}
+                >
+                  {toggleAnim.kind === "check" ? (
+                    <Check
+                      className="h-16 w-16 text-green-500"
+                      strokeWidth={3}
+                    />
+                  ) : (
+                    <X
+                      className="h-16 w-16 text-red-500"
+                      strokeWidth={3}
+                    />
+                  )}
+                </span>
+              )}
+            </button>
+          );
+        }
+      )}
     </div>
   );
 }

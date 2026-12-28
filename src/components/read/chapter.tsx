@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { ChevronLeft, ChevronRight, } from "lucide-react";
 import { ReferencesToggle } from "@/components/read/references-toggle";
 import { RelatedPassages } from "@/components/read/related-passages";
 import { TranslationPicker } from "@/components/read/translation-picker";
@@ -156,7 +156,6 @@ export async function Chapter({ params, searchParams, inDialog = false }: Chapte
                 className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
               >
                 View in cross referencer
-                <ExternalLink className="h-3 w-3" />
               </a>
               <RelatedPassages targets={related[`${chapter}.${i + 1}`] ?? []} translation={t.id} />
             </div>

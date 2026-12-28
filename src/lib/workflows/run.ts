@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
-import { dateOf, toIso } from "@/lib/plan/plan";
+import { dateOf, fromIso, toIso } from "@/lib/plan/plan";
 import {
   botCall,
   escapeHtml,
@@ -131,25 +131,59 @@ export async function runManually(key: WorkflowKey, test: boolean): Promise<Work
   return (await execute(rows[0], `${test ? "test" : "manual"}-${randomUUID()}`, test, new Date()))!;
 }
 
-/** When a workflow is due today, or null. */
-export function dueSlot(row: Pick<Row, "key" | "enabled_at" | "config">, now = new Date()): string | null {
+/** When a workflow is due today, or null. `late` finds one whose time passed
+ *  too long ago to still send. */
+export function dueSlot(
+  row: Pick<Row, "key" | "enabled_at" | "config">,
+  now = new Date(),
+  late = false
+): string | null {
   const c =
     row.key === "challenge-poll" ? parsePollConfig(row.config) : parseAdventConfig(row.config);
   const { day, minutes } = zonedNow(c.timezone, now);
   const [h, m] = c.time.split(":").map(Number);
-  const late = minutes - (h * 60 + m);
-  if (late < 0 || late > GRACE_MINUTES) return null;
+  const minutesLate = minutes - (h * 60 + m);
+  if (minutesLate < 0 || minutesLate > GRACE_MINUTES !== late) return null;
   // Turning a workflow on after its time has passed waits for the next one.
-  const dueAt = now.getTime() - late * 60_000;
+  const dueAt = now.getTime() - minutesLate * 60_000;
   if (!row.enabled_at || dueAt < row.enabled_at.getTime() - 60_000) return null;
   if (row.key === "challenge-poll" && dateOf(day).d !== 1) return null;
   if (row.key === "advent-readings" && adventMessage(parseAdventConfig(c), day).text === null) return null;
   return toIso(day);
 }
 
+/** Says so once when an enabled workflow won't post: its time was missed, or
+ *  its readings are over and need new dates. */
+async function reportSilence(row: Row, now: Date) {
+  let slot = dueSlot(row, now, true);
+  let detail = "Today's time had already passed, so the message wasn't sent. You can send it from the Workflows page.";
+  if (!slot && row.key === "advent-readings") {
+    const c = parseAdventConfig(row.config);
+    const start = fromIso(c.start_date);
+    const { day } = zonedNow(c.timezone, now);
+    const ended = adventMessage(c, day);
+    // Late October, in time to set up the next one.
+    if (start !== null && day - start > 330 && ended.text === null) {
+      slot = `ended-${c.start_date}`;
+      detail = `${ended.reason} Set a new start date and readings, or turn it off.`;
+    }
+  }
+  if (!slot) return;
+  const { rows } = await db.query(
+    `insert into workflow_runs (workflow_key, slot, status, detail) values ($1, $2, 'skipped', $3)
+     on conflict do nothing returning id`,
+    [row.key, slot, detail]
+  );
+  if (!rows[0]) return;
+  await notifyAdmin(`<b>${WORKFLOW_NAMES[row.key]}</b> didn't go out\n\n${escapeHtml(detail)}`).catch((e) =>
+    console.error("[workflow] alert failed", e.message)
+  );
+}
+
 export async function tick(now = new Date()): Promise<void> {
   const { rows } = await db.query<Row>("select * from workflows where enabled");
   for (const row of rows) {
+    await reportSilence(row, now);
     const slot = dueSlot(row, now);
     if (!slot) continue;
     const result = await execute(row, slot, false, now);

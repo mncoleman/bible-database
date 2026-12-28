@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { MAX_ENTRIES, parseEntry } from "@/lib/log-entry-input";
 import { getSessionUser } from "@/lib/auth/server";
 
 export const dynamic = "force-dynamic";
@@ -22,31 +23,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
   }
 
-  let body: { date?: string; start_verse_id?: number; end_verse_id?: number };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
-  }
-  if (
-    !body.date ||
-    typeof body.start_verse_id !== "number" ||
-    typeof body.end_verse_id !== "number"
-  ) {
-    return NextResponse.json({ error: "Missing fields" }, { status: 400 });
-  }
+  const entry = parseEntry(await request.json().catch(() => null));
+  if (!entry) return NextResponse.json({ error: "That reading isn't valid." }, { status: 400 });
 
   try {
     const { rows } = await db.query(
       `insert into log_entries (user_id, date, start_verse_id, end_verse_id)
-       values ($1, $2, $3, $4) returning *`,
-      [user.id, body.date, body.start_verse_id, body.end_verse_id]
+       select $1::uuid, $2::date, $3::int, $4::int
+       where (select count(*) from log_entries where user_id = $1) < ${MAX_ENTRIES}
+       returning *`,
+      [user.id, entry.date, entry.start_verse_id, entry.end_verse_id]
     );
+    if (!rows[0]) return NextResponse.json({ error: "Your reading log is full." }, { status: 400 });
     return NextResponse.json(rows[0], { status: 201 });
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "insert_failed" },
-      { status: 400 }
-    );
+    console.error("[log-entries] insert", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: "That didn't save. Please try again." }, { status: 500 });
   }
 }

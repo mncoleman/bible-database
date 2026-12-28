@@ -9,7 +9,7 @@ import Bible from "@/lib/bible/bible";
 import type { VerseRange } from "@/lib/bible/bible";
 
 export default function BooksPage() {
-  const { data: settings } = useUserSettings();
+  const { data: settings, isPending: settingsPending } = useUserSettings();
   const { data: entries = [], isLoading } = useFilteredLogEntries(settings?.look_back_date);
   const books = Bible.getBooks();
 
@@ -22,7 +22,7 @@ export default function BooksPage() {
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">Books</h1>
 
-      {isLoading ? (
+      {isLoading || settingsPending ? (
         <p className="text-muted-foreground text-sm">Loading...</p>
       ) : (
         <>

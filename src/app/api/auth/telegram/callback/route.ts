@@ -1,5 +1,6 @@
 import { after, NextResponse } from "next/server";
 import {
+  chatUserId,
   exchangeTelegramCode,
   verifyOauthState,
   verifyTelegramIdToken,
@@ -14,6 +15,7 @@ import {
   SESSION_COOKIE_OPTIONS,
   signSession,
 } from "@/lib/auth/session";
+import { moveSocial } from "@/lib/social/store";
 import { cleanText } from "@/lib/public-forms";
 import { rateLimit } from "@/lib/rate-limit";
 import { escapeHtml, notifyAdmin } from "@/lib/telegram-bot";
@@ -66,6 +68,7 @@ export async function GET(request: Request) {
   // and even Postgres bigint ranges, so don't coerce to number.
   const telegramId = typeof payload.sub === "string" ? payload.sub : String(payload.sub ?? "");
   if (!telegramId) return fail(origin, "invalid_id_token");
+  const realId = chatUserId(payload);
 
   // ---- LINK MODE ----
   // User id was resolved and baked into the signed state at /start time. We
@@ -75,18 +78,42 @@ export async function GET(request: Request) {
     const userId = oauthData.linkUserId;
     if (!userId) return fail(origin, "unauthenticated");
 
+    // Already linked: this only confirms who they are in the group chat.
+    const { rowCount: same } = await db.query(
+      "update telegram_identities set chat_user_id = coalesce($3, chat_user_id) where user_id = $1 and telegram_id = $2",
+      [userId, telegramId, realId]
+    );
+    if (same) return NextResponse.redirect(`${origin}${oauthData.next ?? "/settings"}`);
+
     // An account that only has Telegram can't swap it for another person's.
     const account = await findUserById(userId);
     if (!account?.email) return NextResponse.redirect(`${origin}/settings`);
 
     // Someone may have tapped "Continue with Telegram" before linking, which
     // made a second account. If nothing was logged in it, drop it and link here.
-    await db.query(
-      `delete from users u using telegram_identities t
-       where t.user_id = u.id and t.telegram_id = $1 and u.id <> $2 and u.email is null
-         and not exists (select 1 from log_entries l where l.user_id = u.id)`,
-      [telegramId, userId]
-    );
+    // Its friends and groups move over.
+    const client = await db.connect();
+    try {
+      await client.query("begin");
+      const { rows: spare } = await client.query<{ id: string }>(
+        `select u.id from users u join telegram_identities t on t.user_id = u.id
+         where t.telegram_id = $1 and u.id <> $2 and u.email is null
+           and not exists (select 1 from log_entries l where l.user_id = u.id)
+         for update of u`,
+        [telegramId, userId]
+      );
+      if (spare[0]) {
+        await moveSocial(client, spare[0].id, userId);
+        await client.query("delete from users where id = $1", [spare[0].id]);
+      }
+      await client.query("commit");
+    } catch (e) {
+      await client.query("rollback");
+      console.error("[telegram-link] merge failed", e instanceof Error ? e.message : e);
+      return fail(origin, "link_failed");
+    } finally {
+      client.release();
+    }
 
     const { rows: existing } = await db.query<{ user_id: string }>(
       "select user_id from telegram_identities where telegram_id = $1",
@@ -103,14 +130,15 @@ export async function GET(request: Request) {
     try {
       await db.query(
         `insert into telegram_identities
-           (user_id, telegram_id, telegram_username, first_name, last_name, photo_url)
-         values ($1, $2, $3, $4, $5, $6)
+           (user_id, telegram_id, telegram_username, first_name, last_name, photo_url, chat_user_id)
+         values ($1, $2, $3, $4, $5, $6, $7)
          on conflict (user_id) do update set
            telegram_id = excluded.telegram_id,
            telegram_username = excluded.telegram_username,
            first_name = excluded.first_name,
            last_name = excluded.last_name,
-           photo_url = excluded.photo_url`,
+           photo_url = excluded.photo_url,
+           chat_user_id = excluded.chat_user_id`,
         [
           userId,
           telegramId,
@@ -118,6 +146,7 @@ export async function GET(request: Request) {
           payload.first_name ?? "",
           payload.last_name ?? null,
           payload.photo_url ?? null,
+          realId,
         ]
       );
     } catch (e) {
@@ -143,12 +172,14 @@ export async function GET(request: Request) {
   if (identity[0]) {
     user = await findUserById(identity[0].user_id);
     if (!user) return fail(origin, "user_not_found");
+    if (realId) {
+      await db.query("update telegram_identities set chat_user_id = $2 where user_id = $1", [user.id, realId]);
+    }
   } else {
     // First time here: people in the challenge group get an account on the
     // spot. `sub` is different for every app, so the group is checked with the
     // real Telegram user id, which comes in its own claim.
-    const realId = String(payload.id ?? "");
-    if (!/^\d{1,15}$/.test(realId)) return fail(origin, "group_check_failed");
+    if (!realId) return fail(origin, "group_check_failed");
     try {
       if (!(await isGroupMember(realId))) return fail(origin, "telegram_not_in_group");
       if (!rateLimit("telegram-signup-all", 20, 24 * 3600_000)) return fail(origin, "too_many_signups");
@@ -156,6 +187,7 @@ export async function GET(request: Request) {
       const name = cleanText(payload.name ?? payload.first_name, 80);
       user = await createTelegramUser({
         telegramId,
+        chatUserId: realId,
         username,
         name,
       });

@@ -419,7 +419,13 @@ export function chaptersRead(
       const a = c === s.chapter ? s.verse : 1;
       const z = c === t.chapter ? t.verse : last;
       if (a <= 1 && z >= last) read.add(x);
-      else partial.set(x, [...(partial.get(x) ?? []), [a, z]]);
+      else {
+        // Added in place: copying the list each time gets very slow for someone
+        // with thousands of short entries in one chapter.
+        const spans = partial.get(x);
+        if (spans) spans.push([a, z]);
+        else partial.set(x, [[a, z]]);
+      }
     }
   }
   for (const [x, spans] of partial) {
@@ -432,6 +438,13 @@ export function chaptersRead(
     const { b, c } = CHAPTERS[x];
     if (next > Bible.getChapterVerseCount(b + 1, c)) read.add(x);
   }
+  return read;
+}
+
+/** Chapters read since the plan started, or set aside as read when catching up. */
+export function readChapters(plan: PlanConfig, entries: Parameters<typeof chaptersRead>[0]): Set<number> {
+  const read = chaptersRead(entries, plan.start);
+  for (const [a, z] of plan.rb?.base ?? []) for (let x = a; x <= z && x < CHAPTERS.length; x++) read.add(x);
   return read;
 }
 

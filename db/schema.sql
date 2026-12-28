@@ -11,7 +11,9 @@ create table if not exists users (
   password_hash text,                                        -- NULL = signs in by emailed link or Telegram
   name text,
   created_at timestamptz not null default now(),
-  last_sign_in_at timestamptz
+  last_sign_in_at timestamptz,
+  -- Older sessions stop working (password change, sign out everywhere).
+  sessions_valid_from timestamptz not null default '-infinity'
 );
 
 create unique index if not exists users_email_lower_idx on users (lower(email));
@@ -41,6 +43,12 @@ create table if not exists user_settings (
   theme text default 'system',
   goal_end_date date,
   guide_done boolean not null default false,
+  display_name text,                                         -- NULL = hasn't set up sharing
+  findable boolean not null default false,
+  share_chapters boolean not null default false,
+  timezone text,                                             -- decides when their day starts
+  dashboard jsonb,                                           -- order and hidden cards on Today
+  notifications_seen_at timestamptz,
   -- Color customization (HSL format: "220 70% 50%")
   primary_light text,
   accent_light text,
@@ -68,7 +76,8 @@ create table if not exists user_settings (
 create table if not exists telegram_identities (
   id uuid primary key default gen_random_uuid(),
   user_id uuid references users(id) on delete cascade not null unique,
-  telegram_id text not null unique,
+  telegram_id text not null unique,                          -- different for every app
+  chat_user_id text,                                         -- the id bots know them by
   telegram_username text,
   first_name text,
   last_name text,
@@ -145,6 +154,79 @@ create table if not exists workflow_runs (
   started_at timestamptz not null default now(),
   unique (workflow_key, slot)
 );
+
+-- One row per pair, smaller id first. A declined request keeps its row, so the
+-- same person can't ask again; the one who declined still can.
+create table if not exists friendships (
+  user_a uuid not null references users(id) on delete cascade,
+  user_b uuid not null references users(id) on delete cascade,
+  requested_by uuid not null references users(id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending', 'accepted', 'declined')),
+  created_at timestamptz not null default now(),
+  accepted_at timestamptz,
+  primary key (user_a, user_b),
+  check (user_a < user_b)
+);
+create index if not exists friendships_user_b_idx on friendships (user_b);
+
+-- Works once. Only the SHA-256 of the token is stored.
+create table if not exists friend_invites (
+  token_hash text primary key,
+  user_id uuid not null references users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  used_at timestamptz
+);
+create index if not exists friend_invites_user_idx on friend_invites (user_id);
+
+create table if not exists groups (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  owner_id uuid references users(id) on delete set null,     -- NULL for the challenge group
+  is_challenge boolean not null default false,
+  invite_token text unique,                                  -- the owner can see and replace it
+  created_at timestamptz not null default now()
+);
+create unique index if not exists groups_one_challenge_idx on groups (is_challenge) where is_challenge;
+insert into groups (name, is_challenge) values ('The Bible Reading Challenge', true)
+  on conflict do nothing;
+
+create table if not exists group_members (
+  group_id uuid not null references groups(id) on delete cascade,
+  user_id uuid not null references users(id) on delete cascade,
+  joined_at timestamptz not null default now(),
+  primary key (group_id, user_id)
+);
+create index if not exists group_members_user_idx on group_members (user_id);
+
+-- Runs however someone goes: leaving, being removed, or their account being
+-- deleted. An empty group is deleted, and an ownerless one goes to whoever has
+-- been in it longest.
+create or replace function handle_group_member_gone()
+returns trigger as $$
+declare
+  g groups%rowtype;
+  heir uuid;
+begin
+  select * into g from groups where id = old.group_id for update;
+  if not found or g.is_challenge then
+    return null;
+  end if;
+  select user_id into heir from group_members
+    where group_id = g.id order by joined_at, user_id limit 1;
+  if heir is null then
+    delete from groups where id = g.id;
+  elsif g.owner_id is null or g.owner_id = old.user_id then
+    update groups set owner_id = heir where id = g.id;
+  end if;
+  return null;
+end;
+$$ language plpgsql;
+
+drop trigger if exists group_members_gone on group_members;
+create trigger group_members_gone
+  after delete on group_members
+  for each row execute function handle_group_member_gone();
 
 -- updated_at maintenance
 create or replace function handle_updated_at()

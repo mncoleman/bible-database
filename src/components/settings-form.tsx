@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback } from "react";
-import { format, addDays, differenceInDays, parseISO } from "date-fns";
+import { format, addDays, differenceInCalendarDays, parseISO } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -43,7 +43,7 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
   const { data: logEntries = [] } = useLogEntries();
   const updateSettings = useUpdateUserSettings();
 
-  const [dailyGoal, setDailyGoal] = useState(settings.daily_verse_count_goal);
+  const [dailyGoal, setDailyGoal] = useState(String(settings.daily_verse_count_goal));
   const [bibleVersion, setBibleVersion] = useState(settings.preferred_bible_version);
   const [bibleApp, setBibleApp] = useState(settings.preferred_bible_app);
   const [lookBackDate, setLookBackDate] = useState(settings.look_back_date || "");
@@ -53,8 +53,9 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
 
   const computeDailyGoal = useCallback((startDate: string, endDate: string) => {
     if (!startDate || !endDate) return null;
-    const days = differenceInDays(parseISO(endDate), parseISO(startDate));
-    if (days <= 0) return null;
+    // Both ends are reading days.
+    const days = differenceInCalendarDays(parseISO(endDate), parseISO(startDate)) + 1;
+    if (days <= 1) return null;
     return Math.ceil(TOTAL_VERSES / days);
   }, []);
 
@@ -80,10 +81,15 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
   const [chartDark, setChartDark] = useState(settings.chart_dark || "220 70% 50%");
 
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const pendingRef = useRef<Record<string, unknown>>({});
   const autosave = useCallback((patch: Record<string, unknown>) => {
     clearTimeout(debounceRef.current);
+    // Added to what's waiting, so changing two things quickly saves both.
+    Object.assign(pendingRef.current, patch);
     debounceRef.current = setTimeout(() => {
-      updateSettings.mutate(patch, {
+      const changes = pendingRef.current;
+      pendingRef.current = {};
+      updateSettings.mutate(changes, {
         onError: (error) => toast.error(error.message),
       });
     }, 600);
@@ -123,8 +129,9 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
     }
   };
 
-  const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
+  const handleLogout = async (everywhere = false) => {
+    const res = await fetch("/api/auth/logout", { method: "POST", body: JSON.stringify({ everywhere }) }).catch(() => null);
+    if (!res?.ok) return void toast.error("That didn't work. Check your connection and try again.");
     // Clear cached data so it doesn't leak to the next user
     if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
       navigator.serviceWorker.controller.postMessage({ type: "CLEAR_AUTH_CACHE" });
@@ -159,8 +166,14 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
                   max={31102}
                   value={dailyGoal}
                   onChange={(e) => {
-                    const v = Math.max(1, Math.min(31102, parseInt(e.target.value) || 1));
-                    setDailyGoal(v);
+                    setDailyGoal(e.target.value);
+                    const v = Number(e.target.value);
+                    if (Number.isInteger(v) && v >= 1 && v <= 31102) autosave({ daily_verse_count_goal: v });
+                  }}
+                  onBlur={() => {
+                    const v = Math.max(1, Math.min(31102, Math.round(Number(dailyGoal)) || settings.daily_verse_count_goal));
+                    if (String(v) === dailyGoal) return;
+                    setDailyGoal(String(v));
                     autosave({ daily_verse_count_goal: v });
                   }}
                 />
@@ -180,7 +193,7 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
                       setLookBackDate(newDate);
                       const computed = computeDailyGoal(newDate, goalEndDate);
                       if (computed) {
-                        setDailyGoal(computed);
+                        setDailyGoal(String(computed));
                         autosave({ look_back_date: newDate || null, daily_verse_count_goal: computed });
                       } else {
                         autosave({ look_back_date: newDate || null });
@@ -218,7 +231,7 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
                       setGoalEndDate(newDate);
                       const computed = computeDailyGoal(lookBackDate, newDate);
                       if (computed) {
-                        setDailyGoal(computed);
+                        setDailyGoal(String(computed));
                         autosave({ goal_end_date: newDate || null, daily_verse_count_goal: computed });
                       } else {
                         autosave({ goal_end_date: newDate || null });
@@ -252,12 +265,12 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-2">
-                <Label>Bible Version</Label>
+                <Label htmlFor="bibleVersion">Bible Version</Label>
                 <Select value={bibleVersion} onValueChange={(v) => {
                   setBibleVersion(v);
                   autosave({ preferred_bible_version: v });
                 }}>
-                  <SelectTrigger>
+                  <SelectTrigger id="bibleVersion">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -270,12 +283,12 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
                 </Select>
               </div>
               <div className="grid gap-2">
-                <Label>Bible App</Label>
+                <Label htmlFor="bibleApp">Bible App</Label>
                 <Select value={bibleApp} onValueChange={(v) => {
                   setBibleApp(v);
                   autosave({ preferred_bible_app: v });
                 }}>
-                  <SelectTrigger>
+                  <SelectTrigger id="bibleApp">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -526,9 +539,14 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
               <CardTitle className="text-base">Account</CardTitle>
             </CardHeader>
             <CardContent>
-              <Button variant="outline" onClick={handleLogout}>
-                Sign Out
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" onClick={() => handleLogout()}>
+                  Sign Out
+                </Button>
+                <Button variant="outline" onClick={() => handleLogout(true)}>
+                  Sign out on all devices
+                </Button>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

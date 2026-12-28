@@ -58,12 +58,12 @@ export function LogEntryCard({
           </p>
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          <Button variant="ghost" size="icon" onClick={openInBibleApp} title="Open in Bible app">
+          <Button variant="ghost" size="icon" onClick={openInBibleApp} aria-label={`Open ${rangeDisplay} in your Bible app`} title="Open in Bible app">
             <ExternalLink className="h-4 w-4" />
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon">
+              <Button variant="ghost" size="icon" aria-label={`Options for ${rangeDisplay}`}>
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>

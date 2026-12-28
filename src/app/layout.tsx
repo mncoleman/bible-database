@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { QueryProvider } from "@/components/query-provider";
+import { LoadError } from "@/components/load-error";
+import { AccountSync } from "@/components/account-sync";
 import { Guide } from "@/components/guide";
 import { Nav } from "@/components/nav";
 import { Toaster } from "@/components/ui/sonner";
@@ -41,7 +43,6 @@ export const viewport: Viewport = {
   ],
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
 };
 
 export default function RootLayout({
@@ -65,10 +66,12 @@ export default function RootLayout({
             <BeamsBackground />
             <Nav />
             <main className="container max-w-screen-xl mx-auto px-4 py-6 pb-20 lg:pb-6">
+              <LoadError />
               <PageTransition>{children}</PageTransition>
             </main>
             <ReaderLinks />
             {modal}
+            <AccountSync />
             <Guide />
             <Toaster duration={2000} />
           </QueryProvider>

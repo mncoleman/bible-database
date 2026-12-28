@@ -102,6 +102,7 @@ export default function CalendarPage() {
         <Button
           variant="ghost"
           size="icon"
+          aria-label="Previous month"
           onClick={() => setCurrentMonth((m) => subMonths(m, 1))}
         >
           <ChevronLeft className="h-4 w-4" />
@@ -112,6 +113,7 @@ export default function CalendarPage() {
         <Button
           variant="ghost"
           size="icon"
+          aria-label="Next month"
           onClick={() => setCurrentMonth((m) => addMonths(m, 1))}
         >
           <ChevronRight className="h-4 w-4" />
@@ -143,6 +145,7 @@ export default function CalendarPage() {
           return (
             <button
               key={dateStr}
+              aria-pressed={isSelected}
               onClick={() => setSelectedDate(dateStr)}
               aria-label={`${format(day, "MMMM d")}${count > 0 ? `, ${count} verses read` : ""}`}
               className={cn(
@@ -227,6 +230,7 @@ export default function CalendarPage() {
         open={!!editingEntry}
         onOpenChange={(open) => !open && setEditingEntry(null)}
         onSubmit={handleUpdate}
+        editing
         initialValues={
           editingEntry
             ? {

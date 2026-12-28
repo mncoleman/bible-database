@@ -32,7 +32,7 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
   // Capture DOM snapshot after every commit (used for click-navigation exit clone)
   useEffect(() => {
     const el = containerRef.current;
-    if (el) {
+    if (el && window.matchMedia("(min-width: 1024px)").matches) {
       snapshotRef.current = { html: el.innerHTML, height: el.offsetHeight };
     }
   });

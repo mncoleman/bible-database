@@ -149,6 +149,15 @@ const runtimeCaching = [
     }),
   },
 
+  // --- Friends and groups: always network, never cache ---
+  // This is other people's progress, and it must be gone the moment someone
+  // stops sharing or signs out.
+  {
+    matcher: ({ sameOrigin, url: { pathname } }: { sameOrigin: boolean; url: URL }) =>
+      sameOrigin && pathname.startsWith("/api/social"),
+    handler: new NetworkOnly(),
+  },
+
   // --- Same-origin API routes (the app's data layer) ---
   // Must be NetworkFirst (not StaleWhileRevalidate) so that after mutations,
   // React Query refetches always get fresh server data. SWR would return stale
@@ -309,6 +318,8 @@ const serwist = new Serwist({
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
+      // Page data from the last release makes every first tap reload the page.
+      await Promise.all([caches.delete(PAGES_CACHE_NAME.rsc), caches.delete(PAGES_CACHE_NAME.rscPrefetch)]);
       const cache = await caches.open(PAGES_CACHE_NAME.html);
       await Promise.allSettled(
         APP_SHELL_URLS.map(async (url) => {

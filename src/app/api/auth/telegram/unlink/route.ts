@@ -24,10 +24,8 @@ export async function POST() {
       user.id,
     ]);
   } catch (e) {
-    return NextResponse.json(
-      { error: "unlink_failed", detail: e instanceof Error ? e.message : "" },
-      { status: 500 }
-    );
+    console.error("[telegram unlink]", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: "unlink_failed" }, { status: 500 });
   }
 
   return NextResponse.json({ ok: true });

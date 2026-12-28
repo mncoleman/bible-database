@@ -10,10 +10,10 @@ A personal Bible reading tracker built with Next.js, React, and Postgres. Track 
 - **Checklist** — Expandable accordion view with color-coded chapter grid
 - **Progress Stats** — Overall completion percentage, verses read/remaining, estimated days to finish
 - **Calendar** — Month grid with daily reading indicators and date detail panel
-- **Metrics** — Recharts visualizations (daily, cumulative, heatmap)
-- **Settings** — Configurable daily goal, preferred Bible version and app, custom colors, gradient background
+- **Metrics** — Recharts visualizations (daily, cumulative, weekly, monthly)
+- **Settings** — Configurable daily goal, preferred Bible version and app, custom colors
 - **Open in Bible App** — Deep links to Bible Gateway, YouVersion, Blue Letter Bible, Olive Tree, Bible.com
-- **Authentication** — Email/password + Telegram OIDC; invite-only signup
+- **Authentication** — Email/password + Telegram OIDC; Telegram group members get in automatically, others request an account
 - **Admin** — User management page with invite link creation (bound to email or open one-time)
 - **PWA** — Installable as a mobile app, offline-capable via Serwist service worker
 - **Dark Mode** — System-aware theme toggle
@@ -148,7 +148,7 @@ The app encodes every verse in the Bible as a unique integer ID:
 verseId = 100000000 + (bookIndex * 1000000) + (chapter * 1000) + verse
 ```
 
-This allows efficient range queries and segment generation across all 31,102 verses (NASB).
+This allows efficient range queries and segment generation across all 31,102 verses (KJV numbering).
 
 ## Authentication
 

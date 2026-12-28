@@ -8,6 +8,7 @@ export const NAV_ROUTES = [
   "/calendar",
   "/progress",
   "/metrics",
+  "/friends",
   "/challenge",
   "/resources",
   "/settings",

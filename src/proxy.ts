@@ -13,6 +13,7 @@ const PUBLIC_PATHS = [
   "/login",
   "/signup",
   "/sign-in",
+  "/invite",
   "/request-account",
   "/resources",
   "/challenge",
@@ -67,7 +68,10 @@ export async function proxy(request: NextRequest) {
   const response = NextResponse.next();
   const age = Math.floor(Date.now() / 1000) - session.issuedAt;
   if (age > SESSION_RENEW_AFTER_SECONDS) {
-    const fresh = await signSession({ id: session.id, email: session.email });
+    const fresh = await signSession(
+      { id: session.id, email: session.email },
+      { signedInAt: session.signedInAt }
+    );
     response.cookies.set(SESSION_COOKIE, fresh, SESSION_COOKIE_OPTIONS);
   }
   return response;
@@ -82,6 +86,6 @@ export const config = {
      * - favicon.ico (favicon file)
      * - public files (manifest, icons, etc.)
      */
-    "/((?!_next/static|_next/image|favicon.ico|manifest.json|icon-.*\\.png|sw\\.js|sw\\.js\\.map|swe-worker-.*\\.js|.*\\.svg$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.json|icon-.*\\.png|sw\\.js|sw\\.js\\.map|swe-worker-.*\\.js|icon\\.svg|logo-(?:dark|light)\\.svg).*)",
   ],
 };

@@ -2,7 +2,7 @@
 
 Bible reading plans, group resources and a reading tracker. The tracker was ported from mybiblelog-nuxt.
 
-Live at https://bible.mncoleman.com — self-hosted on a single Oracle Cloud ARM instance (`161.153.110.196`), no Vercel, no Supabase. The app runs its own auth and talks straight to Postgres. Outside services: Resend (sign-in emails), Cloudflare Turnstile (bot check) and Telegram.
+Live at https://bible.mncoleman.com — self-hosted on a single Oracle Cloud ARM instance, no Vercel, no Supabase. The app runs its own auth and talks straight to Postgres. Outside services: Resend (sign-in emails), Cloudflare Turnstile (bot check) and Telegram.
 
 ## Tech Stack
 
@@ -42,7 +42,7 @@ Two containers, one compose project: `app` (bible-database-app, port 3001) and `
 **Server paths:**
 - App: `/home/ubuntu/bible-database/` (compose project: app on port 3001 + bible-db)
 - Caddyfile: `/etc/caddy/Caddyfile`
-- SSH: `ssh -i "/Users/matthewcoleman/Desktop/SSH Info/ssh-key-2025-06-27.key" ubuntu@161.153.110.196`
+- SSH details are not kept here because this repo is public.
 
 **Env file** (`/home/ubuntu/bible-database/.env.production`, gitignored, hand-edited on the server):
 - `DATABASE_URL` — `postgresql://bible:<BIBLE_DB_PASSWORD>@db:5432/bible`
@@ -71,13 +71,13 @@ Secrets in repo settings: `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY`. Pushing to 
 
 ## Database
 
-Plain Postgres 17 in the `bible-db` container. Canonical schema: `db/schema.sql`, with dated changes in `db/migrations/` (users, log_entries, user_settings, telegram_identities, invites, account_requests, login_tokens, reading_plans, workflows, workflow_runs + `handle_updated_at` triggers). `db/migrate-from-supabase.sh` is the historical one-time migration from the old Supabase stack.
+Plain Postgres 17 in the `bible-db` container. Canonical schema: `db/schema.sql`, with dated changes in `db/migrations/` (users, log_entries, user_settings, telegram_identities, invites, account_requests, login_tokens, reading_plans, workflows, workflow_runs, friendships, friend_invites, groups, group_members + `handle_updated_at` triggers). `db/migrate-from-supabase.sh` is the historical one-time migration from the old Supabase stack.
 
 `user_settings.guide_done` records that someone finished or skipped the first-time guide (`src/components/guide.tsx`). It points at elements by their `data-guide` value.
 
 No migration runner; schema changes are applied by hand:
 ```bash
-ssh ubuntu@161.153.110.196 'docker exec -i bible-db psql -U bible -d bible' < some-migration.sql
+ssh <server> 'docker exec -i bible-db psql -U bible -d bible' < some-migration.sql
 ```
 
 There is **no RLS and no PostgREST** — every query goes through the app's API routes / server actions, which filter by the session user id (`where user_id = $1`). When adding a new table or route, that per-user filter IS the security boundary; never interpolate values into SQL (parameterized queries only).
@@ -100,7 +100,8 @@ All self-contained in `src/lib/auth/`:
 - **Telegram**: the sign-in callback checks an unknown person against the group (`src/lib/auth/telegram-members.ts`) and creates the account. These have no email or password (`users.email` NULL, `""` in the session), so Telegram can't be unlinked. Check membership with the `id` claim, never `sub`, which is different for every app. Membership is only checked when the account is made.
 - `/request-account` → `POST /api/account-requests` (Turnstile + rate limit) → Bible Bot messages the admin with Approve/Deny → `POST /api/telegram/webhook` → `decideRequest()` in `src/lib/account-requests.ts` creates the user and emails a sign-in link. The Users page can do the same.
 - Accounts made this way have `password_hash` NULL. Any password check must treat NULL as "no match", never fall through to the dummy hash.
-- **Emailed links** (`src/lib/auth/login-links.ts`): single use, SHA-256 stored, token after the `#`. `/sign-in` needs a tap because mail scanners open links. "Forgot password" is the same link; using one allows setting a password in Settings without the old one for 30 minutes.
+- **Ending sessions**: `getSession()` checks `users.sessions_valid_from` against the token's `auth_time` on every request. A password change or "Sign out everywhere" moves it forward. The proxy only checks the signature, so never rely on it alone for data.
+- **Emailed links** (`src/lib/auth/login-links.ts`): single use, SHA-256 stored, token after the `#`. `/sign-in` needs a tap because mail scanners open links. "Forgot password" is the same link; the session it creates (no other) may set a password without the old one for 30 minutes.
 - Replies on these routes never reveal whether an email has an account.
 
 **Server-side redirect URIs MUST use `publicOrigin(request)`** from `src/lib/public-origin.ts`, NOT `new URL(req.url).origin`. Inside the container, `req.url` resolves to `http://0.0.0.0:3001/...` because Caddy terminates TLS upstream. The helper reads `X-Forwarded-Host` so OAuth providers get the real public URL. Used by `src/app/api/auth/telegram/{start,callback}/route.ts`.
@@ -129,6 +130,20 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 - `/plan` works signed out (progress in localStorage) and signed in.
 - Signed in, `reading_plans` holds one small config row per user. Progress is NOT stored: it is derived from `log_entries` dated on or after the plan's start, and marking a day writes ordinary log entries.
 
+## Friends and groups
+
+`/friends`, `/groups/[id]`, `/invite#f.<token>` or `#g.<token>`, and cards on Today. No messaging, by design.
+
+- `src/lib/social/store.ts` is the only code that reads one person's data for another. It returns people only through an accepted friendship or a shared group, and must never select an email or Telegram username.
+- Everyone shares name, plan, percent, on track or not, and last day read. Chapters only with `share_chapters`; search only finds `findable` people. Nothing is shared before someone sets `display_name`.
+- `src/lib/plan/status.ts` compares words read against words due (days hold very different numbers of chapters), in the reader's own `timezone`.
+- Friend links are hashed, single use, 14 days. Group links are stored readable so the owner can copy them again; removing someone replaces the link. A declined request stays, looks unanswered to the sender, and can't be repeated.
+- The `group_members_gone` trigger deletes empty groups and passes an ownerless one to its longest member.
+- `/api/social` is `no-store` and `NetworkOnly` in `sw.ts`. Keep it that way.
+- `telegram_identities.telegram_id` is the sign-in id, different for every app. Bots only know `chat_user_id`; use that to ask about the group chat.
+- The bell in the header (`getNotices`) is worked out from friendships and memberships; only `notifications_seen_at` is stored.
+- Today's cards and their order live in `user_settings.dashboard`; the list is `src/lib/dashboard.ts`.
+
 ## Workflows
 
 `src/instrumentation.ts` starts a 30-second scheduler in the app process (`src/lib/workflows/`), managed at `/settings/workflows`: the monthly challenge poll and the Advent readings. Chat ids and readings live in the `workflows` table because this repo is public. The unique `(workflow_key, slot)` in `workflow_runs` is what prevents a double post; a failed post is reported to the admin and not retried.
@@ -138,6 +153,7 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 Client hooks call the app's own routes via `src/lib/api.ts` (thin fetch wrapper, throws on non-2xx):
 
 - `GET|POST /api/log-entries`, `PATCH|DELETE /api/log-entries/[id]`, `POST /api/log-entries/bulk`
+- `GET|POST /api/social` (POST takes an `action`), `GET /api/social/groups/[id]`
 - `GET|PUT /api/settings` (PUT is a single upsert, column-whitelisted)
 - `GET /api/telegram-identity`, `POST /api/auth/telegram/unlink`
 - `GET|PUT|DELETE /api/plan`
@@ -188,7 +204,7 @@ This is the heart of the app. All verse math happens here.
 
 - **`bible.ts`** — `Bible` namespace with verse ID encoding, range parsing, segment generation, display formatting. Verse IDs use encoding: `100000000 + book*1000000 + chapter*1000 + verse`.
 - **`bible-books.ts`** — 66 books with name, abbreviations, chapter count, testament info. English only.
-- **`chapter-verses.ts`** — 1189 chapter→verse count mappings (NASB). Keyed by verse ID with chapter=index, verse=0.
+- **`chapter-verses.ts`** — 1189 chapter→verse count mappings (KJV numbering). Keyed by verse ID with chapter=index, verse=0.
 - **`bible-apps.ts`** — URL generators for Bible Gateway, YouVersion, Blue Letter Bible, etc.
 - **`recommendations.ts`** — Reading suggestions.
 - **`date-helpers.ts`** — Date utilities using date-fns.
@@ -205,14 +221,14 @@ Caddy serves `_next/static/*` with `Cache-Control: public, max-age=31536000, imm
 
 - **Tailwind v4 syntax:** `@import "tailwindcss"` + `@theme inline` + `@custom-variant dark` in globals.css. No tailwind.config.
 - **shadcn/ui:** New York style. Add components with `npx shadcn add <component>`. Avoid editing `src/components/ui/`, because re-adding a component with `npx shadcn add` replaces local changes. `progress.tsx` and `sonner.tsx` already carry theme edits; re-apply them if you re-add either.
-- **All pages are `"use client"`** — React Query requires client components. (Exception: `/settings/users` and `/signup/[token]` are server components that render client children, since they need server-side admin gates / token validation.)
+- **Tracker pages are `"use client"`** — React Query requires client components. (Exception: `/settings/users` and `/signup/[token]` are server components that render client children, since they need server-side admin gates / token validation.)
 - **Verse ranges are always within a single book** — `validateRange()` enforces this.
-- **Total verse count:** 66 books, 1189 chapters, 31,102 verses (NASB).
+- **Total verse count:** 66 books, 1189 chapters, 31,102 verses (KJV numbering).
 - **Native `<select>` for numeric pickers** — Chapter/verse selects use native elements. Book select uses shadcn Select.
 
 ## Style Guidelines
 
-- Liquid Glass surfaces with customizable blue gradient background.
+- Liquid Glass surfaces on a fixed gradient background.
 - `text-muted-foreground` for secondary text, `text-primary` for emphasis.
 - Progress indicators: `<Progress>` for percentages, `<SegmentBar>` for read/unread.
 - Calendar days use mini progress bars showing reading vs daily goal.
@@ -222,6 +238,12 @@ Caddy serves `_next/static/*` with `Cache-Control: public, max-age=31536000, imm
 - Mobile font size bumped to 18px root.
 
 ## Things that bit us once and shouldn't again
+
+- **A page left open overnight kept writing to yesterday.** Use `useTodayString()`, never `new Date()` once at render.
+- **`differenceInDays` cuts off partial days.** Use calendar days, and count both the first and the last day of a plan.
+- **One tap in the checklist deleted the same chapter from every other day.** Unticking only removes today's own entry for exactly that chapter.
+- **Undoing a failed save put back an old copy of the whole list.** Undo only the one change.
+- **Anything read from `localStorage` during render** needs `useSyncExternalStore` with a server value, or the page mismatches on load.
 
 - **`url.origin` inside the Docker container resolves to `http://0.0.0.0:3001/...`** — Caddy terminates TLS upstream, so `req.url` is the Node listen address, not the public URL. Use `publicOrigin(request)` from `src/lib/public-origin.ts` for any redirect that leaves our server. Bit us on Telegram OAuth (`redirect_uri required` error from oauth.telegram.org).
 - **`/api/` GET reads must be NetworkFirst in the service worker, never StaleWhileRevalidate** — SWR returns stale cached data instantly after mutations, making optimistic updates revert.

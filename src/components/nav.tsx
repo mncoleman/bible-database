@@ -18,11 +18,13 @@ import {
   Settings,
   Sun,
   Users,
+  UsersRound,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { AnimatedBibleLogo } from "@/components/bible/animated-bible-logo";
+import { NotificationBell } from "@/components/social/notification-bell";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -42,6 +44,7 @@ const calendar: Item = { href: "/calendar", label: "Calendar", icon: Calendar };
 const progress: Item = { href: "/progress", label: "Progress", icon: BarChart3 };
 const metrics: Item = { href: "/metrics", label: "Metrics", icon: LineChart };
 const challenge: Item = { href: "/challenge", label: "Challenge", icon: Flag };
+const friends: Item = { href: "/friends", label: "Friends", icon: UsersRound };
 const resources: Item = { href: "/resources", label: "Resources", icon: BookOpen };
 const settings: Item = { href: "/settings", label: "Settings", icon: Settings };
 const users: Item = { href: "/settings/users", label: "Users", icon: Users };
@@ -57,7 +60,7 @@ function itemsFor(signedIn: boolean, isAdmin: boolean) {
       bottomMore: [],
     };
   }
-  const rest = [challenge, resources, settings, ...(isAdmin ? [users, workflows] : [])];
+  const rest = [friends, challenge, resources, settings, ...(isAdmin ? [users, workflows] : [])];
   return {
     top: [today, plan, books, checklist, calendar, progress],
     topMore: [metrics, ...rest],
@@ -66,7 +69,7 @@ function itemsFor(signedIn: boolean, isAdmin: boolean) {
   };
 }
 
-const PUBLIC = ["/resources", "/challenge", "/plan", "/read", "/login", "/request-account", "/sign-in", "/signup"];
+export const PUBLIC = ["/resources", "/challenge", "/plan", "/read", "/login", "/request-account", "/sign-in", "/signup", "/invite"];
 
 /** Nested admin pages have their own entries, so they don't light up Settings. */
 function isActive(pathname: string, href: string) {
@@ -155,7 +158,12 @@ function BottomNav({ items, more }: { items: Item[]; more: Item[] }) {
     >
       <div className="flex items-center justify-around h-14 px-2">
         {items.map((item) => (
-          <Link key={item.href} href={item.href} className={bottomClass(isActive(pathname, item.href))}>
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={isActive(pathname, item.href) ? "page" : undefined}
+            className={bottomClass(isActive(pathname, item.href))}
+          >
             <item.icon className="h-5 w-5" />
             <span className="text-[0.625rem] leading-tight">{item.label}</span>
           </Link>
@@ -250,6 +258,7 @@ export function Nav() {
                   <Link href="/login">Sign in</Link>
                 </Button>
               )}
+              {me && <NotificationBell />}
               <ThemeToggle />
             </div>
           </div>

@@ -51,7 +51,6 @@ export function useCreateLogEntry() {
       }),
     onMutate: async (newEntry) => {
       await queryClient.cancelQueries({ queryKey: [QUERY_KEY] });
-      const previousAll = queryClient.getQueryData<LogEntry[]>([QUERY_KEY]);
 
       const tempId = `temp-${Date.now()}-${Math.random()}`;
       const optimistic: LogEntry = {
@@ -69,7 +68,7 @@ export function useCreateLogEntry() {
         ...old,
       ]);
 
-      return { previousAll, tempId };
+      return { tempId };
     },
     onSuccess: (realEntry, _variables, context) => {
       if (!context?.tempId) return;
@@ -77,10 +76,12 @@ export function useCreateLogEntry() {
         old.map((e) => (e.id === context.tempId ? realEntry : e))
       );
     },
+    // Only this change is undone: putting back the whole earlier list would also
+    // undo anything saved in the meantime.
     onError: (_err, _newEntry, context) => {
-      if (context?.previousAll !== undefined) {
-        queryClient.setQueryData([QUERY_KEY], context.previousAll);
-      }
+      queryClient.setQueryData<LogEntry[]>([QUERY_KEY], (old = []) =>
+        old.filter((e) => e.id !== context?.tempId)
+      );
     },
   });
 }
@@ -104,13 +105,13 @@ export function useUpdateLogEntry() {
       }),
     onMutate: async ({ id, ...updates }) => {
       await queryClient.cancelQueries({ queryKey: [QUERY_KEY] });
-      const previousAll = queryClient.getQueryData<LogEntry[]>([QUERY_KEY]);
+      const before = queryClient.getQueryData<LogEntry[]>([QUERY_KEY])?.find((e) => e.id === id);
 
       queryClient.setQueryData<LogEntry[]>([QUERY_KEY], (old = []) =>
         old.map((e) => (e.id === id ? { ...e, ...updates } : e))
       );
 
-      return { previousAll };
+      return { before };
     },
     onSuccess: (realEntry) => {
       queryClient.setQueryData<LogEntry[]>([QUERY_KEY], (old = []) =>
@@ -118,9 +119,11 @@ export function useUpdateLogEntry() {
       );
     },
     onError: (_err, _vars, context) => {
-      if (context?.previousAll !== undefined) {
-        queryClient.setQueryData([QUERY_KEY], context.previousAll);
-      }
+      const before = context?.before;
+      if (!before) return;
+      queryClient.setQueryData<LogEntry[]>([QUERY_KEY], (old = []) =>
+        old.map((e) => (e.id === before.id ? before : e))
+      );
     },
   });
 }
@@ -138,9 +141,20 @@ export function useBulkCreateLogEntries() {
       );
       return inserted;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
+    onMutate: async (entries) => {
+      await queryClient.cancelQueries({ queryKey: [QUERY_KEY] });
+      const now = new Date().toISOString();
+      const added = entries.map((e, i): LogEntry => ({
+        ...e,
+        id: `temp-${now}-${i}`,
+        user_id: "",
+        created_at: now,
+        updated_at: now,
+      }));
+      queryClient.setQueryData<LogEntry[]>([QUERY_KEY], (old) => old && [...added, ...old]);
     },
+    // Stays pending until the real rows (and their ids) are back.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: [QUERY_KEY] }),
   });
 }
 
@@ -152,18 +166,18 @@ export function useDeleteLogEntry() {
       api<{ ok: true }>(`/api/log-entries/${id}`, { method: "DELETE" }),
     onMutate: async (id) => {
       await queryClient.cancelQueries({ queryKey: [QUERY_KEY] });
-      const previousAll = queryClient.getQueryData<LogEntry[]>([QUERY_KEY]);
+      const before = queryClient.getQueryData<LogEntry[]>([QUERY_KEY])?.find((e) => e.id === id);
 
       queryClient.setQueryData<LogEntry[]>([QUERY_KEY], (old = []) =>
         old.filter((e) => e.id !== id)
       );
 
-      return { previousAll };
+      return { before };
     },
     onError: (_err, _id, context) => {
-      if (context?.previousAll !== undefined) {
-        queryClient.setQueryData([QUERY_KEY], context.previousAll);
-      }
+      const before = context?.before;
+      if (!before) return;
+      queryClient.setQueryData<LogEntry[]>([QUERY_KEY], (old = []) => [before, ...old]);
     },
   });
 }

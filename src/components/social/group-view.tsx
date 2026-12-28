@@ -1,0 +1,188 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, UserMinus } from "lucide-react";
+import { toast } from "sonner";
+import { ConfirmButton } from "@/components/social/confirm-button";
+import { LinkBox } from "@/components/social/link-box";
+import { PersonRow } from "@/components/social/person-row";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useGroup, useSocialAction } from "@/hooks/use-social";
+import { inviteUrl } from "@/lib/social/invite";
+import type { GroupDetail } from "@/lib/social/types";
+
+export function GroupView({ id }: { id: string }) {
+  const { data, error } = useGroup(id);
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <Button asChild variant="ghost" size="sm" className="-ml-2">
+        <Link href="/friends">
+          <ArrowLeft className="h-4 w-4" />
+          Friends
+        </Link>
+      </Button>
+      {error ? (
+        <p className="text-sm">{error.message}</p>
+      ) : data ? (
+        <Group group={data} />
+      ) : (
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      )}
+    </div>
+  );
+}
+
+function Group({ group: g }: { group: GroupDetail }) {
+  const { run, busy } = useSocialAction();
+  const router = useRouter();
+  const [name, setName] = useState(g.name);
+  const gone = async (action: string) => {
+    if (await run(action, { group: g.id })) router.replace("/friends");
+  };
+  const stats = [
+    { label: "Members", value: String(g.members) },
+    { label: "On track", value: g.following ? `${g.onTrack} of ${g.following}` : "0" },
+    { label: "Read today", value: String(g.readToday) },
+  ];
+
+  return (
+    <>
+      <h1 className="text-2xl font-bold text-balance">{g.name}</h1>
+      <Card>
+        <CardContent>
+          <dl className="grid grid-cols-3 gap-4 text-center">
+            {stats.map((s) => (
+              <div key={s.label} className="flex flex-col-reverse">
+                <dt className="text-xs text-muted-foreground">{s.label}</dt>
+                <dd className="text-lg font-semibold tabular-nums">{s.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Members</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ul className="divide-y">
+            {g.people.map((p) => (
+              <PersonRow
+                key={p.id}
+                person={p}
+                you={p.id === g.me}
+                details
+                action={
+                  g.canRemove && p.id !== g.me ? (
+                    <ConfirmButton
+                      variant="ghost"
+                      size="icon"
+                      className="relative z-10 -mt-1.5 text-muted-foreground"
+                      aria-label={`Remove ${p.name}`}
+                      title={`Remove ${p.name} from the group?`}
+                      text={
+                        g.isChallenge
+                          ? "They'll stop seeing the group. They can join again while they're in the Telegram group."
+                          : "They'll stop seeing the group. The invite link changes too, so they can't use the old one to come back."
+                      }
+                      confirm="Remove"
+                      onConfirm={() => run("remove-member", { group: g.id, user: p.id })}
+                    >
+                      <UserMinus className="h-4 w-4" />
+                    </ConfirmButton>
+                  ) : null
+                }
+              />
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+
+      {g.isOwner && g.inviteToken && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Invite people</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Anyone with an account who has this link can join and see everyone&apos;s progress, so only share it
+              with people you want in the group.
+            </p>
+            <LinkBox url={inviteUrl("g", g.inviteToken)} text={`Join ${g.name}`} />
+            <ConfirmButton
+              className="relative z-10"
+              title="Replace the invite link?"
+              text="The current link will stop working. People already in the group stay in it."
+              confirm="Replace link"
+              onConfirm={async () => {
+                if (await run("reset-link", { group: g.id })) toast.success("The old link no longer works");
+              }}
+            >
+              Replace link
+            </ConfirmButton>
+          </CardContent>
+        </Card>
+      )}
+
+      {g.isOwner && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Group name</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form
+              className="space-y-2"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (await run("rename-group", { group: g.id, name })) toast.success("Saved");
+              }}
+            >
+              <Label htmlFor="rename" className="sr-only">
+                Group name
+              </Label>
+              <div className="relative z-10 flex gap-2">
+                <Input id="rename" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={60} />
+                <Button type="submit" variant="outline" disabled={busy}>
+                  Save
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <ConfirmButton
+          title={`Leave ${g.name}?`}
+          text={
+            g.isOwner
+              ? g.members > 1
+                ? "The person who has been in it longest will run it."
+                : "You're the only member, so the group will be deleted."
+              : "You'll stop seeing each other's progress, except for people who are your friends."
+          }
+          confirm="Leave"
+          onConfirm={() => gone("leave-group")}
+        >
+          Leave group
+        </ConfirmButton>
+        {g.isOwner && (
+          <ConfirmButton
+            title={`Delete ${g.name}?`}
+            text="It will be gone for everyone in it. This can't be undone. Nobody loses their own reading log."
+            confirm="Delete group"
+            onConfirm={() => gone("delete-group")}
+          >
+            Delete group
+          </ConfirmButton>
+        )}
+      </div>
+    </>
+  );
+}

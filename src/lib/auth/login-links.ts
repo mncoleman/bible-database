@@ -35,17 +35,6 @@ export async function redeemLoginToken(
   return rows[0] ?? null;
 }
 
-/** True just after an emailed link was used, which proves inbox access and so
- *  allows replacing a forgotten password. */
-export async function usedLinkRecently(userId: string): Promise<boolean> {
-  const { rows } = await db.query(
-    `select 1 from login_tokens
-     where user_id = $1 and used_at > now() - interval '30 minutes' limit 1`,
-    [userId]
-  );
-  return rows.length > 0;
-}
-
 /**
  * Whether a requested sign-in email may go out. The total stays under the mail
  * provider's daily quota so nobody can use it up and block approval emails.

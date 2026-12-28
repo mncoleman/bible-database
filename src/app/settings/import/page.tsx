@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { useLogEntries, useBulkCreateLogEntries } from "@/hooks/use-log-entries";
 import Bible from "@/lib/bible/bible";
 import Link from "next/link";
+import { isDate } from "@/lib/log-entry-input";
 import { toast } from "sonner";
 
 type ParsedRow = {
@@ -35,10 +36,6 @@ function parseCSV(text: string): { date: string; rangeString: string }[] {
         rangeString: line.substring(firstComma + 1).trim(),
       };
     });
-}
-
-function isValidDate(dateStr: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(dateStr) && !isNaN(Date.parse(dateStr));
 }
 
 export default function ImportPage() {
@@ -72,8 +69,8 @@ export default function ImportPage() {
       const text = event.target?.result as string;
       const csvRows = parseCSV(text);
 
-      if (csvRows.length > 50_000) {
-        toast.error("Too many rows (max 50,000)");
+      if (csvRows.length > 10_000) {
+        toast.error("Too many rows (max 10,000 at a time. Split the file and import each part.)");
         return;
       }
 
@@ -98,7 +95,7 @@ export default function ImportPage() {
           };
         }
 
-        if (!isValidDate(row.date)) {
+        if (!isDate(row.date)) {
           return {
             line: i + 1,
             raw: `${row.date},${row.rangeString}`,
@@ -107,7 +104,7 @@ export default function ImportPage() {
             startVerseId: null,
             endVerseId: null,
             status: "invalid",
-            error: "Invalid date format",
+            error: "Not a real date (use YYYY-MM-DD)",
           };
         }
 
@@ -122,7 +119,7 @@ export default function ImportPage() {
               startVerseId: null,
               endVerseId: null,
               status: "invalid",
-              error: "Could not parse verse range",
+              error: "Use one passage per line, like Genesis 1-3",
             };
           }
 
@@ -197,7 +194,7 @@ export default function ImportPage() {
     <div className="space-y-6">
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="icon" asChild>
-          <Link href="/settings">
+          <Link href="/settings" aria-label="Back to Settings">
             <ArrowLeft className="h-4 w-4" />
           </Link>
         </Button>

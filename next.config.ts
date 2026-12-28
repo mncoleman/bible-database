@@ -5,6 +5,10 @@ const withSerwist = withSerwistInit({
   swSrc: "src/app/sw.ts",
   swDest: "public/sw.js",
   cacheOnNavigation: true,
+  // Left for when they're needed: the PDF and chart libraries (the two biggest
+  // files) and scripts only very old browsers load.
+  exclude: [/\.map$/, /^manifest.*\.js$/, /chunks\/(framework|main|polyfills)-/],
+  maximumFileSizeToCacheInBytes: 300_000,
   disable: process.env.NODE_ENV === "development",
 });
 
@@ -55,6 +59,9 @@ const nextConfig: NextConfig = {
               "connect-src 'self'",
               "worker-src 'self'",
               "frame-ancestors 'none'",
+              "base-uri 'self'",
+              "form-action 'self'",
+              "object-src 'none'",
             ].join("; "),
           },
         ],

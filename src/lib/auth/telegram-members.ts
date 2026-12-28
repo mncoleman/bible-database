@@ -27,6 +27,7 @@ export async function isGroupMember(telegramUserId: string): Promise<boolean> {
 /** Creates an account with no email or password: Telegram is how it signs in. */
 export async function createTelegramUser(t: {
   telegramId: string;
+  chatUserId: string;
   username: string | null;
   name: string;
 }): Promise<DbUser> {
@@ -48,9 +49,9 @@ export async function createTelegramUser(t: {
       id = rows[0].id;
       await client.query("insert into user_settings (user_id) values ($1)", [id]);
       await client.query(
-        `insert into telegram_identities (user_id, telegram_id, telegram_username, first_name)
-         values ($1, $2, $3, $4)`,
-        [id, t.telegramId, t.username, t.name]
+        `insert into telegram_identities (user_id, telegram_id, telegram_username, first_name, chat_user_id)
+         values ($1, $2, $3, $4, $5)`,
+        [id, t.telegramId, t.username, t.name, t.chatUserId]
       );
     }
     await client.query("commit");

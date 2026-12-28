@@ -21,6 +21,6 @@ export async function POST(request: Request) {
   }
   await touchLastSignIn(user.id);
   const response = NextResponse.json({ ok: true });
-  response.cookies.set(SESSION_COOKIE, await signSession(user), SESSION_COOKIE_OPTIONS);
+  response.cookies.set(SESSION_COOKIE, await signSession(user, { viaLink: true }), SESSION_COOKIE_OPTIONS);
   return response;
 }

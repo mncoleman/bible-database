@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: deploy-production
   cancel-in-progress: false
@@ -15,7 +18,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Set up SSH
         env:
@@ -26,7 +29,9 @@ jobs:
           chmod 700 ~/.ssh
           echo "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          # The server's own public key, so a deploy never talks to an impostor.
+          # If the server is rebuilt, replace it with /etc/ssh/ssh_host_ed25519_key.pub.
+          echo "$SSH_HOST ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOochOBQH03bBkkH1pxGI11r5lPIm0E/51OaJ2C6Cux1" >> ~/.ssh/known_hosts
 
       - name: Rsync repo to server
         env:
@@ -42,7 +47,7 @@ jobs:
             --exclude='.env.example' \
             --exclude='.env.production' \
             --exclude='/supabase' \
-            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new" \
+            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes" \
             ./ "$SSH_USER@$SSH_HOST:/home/$SSH_USER/bible-database/"
 
       - name: Build image on server
@@ -50,7 +55,7 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
         run: |
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new "$SSH_USER@$SSH_HOST" \
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" \
             'cd ~/bible-database && docker compose --env-file .env.production build'
 
       - name: Restart service
@@ -58,7 +63,7 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
         run: |
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new "$SSH_USER@$SSH_HOST" \
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" \
             'cd ~/bible-database && docker compose --env-file .env.production up -d --no-deps app'
 
       - name: Health check

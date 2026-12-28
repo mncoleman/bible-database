@@ -2,18 +2,18 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { useMe } from "@/hooks/use-me";
+import { useProbablySignedIn } from "@/hooks/use-me";
 import type { PlanConfig } from "@/lib/plan/plan";
 
 const KEY = ["reading-plan"];
 
 /** The plan saved to the account. Not fetched when signed out. */
 export function useReadingPlan() {
-  const { data: me } = useMe();
+  const signedIn = useProbablySignedIn();
   return useQuery({
     queryKey: KEY,
     queryFn: async () => (await api<{ config: PlanConfig | null }>("/api/plan")).config,
-    enabled: !!me,
+    enabled: signedIn,
   });
 }
 

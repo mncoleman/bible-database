@@ -19,9 +19,19 @@ function sessionSecret(): Uint8Array {
   return new TextEncoder().encode(s);
 }
 
-export async function signSession(user: SessionUser): Promise<string> {
+type SessionDetails = {
+  /** When they actually signed in. Kept through renewals. */
+  signedInAt?: number;
+  /** Signed in with an emailed link, which proves they can read that inbox. */
+  viaLink?: boolean;
+};
+
+export async function signSession(
+  user: SessionUser,
+  { signedInAt, viaLink }: SessionDetails = {}
+): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
-  return new SignJWT({ email: user.email })
+  return new SignJWT({ email: user.email, auth_time: signedInAt ?? now, ...(viaLink && { link: true }) })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(user.id)
     .setIssuedAt(now)
@@ -29,7 +39,11 @@ export async function signSession(user: SessionUser): Promise<string> {
     .sign(sessionSecret());
 }
 
-export type VerifiedSession = SessionUser & { issuedAt: number };
+export type VerifiedSession = SessionUser & {
+  issuedAt: number;
+  signedInAt: number;
+  viaLink: boolean;
+};
 
 export async function verifySession(
   token: string
@@ -43,6 +57,8 @@ export async function verifySession(
       id: payload.sub,
       email: payload.email,
       issuedAt: typeof payload.iat === "number" ? payload.iat : 0,
+      signedInAt: Number(payload.auth_time ?? payload.iat ?? 0),
+      viaLink: payload.link === true,
     };
   } catch {
     return null;

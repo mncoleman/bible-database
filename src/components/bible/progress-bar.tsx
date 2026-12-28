@@ -26,7 +26,7 @@ export function ProgressBar({
           {showPercentage && ` (${percentage.toFixed(1)}%)`}
         </span>
       </div>
-      <Progress value={percentage} />
+      <Progress value={percentage} aria-label={label} />
     </div>
   );
 }

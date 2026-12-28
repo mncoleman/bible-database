@@ -1,8 +1,11 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef, useCallback } from "react";
-import { differenceInDays, parseISO, format } from "date-fns";
+import { Fragment, useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { parseISO, format } from "date-fns";
 import { Plus } from "lucide-react";
+import { DashboardEditor } from "@/components/dashboard-editor";
+import { FriendsCard, GroupsCard } from "@/components/social/today-cards";
+import { parseDashboard, type CardId } from "@/lib/dashboard";
 import { PlanTodayCard } from "@/components/plan/plan-today-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +15,7 @@ import { LogEntryCard } from "@/components/bible/log-entry-card";
 import { ReadingSuggestions } from "@/components/bible/reading-suggestions";
 import {
   useFilteredLogEntries,
+  useLogEntries,
   useLogEntriesByDate,
   useCreateLogEntry,
   useUpdateLogEntry,
@@ -20,12 +24,17 @@ import {
 import { useUserSettings } from "@/hooks/use-user-settings";
 import Bible from "@/lib/bible/bible";
 import type { LogEntry } from "@/lib/types";
-import { todayString } from "@/lib/bible/date-helpers";
+import { useTodayString } from "@/hooks/use-today";
+import { useReadingPlan } from "@/hooks/use-reading-plan";
+import { paceFor } from "@/lib/plan/pace";
+import { count, planTitle } from "@/lib/plan/plan";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import type { BibleApp, BibleVersion } from "@/lib/bible/bible-apps";
 
 const versesText = (n: number) => `${n.toLocaleString()} ${n === 1 ? "verse" : "verses"}`;
+
+const longDate = (iso: string) => format(parseISO(iso), "MMM d, yyyy");
 
 const TONES = {
   good: "text-green-700 dark:text-green-400",
@@ -42,10 +51,12 @@ function PlanRow({ label, value, tone }: { label: string; value: string; tone?: 
 }
 
 export default function TodayPage() {
-  const today = todayString();
+  const today = useTodayString();
   const { data: todayEntries = [], isLoading } = useLogEntriesByDate(today);
-  const { data: settings } = useUserSettings();
+  const { data: settings, isPending: settingsPending } = useUserSettings();
+  const { data: plan, isPending: planPending } = useReadingPlan();
   const { data: allEntries = [] } = useFilteredLogEntries(settings?.look_back_date);
+  const { data: everyEntry } = useLogEntries();
   const createEntry = useCreateLogEntry();
   const updateEntry = useUpdateLogEntry();
   const deleteEntry = useDeleteLogEntry();
@@ -75,46 +86,21 @@ export default function TodayPage() {
   );
   const totalReadVerses = Bible.countUniqueRangeVerses(ranges);
   const totalVerses = Bible.getTotalVerseCount();
-  const remainingVerses = totalVerses - totalReadVerses;
   const overallProgress = (totalReadVerses / totalVerses) * 100;
 
-  // Plan status based on start date + goal end date
-  const startDate = settings?.look_back_date ?? null;
-  const goalEndDate = settings?.goal_end_date ?? null;
-  const planStatus = useMemo(() => {
-    if (!goalEndDate) return null;
-    const daysRemaining = Math.max(0, differenceInDays(parseISO(goalEndDate), new Date()));
-    if (daysRemaining === 0) return null;
-
-    // Use the user's configured daily verse goal from settings
-    const plannedDailyGoal = dailyGoal;
-
-    // Current pace needed (today → end date)
-    const currentDailyNeeded = Math.ceil(remainingVerses / daysRemaining);
-
-    // How far ahead/behind overall plan
-    const daysElapsed = startDate
-      ? differenceInDays(new Date(), parseISO(startDate))
-      : null;
-    const expectedVerses = daysElapsed !== null
-      ? plannedDailyGoal * daysElapsed
-      : null;
-    const overallDiff = expectedVerses !== null ? totalReadVerses - expectedVerses : null;
-
-    // Verses to read today to get on track for the current day
-    // Negative means user is ahead by that many verses
-    const versesToGetOnTrack = remainingVerses - plannedDailyGoal * daysRemaining;
-
-    return {
-      goalDate: format(parseISO(goalEndDate), "MMM d, yyyy"),
-      startDate: startDate ? format(parseISO(startDate), "MMM d, yyyy") : null,
-      daysRemaining,
-      plannedDailyGoal,
-      currentDailyNeeded,
-      overallDiff,
-      versesToGetOnTrack,
-    };
-  }, [goalEndDate, startDate, remainingVerses, dailyGoal, totalReadVerses]);
+  const pace = useMemo(
+    () =>
+      paceFor({
+        plan: plan ?? null,
+        // A plan has its own start date.
+        entries: (plan ? everyEntry : allEntries) ?? [],
+        start: settings?.look_back_date ?? null,
+        end: settings?.goal_end_date ?? null,
+        dailyGoal,
+        today,
+      }),
+    [plan, everyEntry, allEntries, settings?.look_back_date, settings?.goal_end_date, dailyGoal, today]
+  );
 
   const [animatedDaily, setAnimatedDaily] = useState(0);
   const [animatedOverall, setAnimatedOverall] = useState(0);
@@ -172,19 +158,10 @@ export default function TodayPage() {
     });
   };
 
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Today</h1>
-        <Button data-guide="log" onClick={() => setFormOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" />
-          Log Reading
-        </Button>
-      </div>
-
-      <PlanTodayCard />
-
-      {/* Daily Goal */}
+  const dashboard = parseDashboard(settings?.dashboard);
+  const cards: Record<CardId, React.ReactNode> = {
+    plan: <PlanTodayCard />,
+    goal: (
       <div className="space-y-2">
         <div className="flex justify-between text-sm">
           <span className="text-muted-foreground">Daily Goal</span>
@@ -192,22 +169,24 @@ export default function TodayPage() {
             {todayVerseCount} / {dailyGoal} verses ({dailyProgress.toFixed(0)}%)
           </span>
         </div>
-        <Progress value={animatedDaily} />
+        <Progress value={animatedDaily} aria-label="Daily goal" />
       </div>
-
-      {/* Overall Progress */}
+    ),
+    completion: (
       <div className="space-y-2">
         <div className="flex justify-between text-sm">
           <span className="text-muted-foreground">Bible Completion</span>
           <span>
             {totalReadVerses.toLocaleString()} / {totalVerses.toLocaleString()}{" "}
-            verses ({overallProgress.toFixed(1)}%)
+            ({overallProgress.toFixed(1)}%)
           </span>
         </div>
-        <Progress value={animatedOverall} />
+        <Progress value={animatedOverall} aria-label="Bible completion" />
       </div>
-
-      {/* Today's entries — carousel */}
+    ),
+    friends: <FriendsCard />,
+    groups: <GroupsCard />,
+    readings: (
       <div className="space-y-3">
         <h2 className="text-lg font-semibold">Today&apos;s Readings</h2>
         {isLoading ? (
@@ -234,42 +213,63 @@ export default function TodayPage() {
           />
         )}
       </div>
-
-      {/* Suggested Reading */}
+    ),
+    suggestions: (
       <ReadingSuggestions
         entries={allEntries}
         bibleApp={(settings?.preferred_bible_app as BibleApp) || "BIBLEGATEWAY"}
         bibleVersion={(settings?.preferred_bible_version as BibleVersion) || "NASB2020"}
         onLog={handleLogSuggestion}
       />
+    ),
+    status: pace && (
+      <Card className="gap-2">
+        <CardHeader>
+          <CardTitle className="text-base">Plan Status</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <dl className="divide-y text-sm">
+            {plan && <PlanRow label="Plan" value={planTitle(plan)} />}
+            {pace.start && <PlanRow label="Start" value={longDate(pace.start)} />}
+            <PlanRow label="Finish" value={longDate(pace.end)} />
+            <PlanRow label="Days left" value={pace.daysLeft.toLocaleString()} />
+            {!plan && <PlanRow label="Daily goal" value={versesText(dailyGoal)} />}
+            <PlanRow label="Needed per day" value={versesText(pace.neededPerDay)} />
+            {pace.behind > 0 ? (
+              <PlanRow label="Behind by" value={count(pace.behind, pace.unit)} tone="bad" />
+            ) : pace.behind < 0 ? (
+              <PlanRow label="Ahead by" value={count(-pace.behind, pace.unit)} tone="good" />
+            ) : (
+              <PlanRow label="Status" value="On track" tone="good" />
+            )}
+          </dl>
+        </CardContent>
+      </Card>
+    ),
+  };
 
-      {/* Plan Status */}
-      {planStatus && (
-        <Card className="gap-2">
-          <CardHeader>
-            <CardTitle className="text-base">Plan Status</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <dl className="divide-y text-sm">
-              {planStatus.startDate && <PlanRow label="Start" value={planStatus.startDate} />}
-              <PlanRow label="Finish" value={planStatus.goalDate} />
-              <PlanRow
-                label="Time left"
-                value={planStatus.daysRemaining === 1 ? "1 day" : `${planStatus.daysRemaining.toLocaleString()} days`}
-              />
-              <PlanRow label="Daily goal" value={versesText(planStatus.plannedDailyGoal)} />
-              <PlanRow label="Needed per day" value={versesText(planStatus.currentDailyNeeded)} />
-              {planStatus.versesToGetOnTrack === 0 ? (
-                <PlanRow label="Status" value="On track" tone="good" />
-              ) : planStatus.versesToGetOnTrack < 0 ? (
-                <PlanRow label="Ahead by" value={versesText(-planStatus.versesToGetOnTrack)} tone="good" />
-              ) : (
-                <PlanRow label="Behind by" value={versesText(planStatus.versesToGetOnTrack)} tone="bad" />
-              )}
-            </dl>
-          </CardContent>
-        </Card>
-      )}
+  // Everything here depends on all three, so numbers never show and then jump.
+  const loading = isLoading || settingsPending || planPending;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold">Today</h1>
+        <div className="flex gap-2">
+          {settings && <DashboardEditor dashboard={dashboard} />}
+          <Button data-guide="log" onClick={() => setFormOpen(true)}>
+            <Plus className="mr-2 h-4 w-4" />
+            Log Reading
+          </Button>
+        </div>
+      </div>
+
+      {loading && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {!loading && dashboard.order
+        .filter((id) => !dashboard.hidden.includes(id))
+        .map((id) => (
+          <Fragment key={id}>{cards[id]}</Fragment>
+        ))}
 
       <LogEntryForm
         open={formOpen}
@@ -287,6 +287,7 @@ export default function TodayPage() {
         open={!!editingEntry}
         onOpenChange={(open) => !open && setEditingEntry(null)}
         onSubmit={handleUpdate}
+        editing
         initialValues={
           editingEntry
             ? {

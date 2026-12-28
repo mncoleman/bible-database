@@ -155,6 +155,12 @@ export type TelegramIdTokenPayload = {
   photo_url?: string;
 };
 
+/** The id bots know this person by, or null if Telegram left it out. */
+export function chatUserId(p: TelegramIdTokenPayload): string | null {
+  const id = String(p.id ?? "");
+  return /^\d{1,15}$/.test(id) ? id : null;
+}
+
 export async function verifyTelegramIdToken(idToken: string): Promise<TelegramIdTokenPayload | null> {
   try {
     const { payload } = await jwtVerify(idToken, TELEGRAM_JWKS, {

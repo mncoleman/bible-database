@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { addDays, differenceInDays, format, parseISO, subDays } from "date-fns";
+import { addDays, differenceInCalendarDays, format, parseISO, subDays } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProgressBar } from "@/components/bible/progress-bar";
@@ -11,7 +11,8 @@ import { useDateVerseCounts } from "@/hooks/use-date-verse-counts";
 import { useUserSettings } from "@/hooks/use-user-settings";
 import Bible from "@/lib/bible/bible";
 import type { VerseRange } from "@/lib/bible/bible";
-import { todayString } from "@/lib/bible/date-helpers";
+import { useTodayString } from "@/hooks/use-today";
+import { count } from "@/lib/plan/plan";
 import { StatRow } from "@/components/bible/stat-row";
 
 function OutlookCard({
@@ -49,10 +50,10 @@ function OutlookCard({
 }
 
 export default function ProgressPage() {
-  const { data: settings } = useUserSettings();
+  const { data: settings, isPending: settingsPending } = useUserSettings();
   const { data: allEntries = [], isLoading } = useLogEntries();
   const { data: filteredEntries = [] } = useFilteredLogEntries(settings?.look_back_date);
-  const today = todayString();
+  const today = useTodayString();
   const { data: todayEntries = [] } = useLogEntriesByDate(today);
 
   const lookBackDate = settings?.look_back_date || null;
@@ -105,15 +106,15 @@ export default function ProgressPage() {
   // Helper: compute verses read in a date range
   const versesInDateRange = (startDate: string, endDate: string): number => {
     let total = 0;
-    for (const [date, count] of Object.entries(verseCounts)) {
-      if (date >= startDate && date <= endDate) total += count;
+    for (const [date, verses] of Object.entries(verseCounts)) {
+      if (date >= startDate && date <= endDate) total += verses;
     }
     return total;
   };
 
   // Historical outlook (since look back date)
   const daysSinceLookBack = lookBackDate
-    ? differenceInDays(parseISO(today), parseISO(lookBackDate))
+    ? differenceInCalendarDays(parseISO(today), parseISO(lookBackDate)) + 1
     : 0;
   const historicalVerses = lookBackDate ? versesInDateRange(lookBackDate, today) : 0;
   const historicalAvgDaily = daysSinceLookBack > 0 ? Math.round(historicalVerses / daysSinceLookBack) : 0;
@@ -122,8 +123,8 @@ export default function ProgressPage() {
     ? format(addDays(new Date(), historicalDaysToFinish), "MMM d, yyyy")
     : "";
 
-  // 30-day outlook
-  const thirtyDaysAgo = format(subDays(new Date(), 30), "yyyy-MM-dd");
+  // 30-day outlook. Both windows count today.
+  const thirtyDaysAgo = format(subDays(parseISO(today), 29), "yyyy-MM-dd");
   const thirtyDayVerses = versesInDateRange(thirtyDaysAgo, today);
   const thirtyDayAvg = Math.round(thirtyDayVerses / 30);
   const thirtyDayDays = thirtyDayAvg > 0 ? Math.ceil(remainingVerses / thirtyDayAvg) : 0;
@@ -132,7 +133,7 @@ export default function ProgressPage() {
     : "";
 
   // 7-day outlook
-  const sevenDaysAgo = format(subDays(new Date(), 7), "yyyy-MM-dd");
+  const sevenDaysAgo = format(subDays(parseISO(today), 6), "yyyy-MM-dd");
   const sevenDayVerses = versesInDateRange(sevenDaysAgo, today);
   const sevenDayAvg = Math.round(sevenDayVerses / 7);
   const sevenDayDays = sevenDayAvg > 0 ? Math.ceil(remainingVerses / sevenDayAvg) : 0;
@@ -146,7 +147,7 @@ export default function ProgressPage() {
     ? format(addDays(new Date(), todayDaysToFinish), "MMM d, yyyy")
     : "";
 
-  if (isLoading) {
+  if (isLoading || settingsPending) {
     return (
       <div>
         <h1 className="text-2xl font-bold mb-6">Progress</h1>
@@ -226,7 +227,7 @@ export default function ProgressPage() {
       {lookBackDate && daysSinceLookBack > 0 && (
         <OutlookCard
           title="Your Historical Outlook"
-          description={`Based on your reading habits since your Start Date (${daysSinceLookBack} days).`}
+          description={`Based on your reading habits since your Start Date (${count(daysSinceLookBack, "day")}).`}
           avgDaily={historicalAvgDaily}
           daysToFinish={historicalDaysToFinish}
           dateToFinish={historicalFinishDate}

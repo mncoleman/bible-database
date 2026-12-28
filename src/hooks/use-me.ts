@@ -1,8 +1,26 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 export type Me = { id: string; email: string; isAdmin: boolean };
+
+const noStore = () => () => {};
+function wasSignedIn() {
+  try {
+    return localStorage.getItem("last-account") !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** False only when nobody is signed in. Someone who was signed in here last
+ *  time probably still is, so their data can load without waiting to be sure. */
+export function useProbablySignedIn() {
+  const { data: me } = useMe();
+  const before = useSyncExternalStore(noStore, wasSignedIn, () => false);
+  return me === undefined ? before : me !== null;
+}
 
 /** The signed-in user, null when signed out, undefined while unknown. */
 export function useMe() {

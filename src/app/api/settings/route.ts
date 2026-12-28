@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { parseDashboard } from "@/lib/dashboard";
 import { getSessionUser } from "@/lib/auth/server";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,8 @@ const UPDATABLE = [
   "theme",
   "goal_end_date",
   "guide_done",
+  "timezone",
+  "dashboard",
   "primary_light",
   "accent_light",
   "chart_light",
@@ -56,10 +59,22 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
+  if (body.timezone !== undefined) {
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: String(body.timezone) });
+    } catch {
+      return NextResponse.json({ error: "Unknown time zone" }, { status: 400 });
+    }
+  }
+  if (body.dashboard !== undefined) body.dashboard = parseDashboard(body.dashboard);
+
   const cols: string[] = [];
   const values: unknown[] = [user.id];
   for (const key of UPDATABLE) {
     if (body[key] !== undefined) {
+      if (typeof body[key] === "string" && body[key].length > 100) {
+        return NextResponse.json({ error: "That setting isn't valid." }, { status: 400 });
+      }
       values.push(body[key]);
       cols.push(key);
     }
@@ -84,9 +99,7 @@ export async function PUT(request: Request) {
     );
     return NextResponse.json(rows[0]);
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "settings_update_failed" },
-      { status: 400 }
-    );
+    console.error("[settings]", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: "That setting didn't save." }, { status: 400 });
   }
 }

@@ -1,35 +1,45 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getSessionUser } from "@/lib/auth/server";
+import { endSessions, getSession } from "@/lib/auth/server";
 import { findUserById } from "@/lib/auth/users";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
-import { usedLinkRecently } from "@/lib/auth/login-links";
+import {
+  SESSION_COOKIE,
+  SESSION_COOKIE_OPTIONS,
+  signSession,
+  type VerifiedSession,
+} from "@/lib/auth/session";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 async function load() {
-  const session = await getSessionUser();
-  return session ? findUserById(session.id) : null;
+  const session = await getSession();
+  const user = session && (await findUserById(session.id));
+  return user ? { user, session } : null;
 }
 
-const needsCurrent = async (u: { id: string; password_hash: string | null }) =>
-  u.password_hash !== null && !(await usedLinkRecently(u.id));
+// Coming in through an emailed link proves inbox access, so for half an hour
+// that session (and no other) can replace a forgotten password.
+const needsCurrent = (u: { password_hash: string | null }, s: VerifiedSession) =>
+  u.password_hash !== null && !(s.viaLink && s.signedInAt > Date.now() / 1000 - 30 * 60);
 
 export async function GET() {
-  const user = await load();
-  if (!user) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+  const found = await load();
+  if (!found) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+  const { user, session } = found;
   return NextResponse.json({
     // Passwords go with an email address, which Telegram accounts don't have.
     available: user.email !== null,
     hasPassword: user.password_hash !== null,
-    needsCurrent: await needsCurrent(user),
+    needsCurrent: needsCurrent(user, session),
   });
 }
 
 export async function POST(request: Request) {
-  const user = await load();
-  if (!user) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+  const found = await load();
+  if (!found) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+  const { user, session } = found;
   if (user.email === null) {
     return NextResponse.json({ error: "This account signs in with Telegram." }, { status: 400 });
   }
@@ -45,7 +55,7 @@ export async function POST(request: Request) {
   if (password.length < 8 || Buffer.byteLength(password) > 72) {
     return NextResponse.json({ error: "Use 8 to 72 characters." }, { status: 400 });
   }
-  if (await needsCurrent(user)) {
+  if (needsCurrent(user, session)) {
     const current = typeof body?.current === "string" ? body.current : "";
     if (!(await verifyPassword(current, user.password_hash!))) {
       return NextResponse.json({ error: "Your current password isn't right." }, { status: 400 });
@@ -55,5 +65,13 @@ export async function POST(request: Request) {
     await hashPassword(password),
     user.id,
   ]);
-  return NextResponse.json({ ok: true });
+  // Anyone else signed in with the old password is out; this device stays in.
+  await endSessions(user.id);
+  const response = NextResponse.json({ ok: true });
+  response.cookies.set(
+    SESSION_COOKIE,
+    await signSession({ id: user.id, email: user.email }),
+    SESSION_COOKIE_OPTIONS
+  );
+  return response;
 }
