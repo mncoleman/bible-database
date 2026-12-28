@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth/server";
 import { planGoals } from "@/lib/plan/pace";
 import { buildPlan, parseConfig } from "@/lib/plan/plan";
+import { loadPlans } from "@/lib/plan/store";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,7 @@ const unauthenticated = () =>
 export async function GET() {
   const user = await getSessionUser();
   if (!user) return unauthenticated();
+  await loadPlans();
   const { rows } = await db.query("select config from reading_plans where user_id = $1", [user.id]);
   return NextResponse.json({ config: parseConfig(rows[0]?.config) });
 }
@@ -23,6 +25,7 @@ export async function PUT(request: Request) {
     config?: unknown;
     setGoal?: unknown;
   } | null;
+  await loadPlans();
   const config = parseConfig(body?.config);
   if (!config) return NextResponse.json({ error: "That plan isn't valid." }, { status: 400 });
 

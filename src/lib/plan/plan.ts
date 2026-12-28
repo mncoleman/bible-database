@@ -131,15 +131,37 @@ export const count = (n: number, word: string) =>
 
 /* ---------- challenge schedule ---------- */
 
-export type ChallengePlan = { id: string; name: string; months: number; starts: number[] };
+/** A row of challenge_plans. */
+export type PlanRow = { id: string; name: string; months: number; active: boolean };
+export type ChallengePlan = PlanRow & { starts: number[] };
 
-export const CHALLENGE_PLANS: ChallengePlan[] = [
-  { id: "60", name: "60 Day", months: 2, starts: [1, 3, 5, 7, 9, 11] },
-  { id: "90", name: "90 Day", months: 3, starts: [1, 4, 7, 10] },
-  { id: "120", name: "120 Day", months: 4, starts: [1, 5, 9] },
-  { id: "bi", name: "Biannual", months: 6, starts: [1, 7] },
-  { id: "yr", name: "Annual", months: 12, starts: [1] },
-];
+/** Lengths that fill a year exactly, so every day belongs to a cycle. */
+export const PLAN_LENGTHS = [1, 2, 3, 4, 6, 12];
+
+const withStarts = (p: PlanRow): ChallengePlan => ({
+  ...p,
+  starts: Array.from({ length: 12 / p.months }, (_, i) => 1 + i * p.months),
+});
+
+// The plans live in the database (Settings, Plans). These are what the app
+// starts with, and what it shows if they can't be read. PlansProvider sets them
+// in the browser and loadPlans() on the server, before anything reads them.
+let allPlans: ChallengePlan[] = [
+  { id: "60", name: "60 Day", months: 2, active: true },
+  { id: "90", name: "90 Day", months: 3, active: true },
+  { id: "120", name: "120 Day", months: 4, active: true },
+  { id: "bi", name: "Biannual", months: 6, active: true },
+  { id: "yr", name: "Annual", months: 12, active: true },
+].map(withStarts);
+
+/** The plans the group is running now. */
+export let CHALLENGE_PLANS: ChallengePlan[] = allPlans;
+
+export function setChallengePlans(rows: PlanRow[]) {
+  if (!rows.some((p) => p.active)) return;
+  allPlans = rows.map(withStarts);
+  CHALLENGE_PLANS = allPlans.filter((p) => p.active);
+}
 
 export type Cycle = {
   plan: ChallengePlan;
@@ -162,9 +184,10 @@ export function cycle(plan: ChallengePlan, year: number, i: number): Cycle {
 }
 
 export function cycleByKey(key: string | null | undefined): Cycle | null {
-  const m = /^(60|90|120|bi|yr)-(20\d\d)-(\d)$/.exec(key ?? "");
-  if (!m) return null;
-  const plan = CHALLENGE_PLANS.find((p) => p.id === m[1])!;
+  const m = /^([a-z0-9]{1,12})-(20\d\d)-(\d{1,2})$/.exec(key ?? "");
+  // A plan that was turned off still works for whoever is on it.
+  const plan = m && allPlans.find((p) => p.id === m[1]);
+  if (!plan) return null;
   const i = +m[3] - 1;
   return plan.starts[i] ? cycle(plan, +m[2], i) : null;
 }
@@ -197,7 +220,7 @@ export const freshConfig = (c: Cycle): PlanConfig => ({
 
 /** The 90 day plan, or the next one when the current one is nearly over. */
 export function defaultConfig(today: number): PlanConfig {
-  const c = currentCycle(CHALLENGE_PLANS[1], today);
+  const c = currentCycle(CHALLENGE_PLANS.find((p) => p.id === "90") ?? CHALLENGE_PLANS[0], today);
   return freshConfig(c.end - today < 14 ? nextCycle(c) : c);
 }
 

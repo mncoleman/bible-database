@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import Bible from "@/lib/bible/bible";
 import { countsFrom, parseConfig, toIso } from "@/lib/plan/plan";
 import { readingStatus, todayIn } from "@/lib/plan/status";
+import { loadPlans } from "@/lib/plan/store";
 import { cleanText } from "@/lib/public-forms";
 import { rateLimit } from "@/lib/rate-limit";
 import { tally } from "@/lib/social/tally";
@@ -35,6 +36,7 @@ const pair = (a: string, b: string) => (a < b ? [a, b] : [b, a]);
 /** Progress for these people. Callers decide who may be asked about. */
 async function peopleById(ids: string[]): Promise<Person[]> {
   if (!ids.length) return [];
+  await loadPlans();
   const { rows: people } = await db.query<{
     id: string;
     name: string;

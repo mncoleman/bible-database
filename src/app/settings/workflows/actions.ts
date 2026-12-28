@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
+import { loadPlans } from "@/lib/plan/store";
 import { adventMessage, pollMessage, zonedNow } from "@/lib/workflows/messages";
 import { runManually } from "@/lib/workflows/run";
 import {
@@ -21,6 +22,7 @@ const known = (key: string): key is WorkflowKey =>
 
 export async function listWorkflows(): Promise<WorkflowView[]> {
   await requireAdmin();
+  await loadPlans();
   const { rows } = await db.query<{ key: WorkflowKey; enabled: boolean; config: unknown }>(
     "select key, enabled, config from workflows"
   );

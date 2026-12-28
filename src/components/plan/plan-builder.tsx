@@ -609,6 +609,8 @@ function Settings({
 }) {
   const cyc = cycleByKey(cfg.k)!;
   const inGroup = inGroupPlan(cfg);
+  // Someone on a plan that was turned off still sees it.
+  const plans = cyc.plan.active ? CHALLENGE_PLANS : [...CHALLENGE_PLANS, cyc.plan];
   const now = currentCycle(cyc.plan, today);
   const cycles = [now, nextCycle(now)];
   if (!cycles.some((c) => c.key === cyc.key)) cycles.push(cyc);
@@ -624,12 +626,12 @@ function Settings({
     <div className="space-y-6">
       <section data-guide="plan" className="space-y-3">
         <h2 className="text-base font-semibold">Group plan</h2>
-        {/* Three across, then two, filling both rows. */}
+        {/* Three across, with the last row filled. */}
         <div role="group" aria-label="Plan" className="grid grid-cols-6 gap-1.5">
-          {CHALLENGE_PLANS.map((p, i) => (
+          {plans.map((p, i) => (
             <Pill
               key={p.id}
-              className={cn("px-0", i < 3 ? "col-span-2" : "col-span-3")}
+              className={cn("px-0", ["col-span-2", "col-span-6", "col-span-3"][i < plans.length - (plans.length % 3) ? 0 : plans.length % 3])}
               on={p.id === cyc.plan.id}
               onClick={() => {
                 const c = currentCycle(p, today);

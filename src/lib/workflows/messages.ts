@@ -29,7 +29,7 @@ export function zonedNow(timezone: string, at = new Date()): { day: number; minu
   };
 }
 
-/** The monthly poll, with the same wording the n8n version used. */
+/** The monthly poll. Call loadPlans() first. */
 export function pollMessage(day: number): { question: string; options: string[] } {
   const previous = MONTHS[(dateOf(day).m + 11) % 12];
   return {

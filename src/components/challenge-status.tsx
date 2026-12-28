@@ -31,8 +31,8 @@ function upNext(today: number) {
   const start = Math.min(...next.map((c) => c.start));
   const names = next.filter((c) => c.start === start).map((c) => c.plan.name);
   const who =
-    names.length === CHALLENGE_PLANS.length
-      ? "All five plans start over"
+    names.length > 1 && names.length === CHALLENGE_PLANS.length
+      ? "All the plans start over"
       : `${names.join(" and ")} ${names.length > 1 ? "start" : "starts"} over`;
   const when = start - today === 1 ? "tomorrow" : `in ${count(start - today, "day")}`;
   return `${who} ${when}, on ${shortDate(start, true)}.`;

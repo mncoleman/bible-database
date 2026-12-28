@@ -12,6 +12,8 @@ import { CustomColorProvider } from "@/components/custom-color-provider";
 import { BeamsBackground } from "@/components/beams-background";
 import { ReaderLinks } from "@/components/read/reader-links";
 import { PageTransition } from "@/components/page-transition";
+import { PlansProvider } from "@/components/plans-provider";
+import { loadPlans } from "@/lib/plan/store";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://bible.mncoleman.com"),
@@ -51,13 +53,20 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({
+// The plans can change at any time, so no page is built ahead with old ones.
+export const dynamic = "force-dynamic";
+
+export default async function RootLayout({
   children,
   modal,
 }: Readonly<{
   children: React.ReactNode;
   modal: React.ReactNode;
 }>) {
+  const plans = await loadPlans().catch((e: Error) => {
+    console.error("[plans] load failed", e.message);
+    return null;
+  });
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="antialiased">
@@ -68,6 +77,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <QueryProvider>
+            <PlansProvider plans={plans}>
             <CustomColorProvider />
             <BeamsBackground />
             <Nav />
@@ -81,6 +91,7 @@ export default function RootLayout({
             <AccountSync />
             <Guide />
             <Toaster duration={2000} />
+            </PlansProvider>
           </QueryProvider>
         </ThemeProvider>
       </body>

@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
 import { dateOf, fromIso, toIso } from "@/lib/plan/plan";
+import { loadPlans } from "@/lib/plan/store";
 import {
   botCall,
   escapeHtml,
@@ -32,6 +33,7 @@ async function runPoll(row: Row, test: boolean, now: Date): Promise<Outcome> {
   const c = parsePollConfig(row.config);
   const chat = test ? c.test_chat_id : c.chat_id;
   if (!chat) throw new Error(`No ${test ? "test " : ""}chat ID is set`);
+  await loadPlans();
   const { question, options } = pollMessage(zonedNow(c.timezone, now).day);
   const sent = await botCall<TelegramMessage>("sendPoll", {
     chat_id: chat,

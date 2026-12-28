@@ -36,6 +36,7 @@ export const SECTIONS = [
     pages: [
       { href: "/settings", label: "Settings" },
       { href: "/settings/users", label: "Users", admin: true },
+      { href: "/settings/plans", label: "Plans", admin: true },
       { href: "/settings/workflows", label: "Workflows", admin: true },
       { href: "/settings/feedback", label: "Feedback" },
     ],
