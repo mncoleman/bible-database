@@ -39,9 +39,8 @@ export const boldText = (text: string) =>
 
 /** The monthly poll. Call loadPlans() first. */
 export function pollMessage(day: number): { question: string; options: string[] } {
-  const previous = MONTHS[(dateOf(day).m + 11) % 12];
   return {
-    question: `Plan Status - End of ${previous}`,
+    question: `Plan Status - Start of ${MONTHS[dateOf(day).m]}`,
     options: CHALLENGE_PLANS.map((p) => {
       const c = currentCycle(p, day);
       const status = c.start === day ? "Starts Today" : "IN PROGRESS";
