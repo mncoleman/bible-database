@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToday } from "@/hooks/use-today";
 import {
   CHALLENGE_PLANS,
@@ -38,11 +39,12 @@ function upNext(today: number) {
 }
 
 /** Where each of the group's plans is today. */
-export function ChallengeNow() {
+export function ChallengeNow({ title }: { title?: string }) {
   const today = useToday();
   return (
     <Card>
       <CardContent className="space-y-5">
+        {title && <h2 className="text-lg font-semibold">{title}</h2>}
         {CHALLENGE_PLANS.map((p) => {
           const c = today === null ? null : currentCycle(p, today);
           const pct = c ? ((today! - c.start + 1) / (c.end - c.start + 1)) * 100 : 0;
@@ -64,6 +66,12 @@ export function ChallengeNow() {
       </CardContent>
     </Card>
   );
+}
+
+function whenText(start: number, end: number, today: number) {
+  if (today > end) return "Finished";
+  if (today >= start) return statusText(start, end, today);
+  return start - today === 1 ? "Starts tomorrow" : `Starts in ${count(start - today, "day")}`;
 }
 
 /** The whole year at a glance. Each block opens that plan in the builder. */
@@ -89,46 +97,59 @@ export function ChallengeYear() {
             </Button>
           </div>
         </div>
-        <div className="space-y-4">
-          {CHALLENGE_PLANS.map((p) => (
-            <div key={p.id} className="space-y-1.5">
-              <p className="text-sm font-medium">{p.name}</p>
-              <div className="relative flex gap-1">
-                {p.starts.map((s, i) => {
-                  const c = cycle(p, year, i);
-                  const now = today >= c.start && today <= c.end;
-                  const past = today > c.end;
-                  const months = `${MONTHS[s - 1].slice(0, 3)}–${MONTHS[dateOf(c.end).m].slice(0, 3)}`;
-                  return (
-                    <Link
-                      key={c.key}
-                      href={`/plan#plan=${c.key}`}
-                      aria-label={`${p.name} plan, ${shortDate(c.start, true)} to ${shortDate(c.end, true)}`}
-                      style={{ flex: `${c.end - c.start + 1} 1 0` }}
-                      className={cn(
-                        "flex h-9 min-w-0 items-center justify-center overflow-hidden rounded-md border text-[0.6875rem] sm:text-xs transition-colors",
-                        now
-                          ? "border-primary bg-primary text-primary-foreground font-medium"
-                          : past
-                            ? "border-transparent bg-foreground/5 text-muted-foreground hover:bg-foreground/10"
-                            : "border-foreground/15 hover:bg-foreground/10"
-                      )}
-                    >
-                      {months}
-                    </Link>
-                  );
-                })}
-                {today >= first && today < first + length && (
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute -inset-y-1 w-0.5 rounded bg-red-500"
-                    style={{ left: `${((today - first + 0.5) / length) * 100}%` }}
-                  />
-                )}
+        <TooltipProvider delayDuration={150}>
+          <div className="space-y-4 lg:space-y-6">
+            {CHALLENGE_PLANS.map((p) => (
+              <div key={p.id} className="space-y-1.5">
+                <p className="text-sm font-medium">{p.name}</p>
+                <div className="relative flex gap-1">
+                  {p.starts.map((s, i) => {
+                    const c = cycle(p, year, i);
+                    const now = today >= c.start && today <= c.end;
+                    const past = today > c.end;
+                    const months = `${MONTHS[s - 1].slice(0, 3)}–${MONTHS[dateOf(c.end).m].slice(0, 3)}`;
+                    return (
+                      <Tooltip key={c.key}>
+                        <TooltipTrigger asChild>
+                          <Link
+                            href={`/plan#plan=${c.key}`}
+                            aria-label={`${p.name} plan, ${shortDate(c.start, true)} to ${shortDate(c.end, true)}`}
+                            style={{ flex: `${c.end - c.start + 1} 1 0` }}
+                            className={cn(
+                              "flex h-9 lg:h-14 min-w-0 items-center justify-center overflow-hidden rounded-md border text-[0.6875rem] sm:text-xs lg:text-sm transition-colors",
+                              now
+                                ? "border-primary bg-primary text-primary-foreground font-medium"
+                                : past
+                                  ? "border-transparent bg-foreground/5 text-muted-foreground hover:bg-foreground/10"
+                                  : "border-foreground/15 hover:bg-foreground/10"
+                            )}
+                          >
+                            {months}
+                          </Link>
+                        </TooltipTrigger>
+                        <TooltipContent className="space-y-0.5">
+                          <p className="font-medium">{p.name} plan</p>
+                          <p className="text-muted-foreground">
+                            {shortDate(c.start)} to {shortDate(c.end, true)}
+                          </p>
+                          <p className="text-muted-foreground">{whenText(c.start, c.end, today)}</p>
+                          <p className="pt-1.5 font-medium">Click to see what to read each day</p>
+                        </TooltipContent>
+                      </Tooltip>
+                    );
+                  })}
+                  {today >= first && today < first + length && (
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute -inset-y-1 w-0.5 rounded bg-red-500"
+                      style={{ left: `${((today - first + 0.5) / length) * 100}%` }}
+                    />
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        </TooltipProvider>
         <p className="text-sm text-muted-foreground">
           {shift === 0 && "The red line is today. "}Choose a block to see its daily readings.
         </p>

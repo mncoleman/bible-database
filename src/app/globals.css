@@ -280,12 +280,14 @@
 /* Liquid Glass dropdowns and popovers — solid, so what is underneath
    never shows through the text */
 [data-slot="popover-content"],
+[data-slot="tooltip-content"],
 [data-slot="select-content"] {
   background: rgb(255, 255, 255);
   border-color: rgba(255, 255, 255, 0.65);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.70);
 }
 .dark [data-slot="popover-content"],
+.dark [data-slot="tooltip-content"],
 .dark [data-slot="select-content"] {
   background: rgb(30, 30, 30);
   border-color: rgba(255, 255, 255, 0.10);
@@ -389,6 +391,7 @@
   [data-slot="card"],
   [data-slot="dialog-content"],
   [data-slot="popover-content"],
+  [data-slot="tooltip-content"],
   [data-slot="select-content"] {
     background: hsl(var(--card) / 0.95);
   }
@@ -398,6 +401,7 @@
   [data-slot="card"],
   [data-slot="dialog-content"],
   [data-slot="popover-content"],
+  [data-slot="tooltip-content"],
   [data-slot="select-content"] {
     background: hsl(var(--card) / 0.95);
     backdrop-filter: none;
