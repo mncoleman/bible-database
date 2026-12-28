@@ -1,17 +1,21 @@
 "use client";
 
-import { use } from "react";
+import { use, useRef } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, ExternalLink, Plus } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SegmentBar } from "@/components/bible/segment-bar";
 import { ProgressBar } from "@/components/bible/progress-bar";
-import { useFilteredLogEntries } from "@/hooks/use-log-entries";
+import { useCreateLogEntry, useDeleteLogEntry, useFilteredLogEntries, useLogEntriesByDate } from "@/hooks/use-log-entries";
+import { useReadingPreferences } from "@/hooks/use-reading-preferences";
+import { useTodayString } from "@/hooks/use-today";
 import { useUserSettings } from "@/hooks/use-user-settings";
 import Bible from "@/lib/bible/bible";
 import type { VerseRange } from "@/lib/bible/bible";
+import { getAppReadingUrl, readingLink } from "@/lib/bible/bible-apps";
 
 export default function BookDetailPage({
   params,
@@ -23,6 +27,20 @@ export default function BookDetailPage({
   if (isNaN(bookIndex) || bookIndex < 1 || bookIndex > 66) notFound();
   const { data: settings, isPending: settingsPending } = useUserSettings();
   const { data: entries = [], isLoading } = useFilteredLogEntries(settings?.look_back_date);
+  const today = useTodayString();
+  const { data: todayEntries = [] } = useLogEntriesByDate(today);
+  const reading = useReadingPreferences();
+  const createEntry = useCreateLogEntry();
+  const deleteEntry = useDeleteLogEntry();
+  // Chapters being saved, so a double tap doesn't log one twice.
+  const saving = useRef(new Set<number>());
+  const save = (chapter: number, change: () => Promise<unknown>) => {
+    if (saving.current.has(chapter)) return;
+    saving.current.add(chapter);
+    change()
+      .catch((error: Error) => toast.error(error.message))
+      .finally(() => saving.current.delete(chapter));
+  };
 
   const ranges: VerseRange[] = entries.map((e) => ({
     startVerseId: e.start_verse_id,
@@ -81,10 +99,16 @@ export default function BookDetailPage({
               chapterVerseCount > 0
                 ? ((readVerses / chapterVerseCount) * 100).toFixed(0)
                 : "0";
+            const start = Bible.makeVerseId(bookIndex, chapterIndex, 1);
+            const end = Bible.makeVerseId(bookIndex, chapterIndex, chapterVerseCount);
+            // Only today's own entry for exactly this chapter can be undone here.
+            const own = todayEntries.find((e) => e.start_verse_id === start && e.end_verse_id === end);
+            const logged = !!own || todayEntries.some((e) => e.start_verse_id <= start && e.end_verse_id >= end);
+            const url = getAppReadingUrl(reading.app, reading.version, bookIndex, chapterIndex);
 
             return (
-              <Card key={chapterIndex} className="p-3">
-                <div className="flex justify-between items-center mb-2">
+              <Card key={chapterIndex} className="gap-3 p-3">
+                <div className="flex justify-between items-center">
                   <span className="font-medium text-sm">
                     Chapter {chapterIndex}
                   </span>
@@ -93,6 +117,35 @@ export default function BookDetailPage({
                   </span>
                 </div>
                 <SegmentBar segments={segments} />
+                <div className="flex gap-2">
+                  <Button asChild variant="outline" size="sm">
+                    <a {...readingLink(url)} aria-label={`Open ${bookName} ${chapterIndex}`}>
+                      {url.startsWith("/") ? <BookOpen /> : <ExternalLink />}
+                      Open
+                    </a>
+                  </Button>
+                  <Button
+                    variant={logged ? "secondary" : "outline"}
+                    size="sm"
+                    aria-pressed={logged}
+                    aria-label={`Log ${bookName} ${chapterIndex} for today`}
+                    title={own ? "Logged today. Click to undo." : logged ? "Logged today with other chapters" : undefined}
+                    onClick={() => {
+                      if (own) save(chapterIndex, () => deleteEntry.mutateAsync(own.id));
+                      else if (logged)
+                        toast.message("This was logged today with other chapters.", {
+                          description: "You can change it on the Calendar page.",
+                        });
+                      else
+                        save(chapterIndex, () =>
+                          createEntry.mutateAsync({ date: today, start_verse_id: start, end_verse_id: end })
+                        );
+                    }}
+                  >
+                    {logged ? <Check /> : <Plus />}
+                    {logged ? "Logged today" : "Log"}
+                  </Button>
+                </div>
               </Card>
             );
           }

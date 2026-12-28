@@ -177,27 +177,21 @@ export default function ChecklistPage() {
     });
 
     if (isComplete) {
-      let remaining = toDelete.length;
-      toDelete.forEach((e) => {
-        deleteEntry.mutate(e.id, {
-          onError: (error) => toast.error(error.message),
-          onSettled: () => {
-            remaining--;
-            if (remaining <= 0) clearPending();
-          },
-        });
-      });
+      // Not mutate's own callbacks: those only run for the latest tap, which
+      // left the others stuck.
+      Promise.all(toDelete.map((e) => deleteEntry.mutateAsync(e.id)))
+        .catch((error: Error) => toast.error(error.message))
+        .finally(clearPending);
     } else {
       // Check: create entry for the full chapter
       const lastVerse = Bible.getChapterVerseCount(bookIndex, chapter);
-      createEntry.mutate({
+      createEntry.mutateAsync({
         date: today,
         start_verse_id: Bible.makeVerseId(bookIndex, chapter, 1),
         end_verse_id: Bible.makeVerseId(bookIndex, chapter, lastVerse),
-      }, {
-        onError: (error) => toast.error(error.message),
-        onSettled: clearPending,
-      });
+      })
+        .catch((error: Error) => toast.error(error.message))
+        .finally(clearPending);
     }
   }, [pendingChapters, entries, today, createEntry, deleteEntry]);
 
