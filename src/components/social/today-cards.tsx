@@ -66,7 +66,7 @@ export function GroupsCard() {
         {data.challenge && (
           <p className="text-sm text-muted-foreground">
             {data.challenge.name} has a group here.{" "}
-            <Link href="/groups" className="relative z-10 text-foreground underline underline-offset-4">
+            <Link href="/groups?join=challenge" className="relative z-10 text-foreground underline underline-offset-4">
               Join it
             </Link>{" "}
             to see how everyone&apos;s reading is going.

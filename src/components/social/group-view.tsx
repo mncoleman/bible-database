@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, UserMinus, UserPlus } from "lucide-react";
+import { ArrowLeft, CircleCheck, UserMinus, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Pill } from "@/components/pill";
 import { ConfirmButton } from "@/components/social/confirm-button";
@@ -116,7 +116,13 @@ function Group({ group: g }: { group: GroupDetail }) {
 
   return (
     <>
-      <h1 className="text-2xl font-bold text-balance">{g.name}</h1>
+      <div className="space-y-1">
+        <h1 className="text-2xl font-bold text-balance">{g.name}</h1>
+        <p className="flex items-center gap-1.5 text-sm text-green-700 dark:text-green-400">
+          <CircleCheck aria-hidden className="h-4 w-4" />
+          You&apos;re a member
+        </p>
+      </div>
       {plans.length > 1 && (
         <div role="group" aria-label="Show people by plan" className="flex flex-wrap gap-1.5">
           <Pill on={filter === "All"} onClick={() => setPicked("All")}>

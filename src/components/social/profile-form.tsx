@@ -13,10 +13,15 @@ import type { Social } from "@/lib/social/types";
 export function ProfileForm({
   profile,
   submit,
+  pending = false,
+  onSaving,
   onSaved,
 }: {
   profile: Social["profile"];
   submit: string;
+  /** Whatever follows saving is still going on. */
+  pending?: boolean;
+  onSaving?: () => void;
   onSaved?: () => void;
 }) {
   const { run, busy } = useSocialAction();
@@ -37,6 +42,7 @@ export function ProfileForm({
       className="space-y-4"
       onSubmit={async (e) => {
         e.preventDefault();
+        onSaving?.();
         if (await run("profile", { name, username: own ? username : "", findable, shareChapters, showTelegram })) onSaved?.();
       }}
     >
@@ -123,7 +129,7 @@ export function ProfileForm({
         )}
         <CheckRow on={findable} onChange={setFindable} label="Show up when people search by name or username" />
       </div>
-      <Button type="submit" disabled={busy || check.state === "taken" || check.state === "checking"} className="relative z-10">
+      <Button type="submit" disabled={busy || pending || check.state === "taken" || check.state === "checking"} className="relative z-10">
         {submit}
       </Button>
     </form>

@@ -1,31 +1,46 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { GroupRow } from "@/components/social/group-row";
 import { SocialPage } from "@/components/social/social-page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useSocialAction } from "@/hooks/use-social";
+import { useJoinChallenge, useSocialAction } from "@/hooks/use-social";
 import type { Social } from "@/lib/social/types";
 
 export default function GroupsPage() {
-  return <SocialPage title="Groups">{(data) => <Groups data={data} />}</SocialPage>;
+  return (
+    <Suspense>
+      <GroupsLoader />
+    </Suspense>
+  );
+}
+
+function GroupsLoader() {
+  const joining = useSearchParams().get("join") === "challenge";
+  return (
+    <SocialPage title="Groups" joining={joining}>
+      {(data) => <Groups data={data} />}
+    </SocialPage>
+  );
 }
 
 function Groups({ data }: { data: Social }) {
   const { run, busy } = useSocialAction();
+  const { join, busy: joining } = useJoinChallenge();
   const router = useRouter();
   const [name, setName] = useState("");
+  const { challenge } = data;
 
   return (
     <>
-      {data.challenge && (
+      {challenge && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">{data.challenge.name}</CardTitle>
+            <CardTitle className="text-base">{challenge.name}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-sm text-muted-foreground">
@@ -34,11 +49,8 @@ function Groups({ data }: { data: Social }) {
             </p>
             <Button
               className="relative z-10"
-              disabled={busy}
-              onClick={async () => {
-                const g = await run("join-challenge");
-                if (g) router.push(`/groups/${g.id}`);
-              }}
+              disabled={joining}
+              onClick={() => join(challenge.name)}
             >
               Join the group
             </Button>

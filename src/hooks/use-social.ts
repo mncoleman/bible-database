@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
@@ -68,5 +70,25 @@ export function useSocialAction() {
     busy: m.isPending,
     /** Resolves to null when it failed. */
     run: (action: string, body?: Record<string, unknown>) => m.mutateAsync({ action, body }).catch(() => null),
+  };
+}
+
+/** Joins the challenge group, says so, and opens it. */
+export function useJoinChallenge() {
+  const { run, busy } = useSocialAction();
+  const router = useRouter();
+  const [joined, setJoined] = useState(false);
+  return {
+    // Stays busy until the group opens, so a second tap can't join again.
+    busy: busy || joined,
+    /** Resolves to false when it failed. */
+    join: async (name: string) => {
+      const g = await run("join-challenge");
+      if (!g) return false;
+      setJoined(true);
+      toast.success(`You joined ${name}`);
+      router.push(`/groups/${g.id}`);
+      return true;
+    },
   };
 }
