@@ -156,7 +156,7 @@ export default function ResourcesPage() {
       <section className="space-y-4">
         <h1 className="text-3xl font-bold tracking-tight text-balance">The Bible Reading Challenge</h1>
         <p className="max-w-prose text-muted-foreground">
-          I am so glad you&apos;re here! This group started at the beginning of 2025 and reads
+          Welcome! This group started at the beginning of 2025 and reads
           through the Bible on five plans: 60 days, 90 days, 120 days, half a year, and a full year.
           Pick the one that fits you and join at the next start, or build your own.
         </p>
@@ -188,7 +188,7 @@ export default function ResourcesPage() {
             <p className="max-w-prose text-sm text-muted-foreground">
               This site has its own reading tracker. You need an account to use it.
               If you&apos;re in the Telegram group, sign in with Telegram and you get one right away.
-              Otherwise, request one with your email and I&apos;ll approve it.
+              Otherwise, request one with your email. You&apos;ll get a sign-in link once it&apos;s approved.
             </p>
             <dl className="grid gap-x-8 gap-y-5 text-sm sm:grid-cols-2 lg:grid-cols-4">
               {TRACKER.map((t) => (

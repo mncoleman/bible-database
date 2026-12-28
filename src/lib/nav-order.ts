@@ -13,7 +13,7 @@ export const SECTIONS = [
   {
     label: "Plan",
     pages: [
-      { href: "/plan", label: "My plan" },
+      { href: "/plan", label: "Reading plan" },
       { href: "/challenge", label: "Challenge" },
       { href: "/resources", label: "Resources" },
     ],

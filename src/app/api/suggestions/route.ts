@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   const name = cleanText(read.form.name, 80);
   const text = cleanText(read.form.text, 1500, true);
   if (!text) {
-    return NextResponse.json({ error: "Tell us about the resource." }, { status: 400 });
+    return NextResponse.json({ error: "Describe the resource first." }, { status: 400 });
   }
   try {
     await notifyAdmin(

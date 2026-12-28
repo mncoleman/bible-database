@@ -6,6 +6,8 @@ import {
   verifyTelegramIdToken,
   OAUTH_STATE_COOKIE,
   OAUTH_STATE_COOKIE_OPTIONS,
+  type OauthStateData,
+  type TelegramIdTokenPayload,
 } from "@/lib/telegram-oidc";
 import { db } from "@/lib/db";
 import { createTelegramUser, fillName, isGroupMember } from "@/lib/auth/telegram-members";
@@ -27,6 +29,15 @@ function fail(origin: string, error: string) {
   return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent(error)}`);
 }
 
+function readStateCookie(request: Request) {
+  return request.headers
+    .get("cookie")
+    ?.split(";")
+    .map((c) => c.trim())
+    .find((c) => c.startsWith(`${OAUTH_STATE_COOKIE}=`))
+    ?.slice(OAUTH_STATE_COOKIE.length + 1);
+}
+
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const origin = publicOrigin(request);
@@ -35,19 +46,11 @@ export async function GET(request: Request) {
   const state = url.searchParams.get("state");
   if (!code || !state) return fail(origin, "missing_params");
 
-  // Cookies API (request.cookies) doesn't persist mutations onto the response
-  // in route handlers, but reading is fine.
-  const stateCookie = request.headers
-    .get("cookie")
-    ?.split(";")
-    .map((c) => c.trim())
-    .find((c) => c.startsWith(`${OAUTH_STATE_COOKIE}=`))
-    ?.slice(OAUTH_STATE_COOKIE.length + 1);
-
+  const stateCookie = readStateCookie(request);
   if (!stateCookie) return fail(origin, "expired_state");
 
   const oauthData = await verifyOauthState(stateCookie);
-  if (!oauthData || oauthData.state !== state) {
+  if (!oauthData || oauthData.nonce || oauthData.state !== state) {
     return fail(origin, "invalid_state");
   }
 
@@ -63,7 +66,31 @@ export async function GET(request: Request) {
 
   const payload = await verifyTelegramIdToken(tokens.id_token);
   if (!payload) return fail(origin, "invalid_id_token");
+  return finish(origin, oauthData, payload);
+}
 
+/** From inside Telegram's own browser (`src/lib/telegram-in-app.ts`), which hands
+ *  the page an ID token instead of a code. */
+export async function POST(request: Request) {
+  const origin = publicOrigin(request);
+  const answer = async () => {
+    const stateCookie = readStateCookie(request);
+    const oauthData = stateCookie ? await verifyOauthState(stateCookie) : null;
+    if (!oauthData?.nonce) return fail(origin, "expired_state");
+    const token = (await request.formData().catch(() => null))?.get("id_token");
+    const payload = typeof token === "string" ? await verifyTelegramIdToken(token) : null;
+    if (!payload || payload.nonce !== oauthData.nonce) return fail(origin, "invalid_id_token");
+    return finish(origin, oauthData, payload);
+  };
+  const { headers } = await answer();
+  // 303 turns the form post into a normal page load.
+  const response = new NextResponse(null, { status: 303, headers });
+  // One try per nonce in this browser.
+  response.cookies.set(OAUTH_STATE_COOKIE, "", { ...OAUTH_STATE_COOKIE_OPTIONS, maxAge: 0 });
+  return response;
+}
+
+async function finish(origin: string, oauthData: OauthStateData, payload: TelegramIdTokenPayload) {
   // Treat sub as an opaque string — Telegram subs can exceed JS safe integer
   // and even Postgres bigint ranges, so don't coerce to number.
   const telegramId = typeof payload.sub === "string" ? payload.sub : String(payload.sub ?? "");
@@ -167,11 +194,13 @@ export async function GET(request: Request) {
   }
 
   // ---- SIGN-IN MODE ----
+  // The real id is checked too, so the same person never gets a second account.
   // Look up the linked user and mint a session directly — no magic-link
   // round-trip needed now that sessions are our own JWT cookie.
   const { rows: identity } = await db.query<{ user_id: string }>(
-    "select user_id from telegram_identities where telegram_id = $1",
-    [telegramId]
+    `select user_id from telegram_identities where telegram_id = $1 or chat_user_id = $2
+     order by (telegram_id = $1) desc limit 1`,
+    [telegramId, realId]
   );
   let user: DbUser | null;
   if (identity[0]) {

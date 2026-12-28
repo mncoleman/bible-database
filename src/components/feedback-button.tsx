@@ -51,7 +51,7 @@ export function FeedbackButton() {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Send feedback</DialogTitle>
-          <DialogDescription>Tell us what you&apos;d change, what you&apos;d add or what isn&apos;t working.</DialogDescription>
+          <DialogDescription>Share what you&apos;d change, what you&apos;d add or what isn&apos;t working.</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-4"

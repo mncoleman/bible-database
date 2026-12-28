@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TelegramButton } from "@/components/telegram-button";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -560,11 +561,7 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
                   <p className="text-sm text-muted-foreground">
                     Link your Telegram account to sign in with one tap.
                   </p>
-                  <Button variant="outline" asChild>
-                    <a href="/api/auth/telegram/start?link=1&next=/settings" rel="nofollow">
-                      Link Telegram
-                    </a>
-                  </Button>
+                  <TelegramButton href="/api/auth/telegram/start?link=1&next=/settings">Link Telegram</TelegramButton>
                 </>
               )}
             </CardContent>

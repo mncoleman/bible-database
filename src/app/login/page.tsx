@@ -4,6 +4,7 @@ import { useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
+import { TelegramButton } from "@/components/telegram-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,7 +19,7 @@ const ERRORS: Record<string, string> = {
   telegram_not_in_group:
     "This Telegram account isn't in the Bible Reading Challenge group. Join the group and try again, or request an account with your email.",
   too_many_signups: "A lot of new accounts were made today. Please try again tomorrow.",
-  group_check_failed: "We couldn't check the Telegram group just now. Please try again in a minute.",
+  group_check_failed: "The Telegram group couldn't be checked just now. Please try again in a minute.",
   session_mint_failed: "Could not start your session. Please try again.",
   user_not_found: "Linked user not found. Please contact support.",
   unauthenticated: "Please sign in first, then link Telegram from Settings.",
@@ -126,7 +127,7 @@ function LoginInner() {
                 onClick={emailLink}
                 disabled={linkState === "sending"}
               >
-                {linkState === "sending" ? "Sending…" : "Forgot password? Email me a link"}
+                {linkState === "sending" ? "Sending…" : "Forgot password? Get a link by email"}
               </Button>
             )}
           </form>
@@ -138,11 +139,7 @@ function LoginInner() {
               <div className="flex-1 border-t" />
             </div>
 
-            <Button variant="outline" className="w-full" asChild>
-              <a href="/api/auth/telegram/start" rel="nofollow">
-                Continue with Telegram
-              </a>
-            </Button>
+            <TelegramButton className="w-full">Continue with Telegram</TelegramButton>
             <p className="text-center text-xs text-muted-foreground">
               If you&apos;re in the Bible Reading Challenge group, this gives you an account right
               away. If you already have one with your email, sign in that way and link Telegram in Settings.

@@ -84,9 +84,9 @@ export function ProfileForm({
         <CheckRow
           on={shareChapters}
           onChange={setShareChapters}
-          label="Also show the chapters I read each day"
+          label="Also show the chapters read each day"
         />
-        <CheckRow on={findable} onChange={setFindable} label="Let people find me by searching my name or username" />
+        <CheckRow on={findable} onChange={setFindable} label="Show up when people search by name or username" />
       </div>
       <Button type="submit" disabled={busy} className="relative z-10">
         {submit}

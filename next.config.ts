@@ -56,7 +56,8 @@ const nextConfig: NextConfig = {
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: blob:",
               "font-src 'self'",
-              "connect-src 'self'",
+              // oauth.telegram.org is for signing in inside Telegram's own browser.
+              "connect-src 'self' https://oauth.telegram.org",
               "worker-src 'self'",
               "frame-ancestors 'none'",
               "base-uri 'self'",

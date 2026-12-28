@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicForm } from "@/components/public-form";
 import { Textarea } from "@/components/textarea";
-import { Button } from "@/components/ui/button";
+import { TelegramButton } from "@/components/telegram-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,11 +25,7 @@ export default function RequestAccountPage() {
         </CardHeader>
         <CardContent>
           <div className="mb-6 space-y-2">
-            <Button variant="outline" className="w-full" asChild>
-              <a href="/api/auth/telegram/start" rel="nofollow">
-                Continue with Telegram
-              </a>
-            </Button>
+            <TelegramButton className="w-full">Continue with Telegram</TelegramButton>
             <p className="text-center text-xs text-muted-foreground">
               If you&apos;re in the Bible Reading Challenge group, this gives you an account right away.
             </p>
@@ -47,7 +43,7 @@ export default function RequestAccountPage() {
               <div className="space-y-2">
                 <p className="font-medium">Your request was sent.</p>
                 <p className="text-sm text-muted-foreground">
-                  Once Matthew approves it, you&apos;ll get an email with a link to sign in.
+                  Once it&apos;s approved, you&apos;ll get an email with a link to sign in.
                 </p>
               </div>
             }
@@ -64,7 +60,7 @@ export default function RequestAccountPage() {
               <Label htmlFor="message">
                 Message <span className="font-normal text-muted-foreground">(optional)</span>
               </Label>
-              <Textarea id="message" name="message" maxLength={1000} placeholder="How do we know each other?" />
+              <Textarea id="message" name="message" maxLength={1000} placeholder="How did you hear about the group?" />
             </div>
           </PublicForm>
           <p className="mt-6 text-center text-sm text-muted-foreground">

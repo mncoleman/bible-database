@@ -371,7 +371,7 @@ function Builder({
                       : `You're following ${inGroupPlan(saved) ? `the group's ${planTitle(saved)}` : "your own plan"}. Save to switch to this one. What you've already read stays in your log.`
                     : "Save this plan to follow it day by day. Marking a day as read adds it to your reading log."}
                 </p>
-                <CheckRow on={setGoal} onChange={setSetGoal} label="Use this plan for my dates and daily goal too" />
+                <CheckRow on={setGoal} onChange={setSetGoal} label="Use this plan for the dates and daily goal in Settings" />
                 <div className="flex flex-wrap gap-2">
                   <Button className="relative z-10" onClick={() => savePlan(cfg, setGoal)} disabled={save.isPending || !days.length}>
                     {save.isPending
@@ -386,7 +386,7 @@ function Builder({
                   </Button>
                   {saved && (
                     <Button className="relative z-10" variant="outline" onClick={() => setDraft(null)}>
-                      Back to my plan
+                      Back to the saved plan
                     </Button>
                   )}
                 </div>
@@ -650,7 +650,7 @@ function Settings({
         )}
       </Field>
 
-      <Field label="How I read it">
+      <Field label="Customize order">
         <div className="flex flex-wrap gap-1.5">
           {(Object.keys(ORDERS) as Order[]).map((o) => (
             <Pill key={o} on={cfg.order === o} onClick={() => edit({ order: o })}>
@@ -660,7 +660,7 @@ function Settings({
         </div>
       </Field>
 
-      <Field label="Days I read">
+      <Field label="Customize days">
         <div className="grid grid-cols-7 gap-1">
           {WEEKDAYS.map((w, i) => (
             <Pill key={w} aria-label={w} on={cfg.days.includes(i)} className="px-0" onClick={() => edit({ days: flip(cfg.days, i, "day") })}>
@@ -735,7 +735,7 @@ function Settings({
 
       {inGroup && isCustomized(cfg) && (
         <Button variant="outline" size="sm" className="relative z-10" onClick={() => edit(freshConfig(cyc))}>
-          Reset my changes
+          Reset changes
         </Button>
       )}
     </div>

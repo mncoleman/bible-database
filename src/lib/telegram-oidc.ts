@@ -27,7 +27,7 @@ function stateSecret(): Uint8Array {
   return new TextEncoder().encode(s);
 }
 
-function botId(): string {
+export function botId(): string {
   const tok = process.env.TELEGRAM_BOT_TOKEN;
   if (!tok) throw new Error("TELEGRAM_BOT_TOKEN missing from env");
   const [id] = tok.split(":");
@@ -61,6 +61,8 @@ export type OauthStateData = {
    */
   linkUserId?: string;
   next?: string;
+  /** Only for a sign-in inside Telegram's own browser, whose ID token repeats it. */
+  nonce?: string;
 };
 
 export async function signOauthState(data: OauthStateData): Promise<string> {
@@ -72,6 +74,7 @@ export async function signOauthState(data: OauthStateData): Promise<string> {
   if (data.link) payload.link = true;
   if (data.linkUserId) payload.linkUserId = data.linkUserId;
   if (data.next) payload.next = data.next;
+  if (data.nonce) payload.nonce = data.nonce;
   return new SignJWT(payload)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt(now)
@@ -88,6 +91,7 @@ export async function verifyOauthState(token: string): Promise<OauthStateData | 
       link: payload.link === true ? true : undefined,
       linkUserId: typeof payload.linkUserId === "string" ? payload.linkUserId : undefined,
       next: typeof payload.next === "string" ? payload.next : undefined,
+      nonce: typeof payload.nonce === "string" ? payload.nonce : undefined,
     };
   } catch {
     return null;
@@ -153,6 +157,7 @@ export type TelegramIdTokenPayload = {
   first_name?: string;
   last_name?: string;
   photo_url?: string;
+  nonce?: string;
 };
 
 /** The id bots know this person by, or null if Telegram left it out. */
