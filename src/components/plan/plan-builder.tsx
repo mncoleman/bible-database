@@ -109,11 +109,37 @@ function saveLocal(v: Local) {
 
 /* ---------- small controls ---------- */
 
-function Field({ label, guide, children }: { label: string; guide?: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div role="group" aria-label={label} data-guide={guide} className="space-y-2">
+    <div role="group" aria-label={label} className="space-y-2">
       <p className="text-sm font-medium">{label}</p>
       {children}
+    </div>
+  );
+}
+
+/** A list where one row is chosen, for choices too long to sit side by side. */
+function Choices({ label, rows }: { label: string; rows: { key: string; name: string; note?: string; on: boolean; pick: () => void }[] }) {
+  return (
+    <div role="group" aria-label={label} className="relative z-10 divide-y divide-foreground/10 overflow-hidden rounded-lg border border-foreground/15">
+      {rows.map((x) => (
+        <button
+          key={x.key}
+          type="button"
+          aria-pressed={x.on}
+          onClick={x.pick}
+          className={cn(
+            "flex w-full items-center gap-3 px-3 py-2 text-left text-sm outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50",
+            x.on ? "bg-foreground/10 font-medium" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+          )}
+        >
+          <span className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded-full border", x.on ? "border-primary" : "border-foreground/30")}>
+            {x.on && <span className="h-2 w-2 rounded-full bg-primary" />}
+          </span>
+          <span className="min-w-0 flex-1">{x.name}</span>
+          {x.note && <span className="shrink-0 text-xs font-normal text-muted-foreground">{x.note}</span>}
+        </button>
+      ))}
     </div>
   );
 }
@@ -596,11 +622,14 @@ function Settings({
 
   return (
     <div className="space-y-6">
-      <Field label="Group plan" guide="plan">
-        <div className="flex flex-wrap gap-1.5">
-          {CHALLENGE_PLANS.map((p) => (
+      <section data-guide="plan" className="space-y-3">
+        <h2 className="text-base font-semibold">Group plan</h2>
+        {/* Three across, then two, filling both rows. */}
+        <div role="group" aria-label="Plan" className="grid grid-cols-6 gap-1.5">
+          {CHALLENGE_PLANS.map((p, i) => (
             <Pill
               key={p.id}
+              className={cn("px-0", i < 3 ? "col-span-2" : "col-span-3")}
               on={p.id === cyc.plan.id}
               onClick={() => {
                 const c = currentCycle(p, today);
@@ -611,13 +640,16 @@ function Settings({
             </Pill>
           ))}
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {cycles.map((c) => (
-            <Pill key={c.key} on={c.key === cyc.key} onClick={() => choose(c.key)}>
-              {shortDate(c.start)} to {shortDate(c.end, true)}
-            </Pill>
-          ))}
-        </div>
+        <Choices
+          label={`${cyc.plan.name} dates`}
+          rows={cycles.map((c) => ({
+            key: c.key,
+            name: `${shortDate(c.start)} to ${shortDate(c.end, true)}`,
+            note: c.end < today ? "Ended" : c.start > today ? "Upcoming" : "Now",
+            on: c.key === cyc.key,
+            pick: () => choose(c.key),
+          }))}
+        />
         {inGroup ? (
           <p className="text-sm text-muted-foreground">
             The goal is the whole Bible by {shortDate(cyc.end, true)}. Read it in any order, on any days, and finish
@@ -648,19 +680,30 @@ function Settings({
             </Button>
           </div>
         )}
+      </section>
+
+      <div className="flex min-h-[calc(3.5rem+1px)] items-center justify-between gap-3 border-t border-foreground/15 pt-6">
+        <h2 className="text-base font-semibold">Customize</h2>
+        {inGroup && isCustomized(cfg) && (
+          <Button variant="outline" size="sm" className="relative z-10" onClick={() => edit(freshConfig(cyc))}>
+            Reset changes
+          </Button>
+        )}
+      </div>
+
+      <Field label="Order">
+        <Choices
+          label="Order"
+          rows={(Object.keys(ORDERS) as Order[]).map((o) => ({
+            key: o,
+            name: ORDERS[o],
+            on: cfg.order === o,
+            pick: () => edit({ order: o }),
+          }))}
+        />
       </Field>
 
-      <Field label="Customize order">
-        <div className="flex flex-wrap gap-1.5">
-          {(Object.keys(ORDERS) as Order[]).map((o) => (
-            <Pill key={o} on={cfg.order === o} onClick={() => edit({ order: o })}>
-              {ORDERS[o]}
-            </Pill>
-          ))}
-        </div>
-      </Field>
-
-      <Field label="Customize days">
+      <Field label="Reading days">
         <div className="grid grid-cols-7 gap-1">
           {WEEKDAYS.map((w, i) => (
             <Pill key={w} aria-label={w} on={cfg.days.includes(i)} className="px-0" onClick={() => edit({ days: flip(cfg.days, i, "day") })}>
@@ -705,13 +748,13 @@ function Settings({
       </Field>
 
       <Field label="Books">
-        <div className="flex flex-wrap gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5">
           {BOOK_SETS.map(([name, books]) => (
-            <Pill key={name} on={preset?.[0] === name} onClick={() => edit({ books: [...books] })}>
+            <Pill key={name} className="px-0" on={preset?.[0] === name} onClick={() => edit({ books: [...books] })}>
               {name}
             </Pill>
           ))}
-          <Pill on={!preset} aria-expanded={booksOpen} onClick={() => setBooksOpen(!booksOpen)}>
+          <Pill className="col-span-2" on={!preset} aria-expanded={booksOpen} onClick={() => setBooksOpen(!booksOpen)}>
             {preset ? "Choose books" : `${count(cfg.books.length, "book")} chosen`}
           </Pill>
         </div>
@@ -732,12 +775,6 @@ function Settings({
           </div>
         )}
       </Field>
-
-      {inGroup && isCustomized(cfg) && (
-        <Button variant="outline" size="sm" className="relative z-10" onClick={() => edit(freshConfig(cyc))}>
-          Reset changes
-        </Button>
-      )}
     </div>
   );
 }
