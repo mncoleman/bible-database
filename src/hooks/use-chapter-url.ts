@@ -2,9 +2,9 @@
 
 import { useUserSettings } from "@/hooks/use-user-settings";
 import { getAppReadingUrl, type BibleApp, type BibleVersion } from "@/lib/bible/bible-apps";
-import { CHAPTERS, publicChapterUrl } from "@/lib/plan/plan";
+import { CHAPTERS, chapterPath } from "@/lib/plan/plan";
 
-/** Opens chapters in the reader's chosen Bible app, or on mncoleman.com. */
+/** Opens chapters in the reader's chosen Bible app, or in ours when signed out. */
 export function useChapterUrl() {
   const { data: s } = useUserSettings();
   return (x: number) =>
@@ -15,5 +15,5 @@ export function useChapterUrl() {
           CHAPTERS[x].b + 1,
           CHAPTERS[x].c
         )
-      : publicChapterUrl(x);
+      : chapterPath(x);
 }

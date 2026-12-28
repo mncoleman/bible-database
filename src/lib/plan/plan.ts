@@ -74,8 +74,9 @@ export function chapterRange(x: number) {
   };
 }
 
-export const publicChapterUrl = (x: number) =>
-  `https://mncoleman.com/bible/${BOOK_WORDS[CHAPTERS[x].b][0]}/${CHAPTERS[x].c}/`;
+/** The chapter in this site's own reader. */
+export const chapterPath = (x: number) =>
+  `/read/${BOOK_WORDS[CHAPTERS[x].b][0]}/${CHAPTERS[x].c}`;
 
 /* ---------- dates ---------- */
 

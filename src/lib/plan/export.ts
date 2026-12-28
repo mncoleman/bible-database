@@ -9,7 +9,7 @@ import {
   dayText,
   isDayRead,
   planTitle,
-  publicChapterUrl,
+  chapterPath,
   shortDate,
   toIso,
 } from "./plan";
@@ -63,7 +63,7 @@ export function toIcs(c: PlanConfig, plan: BuiltPlan): string {
       `DTSTART;VALUE=DATE:${icsDate(d.d)}`,
       `DTEND;VALUE=DATE:${icsDate(d.d + 1)}`,
       `SUMMARY:${esc(dayText(d))}`,
-      `DESCRIPTION:${esc(publicChapterUrl(first))}`,
+      `DESCRIPTION:${esc(`https://bible.mncoleman.com${chapterPath(first)}`)}`,
       "TRANSP:TRANSPARENT",
       "END:VEVENT"
     );

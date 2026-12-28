@@ -12,6 +12,11 @@ const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   turbopack: {},
+  // The reader opens these with fs, which the standalone build can't see.
+  outputFileTracingIncludes: {
+    "/read/**": ["./data/bible/**/*"],
+    "/api/bible/**": ["./data/bible/**/*"],
+  },
   experimental: {
     optimizePackageImports: [
       "lucide-react",

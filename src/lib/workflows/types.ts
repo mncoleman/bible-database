@@ -63,7 +63,7 @@ export function parsePollConfig(v: unknown): PollConfig {
     timezone: zone(o.timezone, "America/New_York"),
     time: time(o.time, "08:00"),
     pin: o.pin !== false,
-    button_text: str(o.button_text, "📖 Bible Plan Resources", 60),
+    button_text: str(o.button_text, "Bible Plan Resources", 60),
     button_url: str(o.button_url, "https://bible.mncoleman.com/resources"),
   };
 }

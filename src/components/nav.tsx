@@ -66,7 +66,7 @@ function itemsFor(signedIn: boolean, isAdmin: boolean) {
   };
 }
 
-const PUBLIC = ["/resources", "/challenge", "/plan", "/login", "/request-account", "/sign-in", "/signup"];
+const PUBLIC = ["/resources", "/challenge", "/plan", "/read", "/login", "/request-account", "/sign-in", "/signup"];
 
 /** Nested admin pages have their own entries, so they don't light up Settings. */
 function isActive(pathname: string, href: string) {

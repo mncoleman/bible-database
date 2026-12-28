@@ -122,6 +122,8 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 
 `src/lib/plan/plan.ts` is the whole engine: challenge schedule, splitting chapters by word count, catch-up, share links. Dates in it are whole-day numbers. The five group plans are computed from month rules, so nothing needs creating each year.
 
+**Reader (`/read`, public).** `/read/<Book>/<chapter>#v<n>` replaced mncoleman.com/bible, which redirects here. Texts are `data/bible/<id>/<Book>.json.br`, built by `scripts/build-bible-texts.mjs` and listed in `src/lib/read/translations.ts`. Only public-domain, CC BY and CC BY-SA texts may be added; anything else goes in the Bible Gateway list in the same file. The chosen translation is a cookie; `?t=bsb` in a link wins over it.
+
 - `/plan` works signed out (progress in localStorage) and signed in.
 - Signed in, `reading_plans` holds one small config row per user. Progress is NOT stored: it is derived from `log_entries` dated on or after the plan's start, and marking a day writes ordinary log entries.
 

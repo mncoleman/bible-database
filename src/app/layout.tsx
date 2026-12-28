@@ -9,6 +9,7 @@ import { BeamsBackground } from "@/components/beams-background";
 import { PageTransition } from "@/components/page-transition";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://bible.mncoleman.com"),
   title: {
     default: "Bible Resources and Tracker",
     template: "%s | Bible Resources and Tracker",

@@ -179,6 +179,19 @@ const runtimeCaching = [
     handler: new NetworkOnly(),
   },
 
+  // --- Bible reader: network first ---
+  // The page depends on the chosen translation, so a cached copy could show the
+  // previous one right after switching. Falls back to the cache offline.
+  {
+    matcher: ({ request, url: { pathname }, sameOrigin }: { request: Request; url: URL; sameOrigin: boolean }) =>
+      sameOrigin && pathname.startsWith("/read/") && request.headers.get("RSC") === "1",
+    handler: new NetworkFirst({
+      cacheName: PAGES_CACHE_NAME.rsc,
+      networkTimeoutSeconds: 5,
+      plugins: [skipRedirectedPlugin, new ExpirationPlugin({ maxEntries: 32, maxAgeSeconds: 24 * 60 * 60 })],
+    }),
+  },
+
   // --- Pages: stale-while-revalidate for instant navigation ---
   // RSC prefetch responses
   {

@@ -1,5 +1,5 @@
 // [OSIS id, KJV word count per chapter], in Bible order. Used to balance daily
-// readings by length. Counted from the KJV text on mncoleman.com/bible.
+// readings by length. Counted from the KJV text in data/bible/kjv.
 export const BOOK_WORDS: [string, number[]][] = [
   ["Gen", [797, 632, 695, 632, 504, 579, 584, 586, 658, 496, 606, 536, 457, 606, 471, 412, 679, 867, 1108, 498, 775, 629, 539, 1816, 706, 889, 1263, 621, 830, 1022, 1417, 794, 508, 790, 664, 845, 942, 819, 666, 580, 1404, 977, 938, 874, 731, 766, 965, 639, 766, 687]],
   ["Exod", [457, 657, 791, 891, 594, 753, 692, 936, 982, 899, 325, 1493, 675, 931, 713, 1062, 465, 760, 702, 561, 893, 790, 827, 492, 926, 937, 558, 1235, 1341, 970, 438, 1092, 710, 1003, 820, 892, 738, 832, 1030, 821]],
