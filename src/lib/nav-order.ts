@@ -22,7 +22,6 @@ export const SECTIONS = [
     label: "Metrics",
     pages: [
       { href: "/metrics", label: "Metrics" },
-      { href: "/progress", label: "Progress" },
     ],
   },
   {
@@ -38,7 +37,7 @@ export const SECTIONS = [
       { href: "/settings", label: "Settings" },
       { href: "/settings/users", label: "Users", admin: true },
       { href: "/settings/workflows", label: "Workflows", admin: true },
-      { href: "/settings/feedback", label: "Feedback", admin: true },
+      { href: "/settings/feedback", label: "Feedback" },
     ],
   },
 ] satisfies { label: string; pages: { href: string; label: string; admin?: boolean }[] }[];
@@ -62,7 +61,7 @@ const GUEST_ORDER: Record<string, number> = {
 };
 
 /** Routes accessible via swipe on mobile (bottom nav pages, signed in) */
-export const SWIPE_ROUTES = ["/today", "/checklist", "/progress"] as const;
+export const SWIPE_ROUTES = ["/today", "/checklist", "/metrics"] as const;
 
 const NAV_ORDER: Record<string, number> = Object.fromEntries(
   NAV_ROUTES.map((route, i) => [route, i])

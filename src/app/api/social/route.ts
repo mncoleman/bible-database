@@ -27,6 +27,7 @@ const LIMITS = new Map<string, [max: number, ms: number]>(Object.entries({
   request: [20, 24 * HOUR],
   "friend-link": [30, 24 * HOUR],
   preview: [60, HOUR],
+  "check-username": [300, HOUR],
   accept: [30, HOUR],
   "create-group": [10, 24 * HOUR],
 }));
@@ -55,6 +56,7 @@ export async function POST(request: Request) {
       await store.saveProfile(me, { name: body.name, username: body.username, findable: body.findable, shareChapters: body.shareChapters });
       return json({ ok: true });
     }
+    if (action === "check-username") return json(await store.checkUsername(me, body.username));
     if (action === "preview") return json(await store.previewInvite(me, body.invite));
 
     if (action === "seen") {

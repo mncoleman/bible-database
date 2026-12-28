@@ -7,7 +7,7 @@ import { useLogEntries } from "@/hooks/use-log-entries";
 import { useMe } from "@/hooks/use-me";
 import { useUserSettings } from "@/hooks/use-user-settings";
 
-export const TRACKER_PAGES = ["/today", "/books", "/checklist", "/calendar", "/progress", "/metrics"];
+export const TRACKER_PAGES = ["/today", "/books", "/checklist", "/calendar", "/metrics"];
 
 /** Without this, a failed load looks like an empty reading log. */
 export function LoadError() {

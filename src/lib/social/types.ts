@@ -24,7 +24,8 @@ export type GroupSummary = {
 
 export type Notice = {
   id: string;
-  kind: "request" | "accepted" | "joined";
+  kind: "request" | "accepted" | "joined" | "reply";
+  /** The feedback's id for a reply, otherwise the person's name. */
   name: string;
   group: { id: string; name: string } | null;
   at: string;

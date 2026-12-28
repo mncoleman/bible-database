@@ -59,6 +59,8 @@ export async function proxy(request: NextRequest) {
       return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
     }
     const url = request.nextUrl.clone();
+    // Back to the page they wanted, once they're in.
+    url.search = request.method === "GET" ? `?next=${encodeURIComponent(url.pathname)}` : "";
     url.pathname = "/login";
     return NextResponse.redirect(url);
   }

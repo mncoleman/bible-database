@@ -39,24 +39,24 @@ export async function POST(request: Request) {
   }
   const page = pageName(body.page);
 
-  const { rows } = await db.query<{ name: string | null }>(
+  const { rows } = await db.query<{ id: string; name: string | null }>(
     `insert into feedback (user_id, kind, message, page)
      select u.id, $2, $3, $4 from users u where u.id = $1
-     returning (
+     returning id, (
        select coalesce(s.display_name, u.name, u.email)
        from users u left join user_settings s on s.user_id = u.id where u.id = $1
      ) as name`,
     [user.id, kind, message, page]
   );
   if (!rows[0]) return fail("unauthenticated", 401);
-  const { name } = rows[0];
+  const { id, name } = rows[0];
 
   // It's saved, so a problem at Telegram doesn't lose it.
   after(async () => {
     try {
       await notifyAdmin(
         `<b>${FEEDBACK_KINDS[kind].label}</b> from ${escapeHtml(name ?? "someone")}\nPage: ${escapeHtml(page)}\n\n<blockquote>${escapeHtml(message)}</blockquote>`,
-        [[{ text: "See all feedback", url: `${siteOrigin()}/settings/feedback` }]]
+        [[{ text: "Open to reply", url: `${siteOrigin()}/settings/feedback#${id}` }]]
       );
     } catch (e) {
       console.error("[feedback] Telegram failed", e instanceof Error ? e.message : e);

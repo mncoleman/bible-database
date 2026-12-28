@@ -28,6 +28,9 @@ const ERRORS: Record<string, string> = {
 
 function LoginInner() {
   const searchParams = useSearchParams();
+  const wanted = searchParams.get("next");
+  // Only a page on this site. The part after # isn't sent to the server, but the browser keeps it.
+  const next = wanted && /^\/[^/\\]/.test(wanted) ? wanted : null;
   const urlError = searchParams.get("error");
   const initialError = urlError ? ERRORS[urlError] ?? null : null;
 
@@ -71,7 +74,7 @@ function LoginInner() {
         body: JSON.stringify({ email, password }),
       });
       clearPageCaches();
-      window.location.href = "/today";
+      window.location.href = (next ?? "/today") + (next ? window.location.hash : "");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign-in failed");
       setLoading(false);
@@ -139,7 +142,10 @@ function LoginInner() {
               <div className="flex-1 border-t" />
             </div>
 
-            <TelegramButton className="w-full">Continue with Telegram</TelegramButton>
+            <TelegramButton
+              className="w-full"
+              href={`/api/auth/telegram/start${next ? `?next=${encodeURIComponent(next)}` : ""}`}
+            >Continue with Telegram</TelegramButton>
             <p className="text-center text-xs text-muted-foreground">
               If you&apos;re in the Bible Reading Challenge group, this gives you an account right
               away. If you already have one with your email, sign in that way and link Telegram in Settings.

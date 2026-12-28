@@ -240,7 +240,10 @@ create table if not exists feedback (
   page text not null,
   -- No longer written.
   issue_url text,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  -- The admin's answer, shown to whoever sent it.
+  reply text,
+  replied_at timestamptz
 );
 create index if not exists feedback_user_idx on feedback (user_id);
 

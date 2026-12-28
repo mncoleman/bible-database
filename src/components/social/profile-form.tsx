@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useSocialAction } from "@/hooks/use-social";
+import { useUsernameCheck } from "@/hooks/use-username-check";
 import { USERNAME_RULE, usernameFrom } from "@/lib/social/username";
 import type { Social } from "@/lib/social/types";
 
@@ -24,6 +25,9 @@ export function ProfileForm({
   // Follows the name until they type one of their own. Until then the server
   // picks, adding a number if this one is taken.
   const [own, setOwn] = useState(!!profile.username);
+  const check = useUsernameCheck(username, profile.username);
+  // Nothing typed yet, so move on to one that's free.
+  if (!own && check.state === "taken") setUsername(check.suggestion);
   const [findable, setFindable] = useState(profile.findable);
   const [shareChapters, setShareChapters] = useState(profile.shareChapters);
 
@@ -69,13 +73,36 @@ export function ProfileForm({
             maxLength={20}
             pattern="[a-z][a-z0-9_]{2,19}"
             title={USERNAME_RULE}
-            aria-describedby="social-username-help"
+            aria-describedby="social-username-status social-username-help"
+            aria-invalid={check.state === "taken" || undefined}
             autoComplete="off"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
           />
         </div>
+        <p id="social-username-status" role="status" className="text-sm empty:hidden">
+          {check.state === "checking" && <span className="text-muted-foreground">Checking…</span>}
+          {check.state === "free" && (
+            <span className="text-green-700 dark:text-green-400">@{username} is available</span>
+          )}
+          {check.state === "yours" && <span className="text-muted-foreground">This is your username now</span>}
+          {check.state === "taken" && (
+            <>
+              <span className="text-destructive dark:text-red-400">@{username} is taken.</span>{" "}
+              <button
+                type="button"
+                className="relative z-10 underline underline-offset-4"
+                onClick={() => {
+                  setOwn(true);
+                  setUsername(check.suggestion);
+                }}
+              >
+                Use @{check.suggestion}
+              </button>
+            </>
+          )}
+        </p>
         <p id="social-username-help" className="text-xs text-muted-foreground">
           Only you can have this one, so people with the same name can be told apart. {USERNAME_RULE}
         </p>
@@ -88,7 +115,7 @@ export function ProfileForm({
         />
         <CheckRow on={findable} onChange={setFindable} label="Show up when people search by name or username" />
       </div>
-      <Button type="submit" disabled={busy} className="relative z-10">
+      <Button type="submit" disabled={busy || check.state === "taken" || check.state === "checking"} className="relative z-10">
         {submit}
       </Button>
     </form>

@@ -250,12 +250,16 @@ export async function getNotices(me: string): Promise<Notice[]> {
        select 'joined', m.user_id, g.id, m.joined_at
        from groups g join group_members m on m.group_id = g.id
        where g.owner_id = $1 and m.user_id <> $1 and m.joined_at > now() - interval '30 days'
+       union all
+       select 'reply', id, null, replied_at from feedback
+       where user_id = $1 and replied_at > now() - interval '30 days'
      )
-     select concat_ws('-', n.kind, n.who, n.group_id) as id, n.kind, s.display_name as name,
-            n.group_id, g.name as group_name, n.at,
+     select concat_ws('-', n.kind, n.who, n.group_id) as id, n.kind,
+            case when n.kind = 'reply' then n.who::text else s.display_name end as name, n.group_id, g.name as group_name, n.at,
             n.at > coalesce((select notifications_seen_at from user_settings where user_id = $1), '-infinity') as "isNew"
-     from n join user_settings s on s.user_id = n.who and s.display_name is not null
+     from n left join user_settings s on s.user_id = n.who and n.kind <> 'reply'
      left join groups g on g.id = n.group_id
+     where n.kind = 'reply' or s.display_name is not null
      order by n.at desc limit 20`,
     [me]
   );
@@ -302,7 +306,7 @@ export async function saveProfile(me: string, v: { name: unknown; username: unkn
        on conflict (user_id) do update set
          display_name = excluded.display_name, findable = excluded.findable, share_chapters = excluded.share_chapters,
          username = case when $6 then excluded.username else coalesce(user_settings.username, excluded.username) end`,
-      [me, name, v.findable === true, v.shareChapters === true, username || (await freeUsername(name)), !!username]
+      [me, name, v.findable === true, v.shareChapters === true, username || (await freeUsername(usernameFrom(name))), !!username]
     );
   } catch (e) {
     if ((e as { constraint?: string }).constraint === "user_settings_username_idx") {
@@ -312,8 +316,14 @@ export async function saveProfile(me: string, v: { name: unknown; username: unkn
   }
 }
 
-async function freeUsername(name: string) {
-  const base = usernameFrom(name);
+export async function checkUsername(me: string, v: unknown): Promise<{ free: boolean; suggestion: string }> {
+  if (typeof v !== "string" || !USERNAME.test(v)) throw new SocialError(USERNAME_RULE);
+  const { rows } = await db.query("select 1 from user_settings where username = $1 and user_id <> $2", [v, me]);
+  return rows[0] ? { free: false, suggestion: await freeUsername(v.slice(0, 16)) } : { free: true, suggestion: v };
+}
+
+/** `base` must already be a valid username. */
+async function freeUsername(base: string) {
   const { rows } = await db.query<{ username: string }>(
     "select username from user_settings where username ~ ('^' || $1 || '[0-9]*$')",
     [base]

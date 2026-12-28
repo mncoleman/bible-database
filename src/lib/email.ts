@@ -53,6 +53,18 @@ export async function sendApprovalEmail(to: string, name: string, url: string, o
   );
 }
 
+/** Leaves the reply itself out, so it's only read signed in. */
+export async function sendFeedbackReplyEmail(to: string, url: string) {
+  const body = "The feedback you sent in Bible Tracker has a reply. Use the button below to read it.";
+  const note = "You're getting this because you sent feedback in Bible Tracker.";
+  await send(
+    to,
+    "Your feedback has a reply",
+    layout("Your feedback has a reply", [body], "Read the reply", url, note),
+    `${body.replace("the button", "the link")}\n\n${url}\n\n${note}`
+  );
+}
+
 export async function sendSignInEmail(to: string, url: string) {
   const body = "Use the button below to sign in to Bible Tracker. Once you're in, you can set a new password in Settings.";
   const note =

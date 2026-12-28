@@ -10,11 +10,16 @@ import type { Notice } from "@/lib/social/types";
 import { cn } from "@/lib/utils";
 
 const text = (n: Notice) =>
-  n.kind === "request"
-    ? `${n.name} wants to be friends`
-    : n.kind === "accepted"
-      ? `You and ${n.name} are now friends`
-      : `${n.name} joined ${n.group!.name}`;
+  n.kind === "reply"
+    ? "Your feedback has a reply"
+    : n.kind === "request"
+      ? `${n.name} wants to be friends`
+      : n.kind === "accepted"
+        ? `You and ${n.name} are now friends`
+        : `${n.name} joined ${n.group!.name}`;
+
+const href = (n: Notice) =>
+  n.kind === "reply" ? `/settings/feedback#${n.name}` : n.group ? `/groups/${n.group.id}` : "/friends";
 
 export function NotificationBell() {
   const { data: notices = [] } = useNotices();
@@ -60,7 +65,7 @@ export function NotificationBell() {
             {notices.map((n) => (
               <li key={n.id}>
                 <Link
-                  href={n.group ? `/groups/${n.group.id}` : "/friends"}
+                  href={href(n)}
                   onClick={() => change(false)}
                   className="flex items-start gap-2.5 rounded-md px-2 py-2 text-sm hover:bg-accent"
                 >
@@ -83,7 +88,7 @@ export function NotificationBell() {
           </ul>
         ) : (
           <p className="px-2 pb-2 text-sm text-muted-foreground">
-            Nothing yet. Friend requests and people joining your groups show up here.
+            Nothing yet. Friend requests, people joining your groups and replies to your feedback show up here.
           </p>
         )}
       </PopoverContent>

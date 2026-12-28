@@ -30,7 +30,7 @@ declare global {
 declare const self: ServiceWorkerGlobalScope;
 
 // Primary pages to warm-cache on SW activation for instant loads
-const APP_SHELL_URLS = ["/today", "/checklist", "/progress"];
+const APP_SHELL_URLS = ["/today", "/checklist", "/metrics"];
 
 const runtimeCaching = [
   // --- Static assets: cache-first (content-hashed, safe to cache indefinitely) ---

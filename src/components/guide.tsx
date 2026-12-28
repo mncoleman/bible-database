@@ -42,10 +42,10 @@ const STEPS: Step[] = [
     text: "Open a book and tap a chapter to log it for today. Tap it again to undo.",
   },
   {
-    path: "/progress",
+    path: "/metrics",
     target: "progress",
     title: "See your progress",
-    text: "How much of the Bible you've read, and how much you need to read each day to finish on time.",
+    text: "How much of the Bible you've read, your streak, and when you'll finish at the pace you're reading.",
   },
   {
     path: "/today",
@@ -57,7 +57,7 @@ const STEPS: Step[] = [
 
 // The guide only starts by itself here, so it never interrupts someone who is
 // reading or building a plan.
-const STARTS_ON = ["/today", "/books", "/checklist", "/calendar", "/progress", "/metrics"];
+const STARTS_ON = ["/today", "/books", "/checklist", "/calendar", "/metrics"];
 
 const SHOW = "show-guide";
 export const showGuide = () => window.dispatchEvent(new Event(SHOW));
