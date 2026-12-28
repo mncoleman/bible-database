@@ -170,6 +170,15 @@ const runtimeCaching = [
     }),
   },
 
+  // --- Admin pages: always network, never cache ---
+  // These are rendered on the server with live data. A cached copy shows the
+  // state before the last change (a workflow reading "Off" while it is on).
+  {
+    matcher: ({ url: { pathname }, sameOrigin }: { url: URL; sameOrigin: boolean }) =>
+      sameOrigin && pathname.startsWith("/settings/"),
+    handler: new NetworkOnly(),
+  },
+
   // --- Pages: stale-while-revalidate for instant navigation ---
   // RSC prefetch responses
   {
@@ -314,6 +323,9 @@ self.addEventListener("message", (event) => {
       caches.delete("apis"),
       caches.delete("supabase-rest"),
       caches.delete("others"),
+      caches.delete(PAGES_CACHE_NAME.html),
+      caches.delete(PAGES_CACHE_NAME.rsc),
+      caches.delete(PAGES_CACHE_NAME.rscPrefetch),
     ]);
   }
   // Called on successful sign-in to drop any navigation/page caches that

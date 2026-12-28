@@ -155,6 +155,21 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 /* ---------- builder ---------- */
 
 export function PlanBuilder() {
+  // A shared link carries its plan after the #. Read it once the page is in
+  // place: during an in-app navigation the address updates after first render.
+  const [link, setLink] = useState<{ n: number; cfg: PlanConfig | null }>({ n: 0, cfg: null });
+  useEffect(() => {
+    const take = () => {
+      const cfg = fromHash(window.location.hash);
+      if (!cfg) return;
+      window.history.replaceState(null, "", window.location.pathname);
+      setLink((l) => ({ n: l.n + 1, cfg }));
+    };
+    take();
+    window.addEventListener("hashchange", take);
+    return () => window.removeEventListener("hashchange", take);
+  }, []);
+
   const today = useToday();
   const { data: me, isError } = useMe();
   const { data: saved, isLoading, error } = useReadingPlan();
@@ -174,15 +189,32 @@ export function PlanBuilder() {
       </div>
     );
   }
-  return <Builder key={me?.id ?? "guest"} today={today} me={me ?? null} saved={saved ?? null} />;
+  return (
+    <Builder
+      key={`${me?.id ?? "guest"}-${link.n}`}
+      today={today}
+      me={me ?? null}
+      saved={saved ?? null}
+      shared={link.cfg}
+    />
+  );
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-function Builder({ today, me, saved }: { today: number; me: Me | null; saved: PlanConfig | null }) {
+function Builder({
+  today,
+  me,
+  saved,
+  shared,
+}: {
+  today: number;
+  me: Me | null;
+  saved: PlanConfig | null;
+  shared: PlanConfig | null;
+}) {
   const [local, setLocal] = useState<Local>(() => {
     const l = loadLocal();
-    const shared = fromHash(window.location.hash);
     if (!shared) return l;
     // A shared link replaces the settings but keeps any progress on that plan.
     return {
@@ -192,7 +224,6 @@ function Builder({ today, me, saved }: { today: number; me: Me | null; saved: Pl
   });
   const [draft, setDraft] = useState<PlanConfig | null>(() => {
     if (!me) return null;
-    const shared = fromHash(window.location.hash);
     if (shared) return same(shared, saved) ? null : shared;
     return saved ? null : local.cur ? local.plans[local.cur].cfg : null;
   });
@@ -203,9 +234,6 @@ function Builder({ today, me, saved }: { today: number; me: Me | null; saved: Pl
   const [setGoal, setSetGoal] = useState(true);
   const [confirmRemove, setConfirmRemove] = useState(false);
 
-  useEffect(() => {
-    if (window.location.hash) window.history.replaceState(null, "", window.location.pathname);
-  }, []);
   useEffect(() => {
     if (!me) saveLocal(local);
   }, [me, local]);
