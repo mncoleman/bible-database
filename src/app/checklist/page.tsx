@@ -233,7 +233,7 @@ export default function ChecklistPage() {
 
       {/* Daily Goal — sticky */}
       <div
-        className="sticky top-14 z-10 py-3 -mx-1 px-1 space-y-2 rounded-lg"
+        className="sticky top-14 z-10 px-4 py-3 space-y-2 rounded-lg"
         style={{
           backgroundColor: "var(--glass-bg)",
           backdropFilter: "blur(40px) saturate(var(--glass-saturate))",
@@ -326,7 +326,8 @@ function ChapterGrid({
   }, [allRanges, book.bibleOrder]);
 
   return (
-    <div className="grid grid-cols-5 gap-1 p-1">
+    // Five across on phones. Wider screens fit more squares, not bigger ones.
+    <div className="grid grid-cols-5 gap-1.5 py-1 sm:grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))]">
       {Array.from({ length: book.chapterCount }, (_, i) => i + 1).map(
         (ch) => {
           const chapterVerses = Bible.getChapterVerseCount(
@@ -355,7 +356,7 @@ function ChapterGrid({
               aria-label={`${book.name} chapter ${ch}${chapterComplete ? ", complete" : chapterPartial ? ", partial" : ""}${hasCatchup ? `, ${Math.round(catchupFraction * 100)}% catch-up` : ""}`}
               onClick={() => onToggle(book.bibleOrder, ch, chapterComplete)}
               className={cn(
-                "relative flex items-center justify-center rounded text-xs font-medium border cursor-pointer transition-colors aspect-square overflow-hidden",
+                "relative flex items-center justify-center rounded-md text-xs font-medium border cursor-pointer transition-colors aspect-square overflow-hidden",
                 chapterComplete &&
                   "bg-primary text-primary-foreground border-primary hover:bg-primary/80",
                 chapterPartial &&
@@ -374,12 +375,12 @@ function ChapterGrid({
                   style={{ width: `${catchupFraction * 100}%` }}
                 />
               )}
-              <span className="relative text-2xl sm:text-[3rem] leading-none">{ch}</span>
+              <span className="relative text-xl leading-none">{ch}</span>
               {chapterComplete && (
-                <Check className="absolute top-1 right-1 h-4 w-4 sm:h-6 sm:w-6" />
+                <Check className="absolute top-1 right-1 h-4 w-4" />
               )}
               <span className={cn(
-                "absolute bottom-0.5 left-0.5 text-[0.7rem] sm:text-[1.8rem] leading-none tabular-nums",
+                "absolute bottom-1 left-1 text-[0.7rem] leading-none tabular-nums",
                 chapterComplete ? "opacity-80" : "opacity-75"
               )}>
                 {chapterVerses}
@@ -402,12 +403,12 @@ function ChapterGrid({
                 >
                   {toggleAnim.kind === "check" ? (
                     <Check
-                      className="h-16 w-16 text-green-500"
+                      className="h-12 w-12 text-green-500"
                       strokeWidth={3}
                     />
                   ) : (
                     <X
-                      className="h-16 w-16 text-red-500"
+                      className="h-12 w-12 text-red-500"
                       strokeWidth={3}
                     />
                   )}
