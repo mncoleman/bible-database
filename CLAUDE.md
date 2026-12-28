@@ -156,7 +156,7 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 
 ## Navigation
 
-`SECTIONS` in `src/lib/nav-order.ts` is the signed-in menu: Read, Plan, Metrics, Friends, Settings. Each opens on its first page, and its pages are tabs under the header. Add a page there and it shows up in the menu, the tabs and the slide order. Signed-out visitors get Resources, Challenge and Plan.
+`SECTIONS` in `src/lib/nav-order.ts` is the signed-in menu: Read, Plan, Metrics, Groups, Settings. Each opens on its first page, and its pages are tabs under the header. Add a page there and it shows up in the menu, the tabs and the slide order. Signed-out visitors get Resources, Challenge and Plan.
 
 ## Workflows
 

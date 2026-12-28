@@ -25,10 +25,10 @@ export const SECTIONS = [
     ],
   },
   {
-    label: "Friends",
+    label: "Groups",
     pages: [
-      { href: "/friends", label: "Friends" },
       { href: "/groups", label: "Groups" },
+      { href: "/friends", label: "Friends" },
     ],
   },
   {

@@ -31,7 +31,7 @@ const ICONS: Record<(typeof SECTIONS)[number]["label"], LucideIcon> = {
   Read: BookOpen,
   Plan: ListChecks,
   Metrics: LineChart,
-  Friends: UsersRound,
+  Groups: UsersRound,
   Settings,
 };
 

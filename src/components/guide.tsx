@@ -49,9 +49,9 @@ const STEPS: Step[] = [
   },
   {
     path: "/today",
-    target: "nav-friends",
+    target: "nav-groups",
     title: "Read with other people",
-    text: "Add friends and join groups here to see how each other's reading is going. Your daily goal and finish date are next to it, in Settings.",
+    text: "Join groups and add friends here to see how each other's reading is going. Your daily goal and finish date are next to it, in Settings.",
   },
 ];
 
@@ -134,7 +134,7 @@ function GuideSteps({ onClose }: { onClose: () => void }) {
       if (key === seen) return;
       seen = key;
       // At the bottom of the screen, above the phone menu.
-      const menu = [...document.querySelectorAll('[data-guide="nav-friends"]')]
+      const menu = [...document.querySelectorAll('[data-guide="nav-groups"]')]
         .map((e) => e.getBoundingClientRect())
         .find((m) => m.height > 0 && m.top > vh / 2);
       const bottom = (menu ? menu.top - PAD : vh) - GAP - height;
