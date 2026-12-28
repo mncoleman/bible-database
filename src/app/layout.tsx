@@ -6,6 +6,7 @@ import { Nav } from "@/components/nav";
 import { Toaster } from "@/components/ui/sonner";
 import { CustomColorProvider } from "@/components/custom-color-provider";
 import { BeamsBackground } from "@/components/beams-background";
+import { ReaderLinks } from "@/components/read/reader-links";
 import { PageTransition } from "@/components/page-transition";
 
 export const metadata: Metadata = {
@@ -44,8 +45,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({
   children,
+  modal,
 }: Readonly<{
   children: React.ReactNode;
+  modal: React.ReactNode;
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
@@ -63,6 +66,8 @@ export default function RootLayout({
             <main className="container max-w-screen-xl mx-auto px-4 py-6 pb-20 lg:pb-6">
               <PageTransition>{children}</PageTransition>
             </main>
+            <ReaderLinks />
+            {modal}
             <Toaster duration={2000} />
           </QueryProvider>
         </ThemeProvider>

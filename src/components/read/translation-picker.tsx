@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Check, ChevronDown, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,13 +22,14 @@ export function TranslationPicker({
   current,
   here,
   gateway,
+  inDialog,
 }: {
   current: Option;
   here: Option[];
   gateway: GatewayOption[];
+  inDialog: boolean;
 }) {
   const router = useRouter();
-  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [pending, startTransition] = useTransition();
@@ -41,15 +42,16 @@ export function TranslationPicker({
   function choose(id: string) {
     remember(id);
     setOpen(false);
-    startTransition(() => {
-      // Drops a ?t= from a shared link, which would win over the new choice.
-      router.replace(pathname + window.location.hash, { scroll: false });
-      router.refresh();
-    });
+    // A ?t= from a shared link would win over the new choice, so load without it.
+    const { pathname, search, hash } = window.location;
+    if (search) window.location.replace(pathname + hash);
+    else startTransition(() => router.refresh());
   }
 
   return (
     <Popover
+      // Inside the reader window, only a modal popover can be scrolled.
+      modal={inDialog}
       open={open}
       onOpenChange={(next) => {
         setOpen(next);

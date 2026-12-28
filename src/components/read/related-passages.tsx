@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { formatRef, parseTarget, readHref, type Ref } from "@/lib/read/books";
 
@@ -31,9 +30,9 @@ export function RelatedPassages({ targets, translation }: { targets: string[]; t
       <ul className="mt-2 space-y-2 border-l pl-3 text-[0.8125rem] leading-snug">
         {refs.map(({ target, ref }) => (
           <li key={target}>
-            <Link href={readHref(ref)} prefetch={false} className="font-medium underline underline-offset-2 hover:no-underline">
+            <a href={readHref(ref)} className="font-medium underline underline-offset-2 hover:no-underline">
               {formatRef(ref)}
-            </Link>{" "}
+            </a>{" "}
             <span className="text-muted-foreground">{data?.[target] ?? (isLoading ? "Loading…" : "")}</span>
           </li>
         ))}
