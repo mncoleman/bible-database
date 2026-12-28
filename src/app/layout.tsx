@@ -15,24 +15,29 @@ import { PageTransition } from "@/components/page-transition";
 export const metadata: Metadata = {
   metadataBase: new URL("https://bible.mncoleman.com"),
   title: {
-    default: "Bible Resources and Tracker",
-    template: "%s | Bible Resources and Tracker",
+    default: "Bible Tracker",
+    template: "%s | Bible Tracker",
   },
   description: "Bible reading plans, resources and a reading tracker.",
   manifest: "/manifest.json",
   icons: {
-    icon: "/icon.svg",
+    icon: [
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/icon.svg", type: "image/svg+xml", sizes: "any" },
+    ],
     apple: "/apple-icon.png",
   },
+  // No title or description here, so each page's own are used.
   openGraph: {
-    title: "Bible Resources and Tracker",
-    description: "Bible reading plans, resources and a reading tracker.",
+    siteName: "Bible Tracker",
     type: "website",
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Bible Tracker" }],
   },
+  twitter: { card: "summary_large_image" },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Bible Resources and Tracker",
+    title: "Bible Tracker",
   },
 };
 

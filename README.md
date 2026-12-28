@@ -1,4 +1,4 @@
-# Bible Resources and Tracker
+# Bible Tracker
 
 A personal Bible reading tracker built with Next.js, React, and Postgres. Track daily reading progress, visualize completion across all 66 books, and stay on pace to read the entire Bible.
 

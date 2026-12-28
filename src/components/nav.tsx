@@ -25,6 +25,7 @@ import {
 import { useTheme } from "next-themes";
 import { AnimatedBibleLogo } from "@/components/bible/animated-bible-logo";
 import { NotificationBell } from "@/components/social/notification-bell";
+import { FeedbackButton } from "@/components/feedback-button";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -226,7 +227,7 @@ export function Nav() {
               className="flex min-w-0 items-center gap-2 font-semibold leading-tight justify-self-start"
             >
               <AnimatedBibleLogo className="h-7 w-7 shrink-0" />
-              <span>Bible Resources and Tracker</span>
+              <span>Bible Tracker</span>
             </Link>
 
             <nav aria-label="Main" className="hidden lg:flex items-center gap-1">
@@ -260,6 +261,7 @@ export function Nav() {
                   <Link href="/login">Sign in</Link>
                 </Button>
               )}
+              {me && <FeedbackButton />}
               {me && <NotificationBell />}
               <ThemeToggle />
             </div>

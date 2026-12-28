@@ -34,7 +34,7 @@ export default function SignInPage() {
       <Card className="w-full max-w-sm text-center">
         <CardHeader>
           <CardTitle className="text-2xl">
-            Bible Resources and Tracker
+            Bible Tracker
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">

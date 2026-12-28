@@ -1,4 +1,4 @@
-# Bible Resources and Tracker
+# Bible Tracker
 
 Bible reading plans, group resources and a reading tracker. The tracker was ported from mybiblelog-nuxt.
 
@@ -53,6 +53,7 @@ Two containers, one compose project: `app` (bible-database-app, port 3001) and `
 - `TELEGRAM_GROUP_ID` — the challenge group; its members get an account by signing in with Telegram (Bible Bot must be an admin there)
 - `RESEND_API_KEY`, `EMAIL_FROM` — sign-in emails
 - `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` — public forms refuse everything without these
+- `GITHUB_ISSUES_TOKEN` — files feedback as issues in this repo (Issues: read and write, this repo only). Without it feedback is still saved and sent on Telegram
 - `WORKFLOWS_ENABLED=1` — runs the scheduler; never set it on a second copy
 - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OIDC_CLIENT_SECRET`, `AUTH_STATE_SECRET` — Telegram OIDC
 
@@ -71,7 +72,7 @@ Secrets in repo settings: `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY`. Pushing to 
 
 ## Database
 
-Plain Postgres 17 in the `bible-db` container. Canonical schema: `db/schema.sql`, with dated changes in `db/migrations/` (users, log_entries, user_settings, telegram_identities, invites, account_requests, login_tokens, reading_plans, workflows, workflow_runs, friendships, friend_invites, groups, group_members + `handle_updated_at` triggers). `db/migrate-from-supabase.sh` is the historical one-time migration from the old Supabase stack.
+Plain Postgres 17 in the `bible-db` container. Canonical schema: `db/schema.sql`, with dated changes in `db/migrations/` (users, log_entries, user_settings, telegram_identities, invites, account_requests, login_tokens, reading_plans, workflows, workflow_runs, friendships, friend_invites, groups, group_members, feedback + `handle_updated_at` triggers). `db/migrate-from-supabase.sh` is the historical one-time migration from the old Supabase stack.
 
 `user_settings.guide_done` records that someone finished or skipped the first-time guide (`src/components/guide.tsx`). It points at elements by their `data-guide` value.
 
@@ -140,6 +141,7 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 - Friend links are hashed, single use, 14 days. Group links are stored readable so the owner can copy them again; removing someone replaces the link. A declined request stays, looks unanswered to the sender, and can't be repeated.
 - The `group_members_gone` trigger deletes empty groups and passes an ownerless one to its longest member.
 - `/api/social` is `no-store` and `NetworkOnly` in `sw.ts`. Keep it that way.
+- **Feedback** (header button, `/api/feedback`) is saved, filed as an issue labelled `app-feedback`, and sent on Telegram. This repo is public, so the issue never says who sent it; only Telegram and the database do.
 - **In the group's plan** (`inGroupPlan`) means the whole Bible within the group's dates. Order, reading days and an early finish are each person's choice. They're behind only if they're behind both their own schedule and the group's (`standingOf`), and reading counts from the group's start (`countsFrom`).
 - `telegram_identities.telegram_id` is the sign-in id, different for every app. Bots only know `chat_user_id`; use that to ask about the group chat.
 - The bell in the header (`getNotices`) is worked out from friendships and memberships; only `notifications_seen_at` is stored.

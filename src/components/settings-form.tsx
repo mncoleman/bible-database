@@ -376,7 +376,7 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
             </CardHeader>
             <CardContent className="space-y-3">
               <p className="text-sm text-muted-foreground">
-                Add Bible Resources and Tracker to your home screen for a native app experience with offline access.
+                Add Bible Tracker to your home screen for a native app experience with offline access.
               </p>
 
               <div className="space-y-4 text-sm">

@@ -159,7 +159,7 @@ export function UsersPageClient({ initialUsers, initialInvites, requests }: Prop
       <div>
         <h1 className="text-2xl font-bold">Users</h1>
         <p className="text-muted-foreground text-sm">
-          Manage who can sign in to Bible Resources and Tracker.
+          Manage who can sign in to Bible Tracker.
         </p>
       </div>
 

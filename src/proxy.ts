@@ -86,6 +86,6 @@ export const config = {
      * - favicon.ico (favicon file)
      * - public files (manifest, icons, etc.)
      */
-    "/((?!_next/static|_next/image|favicon.ico|manifest.json|icon-.*\\.png|sw\\.js|sw\\.js\\.map|swe-worker-.*\\.js|icon\\.svg|logo-(?:dark|light)\\.svg).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.json|icon-.*\\.png|apple-icon\\.png|og\\.png|sw\\.js|sw\\.js\\.map|swe-worker-.*\\.js|icon\\.svg|logo-(?:dark|light)\\.svg).*)",
   ],
 };

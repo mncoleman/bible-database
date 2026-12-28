@@ -31,7 +31,7 @@ function layout(heading: string, body: string[], button: string, url: string, no
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#fff;border-radius:12px;padding:32px">
 <tr><td>
-<p style="margin:0 0 24px;font-size:15px;font-weight:600;color:#666">Bible Resources and Tracker</p>
+<p style="margin:0 0 24px;font-size:15px;font-weight:600;color:#666">Bible Tracker</p>
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:#111">${escapeHtml(heading)}</h1>
 ${body.map(p).join("\n")}
 <p style="margin:24px 0"><a href="${escapeHtml(url)}" style="display:inline-block;background:#171717;color:#fff;text-decoration:none;font-size:16px;font-weight:600;padding:12px 24px;border-radius:8px">${escapeHtml(button)}</a></p>
@@ -42,24 +42,24 @@ ${body.map(p).join("\n")}
 export async function sendApprovalEmail(to: string, name: string, url: string, origin: string) {
   const heading = "Your account is ready";
   const body = [
-    `Hi ${name}, your account for Bible Resources and Tracker has been created. Use the button below to sign in.`,
+    `Hi ${name}, your account for Bible Tracker has been created. Use the button below to sign in.`,
   ];
   const note = `The link works once and expires in 7 days. After that, enter this email address at ${origin}/login and a new link will be sent to you.`;
   await send(
     to,
-    "Your account for Bible Resources and Tracker is ready",
+    "Your account for Bible Tracker is ready",
     layout(heading, body, "Sign in", url, note),
     `${body[0]}\n\n${url}\n\n${note}`
   );
 }
 
 export async function sendSignInEmail(to: string, url: string) {
-  const body = "Use the button below to sign in to Bible Resources and Tracker. Once you're in, you can set a new password in Settings.";
+  const body = "Use the button below to sign in to Bible Tracker. Once you're in, you can set a new password in Settings.";
   const note =
     "The link works once and expires in 30 minutes. If you didn't ask for it, you can ignore this email.";
   await send(
     to,
-    "Sign in to Bible Resources and Tracker",
+    "Sign in to Bible Tracker",
     layout("Sign in", [body], "Sign in", url, note),
     `${body.replace("the button", "the link")}\n\n${url}\n\n${note}`
   );

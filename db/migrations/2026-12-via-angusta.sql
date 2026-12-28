@@ -1,4 +1,4 @@
--- Bible Resources and Tracker: account requests, emailed sign-in links, saved reading plans
+-- Bible Tracker: account requests, emailed sign-in links, saved reading plans
 -- and server-side workflows. Safe to run more than once.
 begin;
 
