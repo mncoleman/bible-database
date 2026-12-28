@@ -1,4 +1,5 @@
 import "server-only";
+import { rateLimit } from "@/lib/rate-limit";
 import crypto from "crypto";
 import { db } from "@/lib/db";
 import { siteOrigin } from "@/lib/site";
@@ -44,3 +45,12 @@ export async function usedLinkRecently(userId: string): Promise<boolean> {
   );
   return rows.length > 0;
 }
+
+/**
+ * Whether a requested sign-in email may go out. The total stays under the mail
+ * provider's daily quota so nobody can use it up and block approval emails.
+ */
+export const mayEmailLink = (userId: string) =>
+  rateLimit(`link-user:${userId}`, 5, 3600_000) &&
+  rateLimit(`link-user-day:${userId}`, 10, 24 * 3600_000) &&
+  rateLimit("link-all", 50, 24 * 3600_000);

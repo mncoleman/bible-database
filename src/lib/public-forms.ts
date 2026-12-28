@@ -37,5 +37,6 @@ export function cleanText(v: unknown, max: number, multiline = false): string {
   const t = multiline
     ? v.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ")
     : v.replace(/[\u0000-\u001f\u007f]+/g, " ");
-  return t.trim().slice(0, max);
+  // Invisible and direction-changing characters can disguise what is shown.
+  return t.replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, "").trim().slice(0, max);
 }

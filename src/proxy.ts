@@ -28,6 +28,21 @@ const isPublicPath = (path: string) =>
   PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
 
 export async function proxy(request: NextRequest) {
+  // SameSite cookies still travel between subdomains, so a script on another
+  // mncoleman.com site could post here as the signed-in user. Browsers label
+  // those requests; Telegram's webhook has its own secret.
+  const path = request.nextUrl.pathname;
+  if (
+    path.startsWith("/api/") &&
+    path !== "/api/telegram/webhook" &&
+    !["GET", "HEAD"].includes(request.method)
+  ) {
+    const site = request.headers.get("sec-fetch-site");
+    if (site && site !== "same-origin" && site !== "none") {
+      return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    }
+  }
+
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   const session = token ? await verifySession(token) : null;
 

@@ -1,6 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { findUserByEmail } from "@/lib/auth/users";
-import { createLoginLink } from "@/lib/auth/login-links";
+import { createLoginLink, mayEmailLink } from "@/lib/auth/login-links";
 import { sendSignInEmail } from "@/lib/email";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   after(async () => {
     try {
       const user = await findUserByEmail(email);
-      if (!user || !rateLimit(`link-user:${user.id}`, 5, HOUR)) return;
+      if (!user || !mayEmailLink(user.id)) return;
       await sendSignInEmail(user.email, await createLoginLink(user.id, 30));
     } catch (e) {
       console.error("[sign-in link] failed", e instanceof Error ? e.message : e);
