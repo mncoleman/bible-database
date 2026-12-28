@@ -4,6 +4,7 @@ import { ArrowRight, ExternalLink } from "lucide-react";
 import { ChallengeNow } from "@/components/challenge-status";
 import { JoinButton } from "@/components/join-button";
 import { PublicForm } from "@/components/public-form";
+import { TrackerButtons } from "@/components/tracker-buttons";
 import { Textarea } from "@/components/textarea";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -17,7 +18,13 @@ export const metadata: Metadata = {
 };
 export const dynamic = "force-dynamic";
 
-type Resource = { name: string; about: string; links: { label: string; href: string }[] };
+type Resource = {
+  name: string;
+  about: string;
+  /** How it differs from the tracker on this site. */
+  differences?: { label: string; text: string }[];
+  links: { label: string; href: string }[];
+};
 
 const PLANS: Resource[] = [
   {
@@ -50,11 +57,45 @@ const PLANS: Resource[] = [
   },
 ];
 
+const TRACKER: { name: string; about: string }[] = [
+  {
+    name: "Follow a plan",
+    about:
+      "Save a plan and the Today page shows that day's chapters. Tap to mark them read. If you fall behind, it can spread what's left over the days you have.",
+  },
+  {
+    name: "Log anything you read",
+    about: "Add any chapters or verses, whether or not they're in your plan, or tick off chapters you've already read.",
+  },
+  {
+    name: "See your progress",
+    about: "How much of the Bible you've read, book by book, on a calendar and in charts, and whether you're ahead or behind.",
+  },
+  {
+    name: "Keep it anywhere",
+    about: "Your plan and reading log are saved to your account, so they're the same on your phone and computer.",
+  },
+];
+
 const TOOLS: Resource[] = [
   {
     name: "MyBibleLog",
     about:
-      "A free tracker you can add to your phone's home screen. It doesn't tell you what to read each day. It shows how far through the Bible you are and which chapters you've read.",
+      "A free tracker made by someone else. Like the one on this site, it logs the verses you read and shows how far through the Bible you are.",
+    differences: [
+      {
+        label: "Only in MyBibleLog",
+        text: "Notes on what you read, a daily reminder email, and an Android app that works offline.",
+      },
+      {
+        label: "Only on this site",
+        text: "A reading plan that tells you what to read each day, the group's schedule, and the Bible text itself.",
+      },
+      {
+        label: "Switching",
+        text: "Export your reading log from MyBibleLog, then import the file here under Settings. Notes don't come across.",
+      },
+    ],
     links: [{ label: "Open MyBibleLog", href: "https://www.mybiblelog.com/" }],
   },
   {
@@ -74,10 +115,20 @@ function ResourceList({ items }: { items: Resource[] }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       {items.map((r) => (
-        <Card key={r.name}>
+        <Card key={r.name} className={r.differences && "sm:col-span-2"}>
           <CardContent className="flex h-full flex-col gap-2">
-            <h3 className="font-semibold">{r.name}</h3>
+            <h4 className="font-semibold">{r.name}</h4>
             <p className="text-sm text-muted-foreground">{r.about}</p>
+            {r.differences && (
+              <dl className="grid gap-x-6 gap-y-3 pt-2 text-sm sm:grid-cols-3">
+                {r.differences.map((d) => (
+                  <div key={d.label}>
+                    <dt className="font-medium">{d.label}</dt>
+                    <dd className="text-muted-foreground">{d.text}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
             <div className="mt-auto flex flex-wrap gap-x-5 gap-y-1 pt-2">
               {r.links.map((l) => (
                 <a
@@ -131,13 +182,39 @@ export default function ResourcesPage() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold">Plans that are ready to use</h2>
-        <ResourceList items={PLANS} />
+        <h2 className="text-xl font-semibold">The tracker on this site</h2>
+        <Card>
+          <CardContent className="space-y-6">
+            <p className="max-w-prose text-sm text-muted-foreground">
+              This site has its own reading tracker, and it&apos;s free. You need an account to use it.
+              If you&apos;re in the Telegram group, sign in with Telegram and you get one right away.
+              Otherwise, request one with your email and I&apos;ll approve it.
+            </p>
+            <dl className="grid gap-x-8 gap-y-5 text-sm sm:grid-cols-2">
+              {TRACKER.map((t) => (
+                <div key={t.name} className="space-y-1">
+                  <dt className="font-semibold">{t.name}</dt>
+                  <dd className="text-muted-foreground">{t.about}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="relative z-10 flex flex-wrap gap-3">
+              <TrackerButtons />
+            </div>
+          </CardContent>
+        </Card>
       </section>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold">Tools</h2>
-        <ResourceList items={TOOLS} />
+      <section className="space-y-6">
+        <h2 className="text-xl font-semibold">Other resources</h2>
+        <div className="space-y-3">
+          <h3 className="font-medium text-muted-foreground">Reading plans</h3>
+          <ResourceList items={PLANS} />
+        </div>
+        <div className="space-y-3">
+          <h3 className="font-medium text-muted-foreground">Tools</h3>
+          <ResourceList items={TOOLS} />
+        </div>
       </section>
 
       <section className="space-y-4">
