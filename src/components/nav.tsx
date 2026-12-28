@@ -132,8 +132,8 @@ function SectionTabs({ pathname, isAdmin }: { pathname: string; isAdmin: boolean
               href={p.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex-1 px-2 py-3 text-center text-sm whitespace-nowrap transition-colors lg:flex-none lg:px-4",
-                "after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:rounded-full",
+                "relative flex-1 px-1 py-3 text-center text-sm whitespace-nowrap transition-colors lg:flex-none lg:px-4",
+                "after:absolute after:inset-x-1 after:-bottom-px lg:after:inset-x-2 after:h-0.5 after:rounded-full",
                 active
                   ? "font-medium text-foreground after:bg-foreground"
                   : "text-muted-foreground hover:text-foreground"

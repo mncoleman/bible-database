@@ -68,6 +68,16 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
 
   useEffect(() => onShowAccount(() => setTab("account")), []);
 
+  // Where linking Telegram comes back to when that Telegram is already taken.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("error") !== "telegram_already_linked_to_other_account") return;
+    toast.error("That Telegram account is already linked to another account here.", {
+      description: "Sign in with Telegram to open that account.",
+      duration: 12000,
+    });
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+
   // The reader links straight to these. Done once the plan above has loaded,
   // because it pushes them down.
   const planLoaded = plan !== undefined;

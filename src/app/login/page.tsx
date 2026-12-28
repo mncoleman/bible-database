@@ -20,6 +20,7 @@ const ERRORS: Record<string, string> = {
   telegram_not_in_group:
     "This Telegram account isn't in the Bible Reading Challenge group. Join the group and try again, or request an account with your email.",
   too_many_signups: "A lot of new accounts were made today. Please try again tomorrow.",
+  too_many_tries: "Too many tries. Wait an hour and try again.",
   group_check_failed: "The Telegram group couldn't be checked just now. Please try again in a minute.",
   session_mint_failed: "Could not start your session. Please try again.",
   user_not_found: "Linked user not found. Please contact support.",

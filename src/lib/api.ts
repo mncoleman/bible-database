@@ -9,14 +9,13 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
       ...init?.headers,
     },
   });
-  if (res.status === 401) {
-    throw new Error("Not authenticated");
-  }
   const json = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
-    throw new Error(
-      (json as { error?: string } | null)?.error ?? `Request failed (${res.status})`
-    );
+    const error = (json as { error?: string } | null)?.error;
+    // What the routes say when the session is gone. A wrong password is a 401 too,
+    // with its own message.
+    if (error === "unauthenticated") throw new Error("You're signed out. Sign in and try again.");
+    throw new Error(error ?? `Request failed (${res.status})`);
   }
   return json as T;
 }
