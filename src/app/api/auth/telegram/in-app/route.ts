@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth/server";
 import { publicOrigin } from "@/lib/public-origin";
+import { safeNext } from "@/lib/safe-next";
 import {
   OAUTH_STATE_COOKIE,
   OAUTH_STATE_COOKIE_OPTIONS,
@@ -16,8 +17,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   const url = new URL(request.url);
   const link = url.searchParams.get("link") === "1";
-  const rawNext = url.searchParams.get("next");
-  const next = rawNext && /^\/[^/\\]/.test(rawNext) ? rawNext : undefined;
+  const next = safeNext(url.searchParams.get("next")) ?? undefined;
 
   const user = await getSessionUser();
   const origin = publicOrigin(request);

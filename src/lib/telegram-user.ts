@@ -86,18 +86,19 @@ export async function answerBotChat(from: { id: number; username?: string }, tex
   }
 }
 
+const DAY = 24 * 3600_000;
 const checked = new Map<string, number>();
 
 /** People change their Telegram username, and someone else can pick up the old
  *  one, so it's looked up again now and then. Keeps the old one if Telegram
  *  can't say. */
-export async function refreshTelegramUsername(userId: string, maxAge = 0): Promise<string | null> {
+export async function refreshTelegramUsername(userId: string): Promise<string | null> {
   const { rows } = await db.query<{ chat: string | null; username: string | null }>(
     "select chat_user_id as chat, telegram_username as username from telegram_identities where user_id = $1",
     [userId]
   );
   const group = process.env.TELEGRAM_GROUP_ID;
-  if (!rows[0]?.chat || !group || Date.now() - (checked.get(userId) ?? 0) < maxAge) return rows[0]?.username ?? null;
+  if (!rows[0]?.chat || !group) return rows[0]?.username ?? null;
   checked.set(userId, Date.now());
   try {
     const { user } = await botCall<{ user?: { username?: string } }>("getChatMember", {
@@ -113,4 +114,15 @@ export async function refreshTelegramUsername(userId: string, maxAge = 0): Promi
   } catch {
     return rows[0].username;
   }
+}
+
+/** Looks up these people's usernames in the background, each at most daily. */
+export function keepUsernamesFresh(userIds: string[]) {
+  const due = userIds.filter((id) => Date.now() - (checked.get(id) ?? 0) > DAY);
+  if (!due.length) return;
+  // Claimed now, so other requests don't start the same lookups.
+  due.forEach((id) => checked.set(id, Date.now()));
+  void (async () => {
+    for (const id of due) await refreshTelegramUsername(id);
+  })().catch((e) => console.error("[telegram username]", e instanceof Error ? e.message : e));
 }

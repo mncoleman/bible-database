@@ -6,10 +6,11 @@ import Bible from "@/lib/bible/bible";
 import { countsFrom, parseConfig, toIso } from "@/lib/plan/plan";
 import { readingStatus, todayIn } from "@/lib/plan/status";
 import { cleanText } from "@/lib/public-forms";
+import { rateLimit } from "@/lib/rate-limit";
 import { tally } from "@/lib/social/tally";
 import type { GroupDetail, GroupSummary, InvitePreview, Named, Notice, Person, Social } from "@/lib/social/types";
 import { USERNAME, USERNAME_RULE, usernameFrom } from "@/lib/social/username";
-import { refreshTelegramUsername, tell } from "@/lib/telegram-user";
+import { keepUsernamesFresh, refreshTelegramUsername, tell } from "@/lib/telegram-user";
 
 // Nothing here may select an email address, or a Telegram username without
 // checking show_telegram: what these functions return is shown to other people.
@@ -53,6 +54,7 @@ async function peopleById(ids: string[]): Promise<Person[]> {
      where u.id = any($1::uuid[]) and s.display_name is not null`,
     [ids]
   );
+  keepUsernamesFresh(people.filter((p) => p.telegram).map((p) => p.id));
   const since = people.map((p) => {
     const config = parseConfig(p.config);
     return config ? toIso(countsFrom(config)) : (p.look_back_date ?? "-infinity");
@@ -149,7 +151,6 @@ export async function getSocial(me: string): Promise<Social | null> {
   // A session outlives a deleted account.
   if (!rows[0]) return null;
   const r = rows[0];
-  if (r.show_telegram) await refreshTelegramUsername(me, 24 * 3600_000);
 
   const [{ rows: links }, { rows: memberships }, { rows: challenge }] = await Promise.all([
     db.query<Named & { status: string; requested_by: string }>(
@@ -545,7 +546,8 @@ async function join(me: string, group: string, token?: string) {
     );
     return rowCount ? rows[0] : null;
   });
-  if (joined?.owner_id && joined.owner_id !== me) {
+  // Once a day, so leaving and joining over and over stays quiet.
+  if (joined?.owner_id && joined.owner_id !== me && rateLimit(`tell-joined:${group}:${me}`, 1, 24 * 3600_000)) {
     tell(joined.owner_id, `${await myName(me)} joined ${joined.name}`, { text: "See the group", path: `/groups/${group}` });
   }
 }

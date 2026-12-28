@@ -47,7 +47,7 @@ export async function replyToFeedback(id: string, text: string): Promise<Result>
   } catch (e) {
     console.error("[feedback] email failed", e instanceof Error ? e.message : e);
     // Taken back, so sending it again announces it properly.
-    await db.query("update feedback set reply = null, replied_at = null where id = $1", [id]);
+    await db.query("update feedback set reply = null, replied_at = null where id = $1 and reply = $2", [id, reply]);
     return { ok: false, message: "The email didn't send, so the reply wasn't either. Please try again." };
   }
 }
