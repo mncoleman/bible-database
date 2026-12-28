@@ -31,6 +31,17 @@ export async function botCall<T = unknown>(
   return json.result as T;
 }
 
+/** Downloads a file Telegram told the bot about. */
+export async function botFile(fileId: string): Promise<ArrayBuffer> {
+  const { file_path } = await botCall<{ file_path: string }>("getFile", { file_id: fileId });
+  // As above, an error here could contain the token.
+  const res = await fetch(`https://api.telegram.org/file/bot${process.env.BIBLE_BOT_TOKEN}/${file_path}`, {
+    signal: AbortSignal.timeout(15000),
+  }).catch(() => null);
+  if (!res?.ok) throw new Error("Telegram did not send the file");
+  return res.arrayBuffer();
+}
+
 export const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 

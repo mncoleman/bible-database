@@ -172,7 +172,7 @@ Client hooks call the app's own routes via `src/lib/api.ts` (thin fetch wrapper,
 - `GET /api/telegram-identity`, `POST /api/auth/telegram/unlink`
 - `GET|PUT|DELETE /api/plan`
 - `GET|POST /api/auth/password`
-- `GET /api/me` → `{ id, email, isAdmin }`
+- `GET /api/me` → `{ id, email, name, hasTelegram, isAdmin }`; `GET /api/me/photo` → their own Telegram picture through Bible Bot (`src/lib/telegram-photo.ts`), or 204
 
 `src/lib/db.ts` registers a pg type parser that returns DATE columns as `"YYYY-MM-DD"` strings — the app compares dates with plain string ordering; don't remove it.
 

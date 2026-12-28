@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { AnimatedBibleLogo } from "@/components/bible/animated-bible-logo";
+import { AccountLink } from "@/components/account-link";
 import { NotificationBell } from "@/components/social/notification-bell";
 import { FeedbackButton } from "@/components/feedback-button";
 import { Button } from "@/components/ui/button";
@@ -207,6 +208,7 @@ export function Nav() {
               {me && <FeedbackButton />}
               {me && <NotificationBell />}
               <ThemeToggle />
+              {me && <AccountLink me={me} />}
             </div>
           </div>
         </div>

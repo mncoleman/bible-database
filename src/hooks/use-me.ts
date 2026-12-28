@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-export type Me = { id: string; email: string; isAdmin: boolean };
+export type Me = { id: string; email: string; name: string; hasTelegram: boolean; isAdmin: boolean };
 
 const noStore = () => () => {};
 function wasSignedIn() {

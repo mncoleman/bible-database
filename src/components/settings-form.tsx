@@ -27,6 +27,7 @@ import {
 } from "@/hooks/use-telegram-identity";
 import { TelegramNotifications } from "@/components/telegram-notifications";
 import { PasswordCard } from "@/components/password-card";
+import { onShowAccount } from "@/components/account-link";
 import { ProfileForm } from "@/components/social/profile-form";
 import { useSocial } from "@/hooks/use-social";
 import { useMe } from "@/hooks/use-me";
@@ -64,6 +65,8 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
     goalEndDate === goals.goal_end_date;
 
   const [tab, setTab] = useState(() => (window.location.hash === "#bible-preferences" ? "reading" : "account"));
+
+  useEffect(() => onShowAccount(() => setTab("account")), []);
 
   // The reader links straight to these. Done once the plan above has loaded,
   // because it pushes them down.

@@ -58,7 +58,11 @@ export function useSocialAction() {
     mutationFn: ({ action, body }: { action: string; body?: Record<string, unknown> }) =>
       socialCall<Record<string, string>>(action, body),
     onError: (e) => toast.error(e.message),
-    onSettled: () => qc.invalidateQueries({ queryKey: [KEY] }),
+    onSettled: () => {
+      // A new name changes the initials in the header.
+      void qc.invalidateQueries({ queryKey: ["me"] });
+      return qc.invalidateQueries({ queryKey: [KEY] });
+    },
   });
   return {
     busy: m.isPending,
