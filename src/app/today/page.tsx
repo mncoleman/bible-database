@@ -21,8 +21,25 @@ import { useUserSettings } from "@/hooks/use-user-settings";
 import Bible from "@/lib/bible/bible";
 import type { LogEntry } from "@/lib/types";
 import { todayString } from "@/lib/bible/date-helpers";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import type { BibleApp, BibleVersion } from "@/lib/bible/bible-apps";
+
+const versesText = (n: number) => `${n.toLocaleString()} ${n === 1 ? "verse" : "verses"}`;
+
+const TONES = {
+  good: "text-green-700 dark:text-green-400",
+  bad: "text-red-700 dark:text-red-400",
+};
+
+function PlanRow({ label, value, tone }: { label: string; value: string; tone?: keyof typeof TONES }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-2.5 last:pb-0">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className={cn("text-right font-medium tabular-nums", tone && TONES[tone])}>{value}</dd>
+    </div>
+  );
+}
 
 export default function TodayPage() {
   const today = todayString();
@@ -228,38 +245,28 @@ export default function TodayPage() {
 
       {/* Plan Status */}
       {planStatus && (
-        <Card>
-          <CardHeader className="pb-2">
+        <Card className="gap-2">
+          <CardHeader>
             <CardTitle className="text-base">Plan Status</CardTitle>
-            <p className="text-xs text-muted-foreground">
-              {planStatus.startDate && <>{planStatus.startDate} &rarr; </>}
-              {planStatus.goalDate} ({planStatus.daysRemaining} days left)
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {planStatus.plannedDailyGoal.toLocaleString()} verses/day
-            </p>
           </CardHeader>
-          <CardContent className="space-y-2">
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Current daily needed</span>
-              <span
-                className="font-medium"
-                style={planStatus.versesToGetOnTrack <= 0 ? { color: "hsl(140 40% 35%)" } : undefined}
-              >
-                {planStatus.currentDailyNeeded.toLocaleString()} verses
-              </span>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Read today to be on track</span>
-              <span
-                className="font-medium"
-                style={planStatus.versesToGetOnTrack > 0 ? { color: "hsl(0 60% 35%)" } : undefined}
-              >
-                {planStatus.versesToGetOnTrack <= 0
-                  ? `${Math.abs(planStatus.versesToGetOnTrack).toLocaleString()} verses ahead`
-                  : `${planStatus.versesToGetOnTrack.toLocaleString()} verses`}
-              </span>
-            </div>
+          <CardContent>
+            <dl className="divide-y text-sm">
+              {planStatus.startDate && <PlanRow label="Start" value={planStatus.startDate} />}
+              <PlanRow label="Finish" value={planStatus.goalDate} />
+              <PlanRow
+                label="Time left"
+                value={planStatus.daysRemaining === 1 ? "1 day" : `${planStatus.daysRemaining.toLocaleString()} days`}
+              />
+              <PlanRow label="Daily goal" value={versesText(planStatus.plannedDailyGoal)} />
+              <PlanRow label="Needed per day" value={versesText(planStatus.currentDailyNeeded)} />
+              {planStatus.versesToGetOnTrack === 0 ? (
+                <PlanRow label="Status" value="On track" tone="good" />
+              ) : planStatus.versesToGetOnTrack < 0 ? (
+                <PlanRow label="Ahead by" value={versesText(-planStatus.versesToGetOnTrack)} tone="good" />
+              ) : (
+                <PlanRow label="Behind by" value={versesText(planStatus.versesToGetOnTrack)} tone="bad" />
+              )}
+            </dl>
           </CardContent>
         </Card>
       )}
@@ -311,22 +318,6 @@ function TodayCarousel({
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
-
-  // Prevent touch events from reaching the swipe-navigation handler on
-  // PageTransition so vertical scrolling inside the carousel isn't hijacked.
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const stop = (e: TouchEvent) => e.stopPropagation();
-    el.addEventListener("touchstart", stop, { passive: true });
-    el.addEventListener("touchmove", stop, { passive: true });
-    el.addEventListener("touchend", stop, { passive: true });
-    return () => {
-      el.removeEventListener("touchstart", stop);
-      el.removeEventListener("touchmove", stop);
-      el.removeEventListener("touchend", stop);
-    };
-  }, []);
 
   const handleScroll = useCallback(() => {
     const el = scrollRef.current;
