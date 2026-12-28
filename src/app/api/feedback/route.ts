@@ -2,9 +2,9 @@ import { after, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
 import { FEEDBACK_KINDS, FEEDBACK_MAX, type FeedbackKind } from "@/lib/feedback-kinds";
-import { createIssue } from "@/lib/github";
 import { cleanText } from "@/lib/public-forms";
 import { rateLimit } from "@/lib/rate-limit";
+import { siteOrigin } from "@/lib/site";
 import { escapeHtml, notifyAdmin } from "@/lib/telegram-bot";
 
 export const dynamic = "force-dynamic";
@@ -39,50 +39,28 @@ export async function POST(request: Request) {
   }
   const page = pageName(body.page);
 
-  const { rows } = await db.query<{ id: string; name: string | null }>(
+  const { rows } = await db.query<{ name: string | null }>(
     `insert into feedback (user_id, kind, message, page)
      select u.id, $2, $3, $4 from users u where u.id = $1
-     returning id, (
+     returning (
        select coalesce(s.display_name, u.name, u.email)
        from users u left join user_settings s on s.user_id = u.id where u.id = $1
      ) as name`,
     [user.id, kind, message, page]
   );
   if (!rows[0]) return fail("unauthenticated", 401);
-  const { id, name } = rows[0];
+  const { name } = rows[0];
 
-  // It's saved, so a problem at GitHub or Telegram doesn't lose it.
+  // It's saved, so a problem at Telegram doesn't lose it.
   after(async () => {
-    const { label, githubLabel } = FEEDBACK_KINDS[kind];
-    let issue: string | null = null;
-    try {
-      const first = message.split("\n")[0];
-      issue = await createIssue(
-        `${label}: ${first.length > 80 ? `${first.slice(0, 79).toWellFormed()}…` : first}`,
-        issueBody(message, page),
-        [githubLabel, "app-feedback"]
-      );
-      await db.query("update feedback set issue_url = $2 where id = $1", [id, issue]);
-    } catch (e) {
-      console.error("[feedback] issue failed", e instanceof Error ? e.message : e);
-    }
     try {
       await notifyAdmin(
-        `<b>${label}</b> from ${escapeHtml(name ?? "someone")}\nPage: ${escapeHtml(page)}\n\n<blockquote>${escapeHtml(message)}</blockquote>` +
-          (issue ? "" : "\n\nThe GitHub issue couldn't be created. The feedback is saved."),
-        issue ? [[{ text: "Open the issue", url: issue }]] : undefined
+        `<b>${FEEDBACK_KINDS[kind].label}</b> from ${escapeHtml(name ?? "someone")}\nPage: ${escapeHtml(page)}\n\n<blockquote>${escapeHtml(message)}</blockquote>`,
+        [[{ text: "See all feedback", url: `${siteOrigin()}/settings/feedback` }]]
       );
     } catch (e) {
       console.error("[feedback] Telegram failed", e instanceof Error ? e.message : e);
     }
   });
   return NextResponse.json({ ok: true }, { status: 201 });
-}
-
-/** The message goes in a code block, so nothing in it can mention people, link
- *  other issues or load pictures. */
-function issueBody(message: string, page: string) {
-  const longest = Math.max(2, ...(message.match(/`+/g) ?? []).map((t) => t.length));
-  const fence = "`".repeat(longest + 1);
-  return `${fence}text\n${message}\n${fence}\n\nPage: \`${page}\`\n\nSent from the feedback button in the app.`;
 }

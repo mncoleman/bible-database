@@ -38,6 +38,7 @@ export const SECTIONS = [
       { href: "/settings", label: "Settings" },
       { href: "/settings/users", label: "Users", admin: true },
       { href: "/settings/workflows", label: "Workflows", admin: true },
+      { href: "/settings/feedback", label: "Feedback", admin: true },
     ],
   },
 ] satisfies { label: string; pages: { href: string; label: string; admin?: boolean }[] }[];

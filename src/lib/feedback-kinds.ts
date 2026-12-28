@@ -1,7 +1,7 @@
 export const FEEDBACK_KINDS = {
-  general: { label: "Feedback", githubLabel: "feedback" },
-  idea: { label: "Idea", githubLabel: "enhancement" },
-  bug: { label: "Problem", githubLabel: "bug" },
+  general: { label: "Feedback" },
+  idea: { label: "Idea" },
+  bug: { label: "Problem" },
 } as const;
 export type FeedbackKind = keyof typeof FEEDBACK_KINDS;
 
