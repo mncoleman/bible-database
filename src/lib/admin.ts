@@ -1,7 +1,8 @@
 import { getSessionUser } from "@/lib/auth/server";
 import { redirect } from "next/navigation";
 
-export const ADMIN_EMAIL = "mncoleman003@gmail.com";
+export const ADMIN_EMAIL =
+  process.env.ADMIN_EMAIL || "mncoleman003@gmail.com";
 
 export async function requireAdmin() {
   const user = await getSessionUser();

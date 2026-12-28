@@ -48,6 +48,7 @@ Two containers, one compose project: `app` (bible-database-app, port 3001) and `
 - `DATABASE_URL` — `postgresql://bible:<BIBLE_DB_PASSWORD>@db:5432/bible`
 - `BIBLE_DB_PASSWORD` — interpolated into the compose db service
 - `SESSION_SECRET` — signs the session JWT
+- `ADMIN_EMAIL` — optional, overrides the admin account (useful for local testing)
 - `BIBLE_BOT_TOKEN`, `TELEGRAM_ADMIN_ID`, `TELEGRAM_WEBHOOK_SECRET` — Bible Bot: account-request buttons, suggestions, workflow posts
 - `TELEGRAM_GROUP_ID` — the challenge group; its members get an account by signing in with Telegram (Bible Bot must be an admin there)
 - `RESEND_API_KEY`, `EMAIL_FROM` — sign-in emails
