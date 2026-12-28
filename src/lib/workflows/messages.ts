@@ -29,6 +29,14 @@ export function zonedNow(timezone: string, at = new Date()): { day: number; minu
   };
 }
 
+/** Telegram ignores bold in poll answers, so this swaps in the bold letters and
+ *  digits Unicode has. Anything else stays as it is. */
+export const boldText = (text: string) =>
+  text.replace(/[A-Za-z0-9]/g, (c) => {
+    const from = c >= "a" ? ["a", 0x1d5ee] as const : c >= "A" ? ["A", 0x1d5d4] as const : ["0", 0x1d7ec] as const;
+    return String.fromCodePoint(from[1] + c.charCodeAt(0) - from[0].charCodeAt(0));
+  });
+
 /** The monthly poll. Call loadPlans() first. */
 export function pollMessage(day: number): { question: string; options: string[] } {
   const previous = MONTHS[(dateOf(day).m + 11) % 12];
@@ -37,7 +45,7 @@ export function pollMessage(day: number): { question: string; options: string[] 
     options: CHALLENGE_PLANS.map((p) => {
       const c = currentCycle(p, day);
       const status = c.start === day ? "Starts Today" : "IN PROGRESS";
-      return `${p.name} - ${status} - Ends ${shortDate(c.end)}`;
+      return `${boldText(p.name)} - ${status} - Ends ${shortDate(c.end)}`;
     }),
   };
 }
