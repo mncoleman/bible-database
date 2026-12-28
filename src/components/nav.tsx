@@ -206,7 +206,9 @@ export function Nav() {
   return (
     <>
       <header
-        className="sticky top-0 z-50 w-full print:hidden"
+        // Fixed, not sticky: iPhones pull a sticky header down with the page
+        // when you swipe past the top.
+        className="fixed inset-x-0 top-0 z-50 print:hidden"
         style={{
           background: "var(--glass-bg)",
           backdropFilter: "blur(var(--glass-blur)) saturate(var(--glass-saturate))",
@@ -264,6 +266,8 @@ export function Nav() {
           </div>
         </div>
       </header>
+      {/* Holds the header's place. */}
+      <div aria-hidden className="h-[calc(3.5rem+1px)] print:hidden" />
 
       <BottomNav items={bottom} more={bottomMore} />
     </>

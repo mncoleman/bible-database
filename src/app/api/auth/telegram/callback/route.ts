@@ -8,7 +8,7 @@ import {
   OAUTH_STATE_COOKIE_OPTIONS,
 } from "@/lib/telegram-oidc";
 import { db } from "@/lib/db";
-import { createTelegramUser, isGroupMember } from "@/lib/auth/telegram-members";
+import { createTelegramUser, fillName, isGroupMember } from "@/lib/auth/telegram-members";
 import { findUserById, touchLastSignIn, type DbUser } from "@/lib/auth/users";
 import {
   SESSION_COOKIE,
@@ -69,6 +69,7 @@ export async function GET(request: Request) {
   const telegramId = typeof payload.sub === "string" ? payload.sub : String(payload.sub ?? "");
   if (!telegramId) return fail(origin, "invalid_id_token");
   const realId = chatUserId(payload);
+  const name = cleanText(payload.name ?? payload.first_name, 80);
 
   // ---- LINK MODE ----
   // User id was resolved and baked into the signed state at /start time. We
@@ -83,7 +84,10 @@ export async function GET(request: Request) {
       "update telegram_identities set chat_user_id = coalesce($3, chat_user_id) where user_id = $1 and telegram_id = $2",
       [userId, telegramId, realId]
     );
-    if (same) return NextResponse.redirect(`${origin}${oauthData.next ?? "/settings"}`);
+    if (same) {
+      await fillName(userId, name);
+      return NextResponse.redirect(`${origin}${oauthData.next ?? "/settings"}`);
+    }
 
     // An account that only has Telegram can't swap it for another person's.
     const account = await findUserById(userId);
@@ -149,6 +153,7 @@ export async function GET(request: Request) {
           realId,
         ]
       );
+      await fillName(userId, name);
     } catch (e) {
       console.error("[telegram-link] upsert failed", {
         userId,
@@ -172,6 +177,7 @@ export async function GET(request: Request) {
   if (identity[0]) {
     user = await findUserById(identity[0].user_id);
     if (!user) return fail(origin, "user_not_found");
+    await fillName(user.id, name);
     if (realId) {
       await db.query("update telegram_identities set chat_user_id = $2 where user_id = $1", [user.id, realId]);
     }
@@ -184,7 +190,6 @@ export async function GET(request: Request) {
       if (!(await isGroupMember(realId))) return fail(origin, "telegram_not_in_group");
       if (!rateLimit("telegram-signup-all", 20, 24 * 3600_000)) return fail(origin, "too_many_signups");
       const username = payload.preferred_username ?? payload.username ?? null;
-      const name = cleanText(payload.name ?? payload.first_name, 80);
       user = await createTelegramUser({
         telegramId,
         chatUserId: realId,

@@ -24,6 +24,12 @@ export async function isGroupMember(telegramUserId: string): Promise<boolean> {
   );
 }
 
+/** Keeps the name from Telegram for an account that has none, so the Friends
+ *  page can suggest it. Never replaces one. */
+export async function fillName(userId: string, name: string) {
+  if (name) await db.query("update users set name = $2 where id = $1 and coalesce(name, '') = ''", [userId, name]);
+}
+
 /** Creates an account with no email or password: Telegram is how it signs in. */
 export async function createTelegramUser(t: {
   telegramId: string;
