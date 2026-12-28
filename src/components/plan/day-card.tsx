@@ -19,6 +19,7 @@ import {
 export function DayCardBody({
   day,
   today,
+  title,
   detail,
   read,
   busy,
@@ -28,6 +29,8 @@ export function DayCardBody({
 }: {
   day: PlanDay;
   today: number;
+  /** In place of the date. */
+  title?: string;
   detail: string;
   read: ReadonlySet<number>;
   busy?: boolean;
@@ -48,8 +51,7 @@ export function DayCardBody({
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="font-semibold">
-            {lead}
-            {WEEKDAYS[dateOf(day.d).w]} {shortDate(day.d)}
+            {title ?? `${lead}${WEEKDAYS[dateOf(day.d).w]} ${shortDate(day.d)}`}
           </h3>
           <p className="text-sm text-muted-foreground">
             {detail}

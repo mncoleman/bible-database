@@ -429,6 +429,18 @@ export const dayRuns = (d: PlanDay): Run[] => [
 
 export const dayText = (d: PlanDay) => dayRuns(d).map(runText).join(", ");
 
+/** Each stretch of a day's reading, short enough for a calendar square: book
+ *  "1 Chr", chapters "1–3" (empty for a book with one chapter). */
+export const dayShort = (d: PlanDay) =>
+  dayRuns(d).map(({ a, z }) => {
+    const { b, c } = CHAPTERS[a];
+    const [id, words] = BOOK_WORDS[b];
+    return {
+      book: id.replace(/^(\d)/, "$1 "),
+      chapters: words.length === 1 ? "" : `${c}${z > a ? `–${CHAPTERS[z].c}` : ""}`,
+    };
+  });
+
 export function minutesText(words: number): string {
   const m = Math.round(words / WORDS_PER_MINUTE);
   if (m < 1) return "";

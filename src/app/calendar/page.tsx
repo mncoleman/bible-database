@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, eachDayOfInterval, getDay, isSameMonth, isToday } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -16,12 +16,35 @@ import {
 import { useDateVerseCounts } from "@/hooks/use-date-verse-counts";
 import { useDayGoals } from "@/hooks/use-day-goals";
 import { useReadingPreferences } from "@/hooks/use-reading-preferences";
+import { useChapterUrl } from "@/hooks/use-chapter-url";
+import { usePlanMarks } from "@/hooks/use-plan-marks";
+import { useReadingPlan } from "@/hooks/use-reading-plan";
+import { useTodayString } from "@/hooks/use-today";
+import { DayCardBody } from "@/components/plan/day-card";
+import { buildPlan, dayShort, dayText, fromIso, isDayRead, toIso, type PlanDay } from "@/lib/plan/plan";
 import { LogEntryCard } from "@/components/bible/log-entry-card";
 import { LogEntryForm } from "@/components/forms/log-entry-form";
 import type { LogEntry } from "@/lib/types";
 import { toast } from "sonner";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** What the plan has for a day. Phones only have room for the first book. */
+function Planned({ day, done }: { day: PlanDay; done: boolean }) {
+  const runs = dayShort(day);
+  return (
+    <span className={cn("w-full text-center font-normal text-muted-foreground", done && "opacity-60")}>
+      <span className="hidden text-xs leading-tight sm:line-clamp-2">
+        {runs.map((r) => `${r.book} ${r.chapters}`.trim()).join(", ")}
+      </span>
+      <span className="flex flex-col text-[0.625rem] leading-tight whitespace-nowrap sm:hidden">
+        <span>{runs[0].book}</span>
+        {runs[0].chapters && <span>{runs[0].chapters}</span>}
+        {runs.length > 1 && <span>+{runs.length - 1}</span>}
+      </span>
+    </span>
+  );
+}
 
 export default function CalendarPage() {
   const [currentMonth, setCurrentMonth] = useState(new Date());
@@ -33,6 +56,19 @@ export default function CalendarPage() {
   const reading = useReadingPreferences();
   const verseCounts = useDateVerseCounts(entries);
   const goals = useDayGoals();
+
+  const today = useTodayString();
+  const { data: plan } = useReadingPlan();
+  const chapterUrl = useChapterUrl();
+  const planDays = useMemo(() => (plan ? buildPlan(plan).days : []), [plan]);
+  const scheduled = useMemo(
+    () => new Map(planDays.filter((d) => d.ch.length + d.extra.length > 0).map((d) => [toIso(d.d), d])),
+    [planDays]
+  );
+  // Marking an earlier day as read logs it on that day, not today.
+  const markOn = selectedDate && selectedDate < today ? selectedDate : today;
+  const marks = usePlanMarks(plan ?? null, fromIso(markOn));
+  const selectedPlan = selectedDate ? scheduled.get(selectedDate) : undefined;
 
   const { data: selectedDateEntries = [] } = useLogEntriesByDate(
     selectedDate || ""
@@ -142,24 +178,31 @@ export default function CalendarPage() {
           const hasReading = count > 0;
 
           const pct = Math.min(count / dailyGoal, 1);
+          const planned = scheduled.get(dateStr);
+          const done = !!planned && isDayRead(planned, marks.read);
 
           return (
             <button
               key={dateStr}
               aria-pressed={isSelected}
               onClick={() => setSelectedDate(dateStr)}
-              aria-label={`${format(day, "MMMM d")}${count > 0 ? `, ${count} verses read` : ""}`}
+              aria-label={`${format(day, "MMMM d")}${planned ? `, scheduled: ${dayText(planned)}${done ? ", read" : ""}` : ""}${count > 0 ? `, ${count} verses read` : ""}`}
               className={cn(
-                "relative flex flex-col items-center justify-center p-1 rounded-md text-sm transition-colors min-h-[44px] gap-0.5",
+                "relative flex min-w-0 flex-col items-center justify-center p-1 rounded-md text-sm transition-colors min-h-[44px] gap-0.5",
+                scheduled.size > 0 && "min-h-20 justify-start sm:min-h-16",
                 !isSameMonth(day, currentMonth) && "text-muted-foreground/50",
                 isSelected && "bg-accent ring-1 ring-ring",
                 isToday(day) && !isSelected && "font-bold",
                 !isSelected && "hover:bg-accent/50"
               )}
             >
-              <span>{format(day, "d")}</span>
+              <span className="flex items-center gap-0.5">
+                {format(day, "d")}
+                {done && <Check className="h-3 w-3 text-blue-600 dark:text-blue-400" strokeWidth={3} />}
+              </span>
+              {planned && <Planned day={planned} done={done} />}
               {hasReading && (
-                <div className="w-full h-1 rounded-full bg-primary/15 overflow-hidden">
+                <div className="mt-auto w-full h-1 shrink-0 rounded-full bg-primary/15 overflow-hidden">
                   <div
                     className={cn(
                       "h-full rounded-full transition-all",
@@ -176,7 +219,7 @@ export default function CalendarPage() {
 
       {/* Selected date detail */}
       {selectedDate && (
-        <Card className="p-4">
+        <Card className="gap-0 p-4">
           <div className="flex items-center justify-between mb-2">
             <h3 className="font-semibold">
               {format(new Date(selectedDate + "T00:00:00"), "EEEE, MMMM d, yyyy")}
@@ -192,6 +235,21 @@ export default function CalendarPage() {
           <p className="text-sm text-muted-foreground mb-3">
             {verseCounts[selectedDate] || 0} verses read / {goals.on(selectedDate)} goal
           </p>
+          {selectedPlan && (
+            <div className="mb-4 border-y py-4">
+              <DayCardBody
+                day={selectedPlan}
+                today={fromIso(today)!}
+                title="Scheduled"
+                detail={`Reading day ${planDays.indexOf(selectedPlan) + 1} of ${planDays.length}`}
+                read={marks.read}
+                busy={marks.busy}
+                chapterUrl={chapterUrl}
+                onToggle={() => marks.toggle(selectedPlan)}
+              />
+            </div>
+          )}
+          {selectedPlan && <h3 className="mb-2 font-semibold">Logged</h3>}
           {selectedDateEntries.length > 0 ? (
             <div className="space-y-2">
               {selectedDateEntries.map((entry) => (
@@ -207,7 +265,7 @@ export default function CalendarPage() {
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
-              No readings on this date.
+              Nothing logged on this date.
             </p>
           )}
         </Card>
