@@ -8,6 +8,7 @@ import type { AccountRequest } from "@/lib/account-requests";
 import { Copy, Trash2, Link2, Mail, UserPlus } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmButton } from "@/components/social/confirm-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -108,7 +109,6 @@ export function UsersPageClient({ initialUsers, initialInvites, requests }: Prop
   };
 
   const handleRevoke = (id: string) => {
-    if (!confirm("Revoke this invite? The link will stop working.")) return;
     startTransition(async () => {
       try {
         await revokeInvite(id);
@@ -131,8 +131,7 @@ export function UsersPageClient({ initialUsers, initialInvites, requests }: Prop
       }
     });
 
-  const handleDeleteUser = (id: string, email: string | null) => {
-    if (!confirm(`Delete ${email ?? "this user"}? Their data will be cascaded.`)) return;
+  const handleDeleteUser = (id: string) => {
     startTransition(async () => {
       try {
         await deleteUser(id);
@@ -327,27 +326,33 @@ export function UsersPageClient({ initialUsers, initialInvites, requests }: Prop
                             >
                               <Copy className="w-3.5 h-3.5" />
                             </Button>
-                            <Button
+                            <ConfirmButton
                               size="sm"
                               variant="outline"
-                              onClick={() => handleRevoke(inv.id)}
+                              onConfirm={() => handleRevoke(inv.id)}
                               disabled={isPending}
-                              title="Revoke invite"
+                              aria-label="Revoke invite"
+                              title="Remove this invite?"
+                              text="The link stops working."
+                              confirm="Remove"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
-                            </Button>
+                            </ConfirmButton>
                           </>
                         )}
                         {status.tone !== "active" && (
-                          <Button
+                          <ConfirmButton
                             size="sm"
                             variant="outline"
-                            onClick={() => handleRevoke(inv.id)}
+                            onConfirm={() => handleRevoke(inv.id)}
                             disabled={isPending}
-                            title="Delete invite"
+                            aria-label="Delete invite"
+                            title="Remove this invite?"
+                            text="It goes from this list for good."
+                            confirm="Remove"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
+                          </ConfirmButton>
                         )}
                       </div>
                     </div>
@@ -383,15 +388,18 @@ export function UsersPageClient({ initialUsers, initialInvites, requests }: Prop
                     Resend email
                   </Button>
                 )}
-                <Button
+                <ConfirmButton
                   size="sm"
                   variant="outline"
-                  onClick={() => handleDeleteUser(u.id, u.email)}
+                  onConfirm={() => handleDeleteUser(u.id)}
                   disabled={isPending}
-                  title="Delete user"
+                  aria-label="Delete user"
+                  title={`Delete ${u.name || u.email || "this user"}?`}
+                  text="Their account and everything they logged are deleted for good."
+                  confirm="Delete"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                </Button>
+                </ConfirmButton>
               </li>
             ))}
           </ul>

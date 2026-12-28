@@ -235,7 +235,7 @@ Caddy serves `_next/static/*` with `Cache-Control: public, max-age=31536000, imm
 - **Tracker pages are `"use client"`** — React Query requires client components. (Exception: `/settings/users` and `/signup/[token]` are server components that render client children, since they need server-side admin gates / token validation.)
 - **Verse ranges are always within a single book** — `validateRange()` enforces this.
 - **Total verse count:** 66 books, 1189 chapters, 31,102 verses (KJV numbering).
-- **Native `<select>` for numeric pickers** — Chapter/verse selects use native elements. Book select uses shadcn Select.
+- **Pickers:** with a mouse, use the app's own (`DateInput`, `NumberSelect`, `ColorPicker`); by touch the same components show the device's. Never use a bare `type="date"`, `<select>`, `type="color"` or `confirm()` (use `ConfirmButton`).
 
 ## Style Guidelines
 

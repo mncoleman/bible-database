@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { showGuide } from "@/components/guide";
+import { DateInput } from "@/components/date-input";
 import { ColorPicker } from "@/components/color-picker";
 import { useUserSettings, useUpdateUserSettings } from "@/hooks/use-user-settings";
 import { useLogEntries } from "@/hooks/use-log-entries";
@@ -246,12 +247,10 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="lookBackDate">Start date</Label>
-                <Input
+                <DateInput
                   id="lookBackDate"
-                  type="date"
                   value={lookBackDate}
-                  onChange={(e) => {
-                    const newDate = e.target.value;
+                  onChange={(newDate) => {
                     setLookBackDate(newDate);
                     const computed = computeDailyGoal(newDate, goalEndDate);
                     if (computed) {
@@ -281,13 +280,11 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="goalEndDate">End date</Label>
-                <Input
+                <DateInput
                   id="goalEndDate"
-                  type="date"
                   value={goalEndDate}
                   min={format(addDays(new Date(), 1), "yyyy-MM-dd")}
-                  onChange={(e) => {
-                    const newDate = e.target.value;
+                  onChange={(newDate) => {
                     setGoalEndDate(newDate);
                     const computed = computeDailyGoal(lookBackDate, newDate);
                     if (computed) {

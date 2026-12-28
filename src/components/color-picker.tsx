@@ -1,6 +1,10 @@
 "use client";
 
+import { useState } from "react";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useMouse } from "@/hooks/use-mouse";
 import { Button } from "@/components/ui/button";
 import { RotateCcw } from "lucide-react";
 
@@ -87,6 +91,7 @@ function hexToHsl(hex: string): string {
 }
 
 export function ColorPicker({ label, value, onChange, defaultValue }: ColorPickerProps) {
+  const mouse = useMouse();
   const hexValue = hslToHex(value);
 
   const handleColorChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -103,12 +108,17 @@ export function ColorPicker({ label, value, onChange, defaultValue }: ColorPicke
     <div className="flex items-center justify-between gap-3">
       <Label className="text-sm">{label}</Label>
       <div className="flex items-center gap-2">
-        <input
-          type="color"
-          value={hexValue}
-          onChange={handleColorChange}
-          className="h-9 w-16 rounded border border-input cursor-pointer"
-        />
+        {mouse ? (
+          <ColorPopover label={label} value={value} onChange={onChange} />
+        ) : (
+          <input
+            type="color"
+            aria-label={label}
+            value={hexValue}
+            onChange={handleColorChange}
+            className="h-9 w-16 cursor-pointer rounded border border-input"
+          />
+        )}
         <Button
           type="button"
           variant="ghost"
@@ -121,5 +131,63 @@ export function ColorPicker({ label, value, onChange, defaultValue }: ColorPicke
         </Button>
       </div>
     </div>
+  );
+}
+
+function ColorPopover({ label, value, onChange }: Omit<ColorPickerProps, "defaultValue">) {
+  const [h, s, l] = value.split(" ").map((v) => parseFloat(v));
+  const hex = hslToHex(value);
+  // What's being typed, until it's a full color.
+  const [typed, setTyped] = useState<string | null>(null);
+  const bars = [
+    { name: "Color", max: 360, at: h, to: (v: number) => `${v} ${s}% ${l}%`, css: "red, yellow, lime, cyan, blue, magenta, red" },
+    { name: "Strength", max: 100, at: s, to: (v: number) => `${h} ${v}% ${l}%`, css: `hsl(${h} 0% ${l}%), hsl(${h} 100% ${l}%)` },
+    { name: "Brightness", max: 100, at: l, to: (v: number) => `${h} ${s}% ${v}%`, css: `black, hsl(${h} ${s}% 50%), white` },
+  ];
+  return (
+    <Popover onOpenChange={() => setTyped(null)}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={`${label}, ${hex}`}
+          className="relative z-10 h-9 w-16 cursor-pointer rounded-md border border-input outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          style={{ backgroundColor: hex }}
+        />
+      </PopoverTrigger>
+      <PopoverContent align="end" collisionPadding={12} className="w-64 space-y-4" aria-label={label}>
+        {bars.map((b) => (
+          <label key={b.name} className="block space-y-2 text-sm">
+            <span>{b.name}</span>
+            <input
+              type="range"
+              min={0}
+              max={b.max}
+              value={Math.round(b.at)}
+              onChange={(e) => {
+                setTyped(null);
+                onChange(b.to(Number(e.target.value)));
+              }}
+              className="color-bar"
+              style={{ backgroundImage: `linear-gradient(to right, ${b.css})` }}
+            />
+          </label>
+        ))}
+        <label className="block space-y-2 text-sm">
+          <span>Color code</span>
+          <Input
+            value={typed ?? hex}
+            maxLength={7}
+            spellCheck={false}
+            onChange={(e) => {
+              const v = e.target.value.trim();
+              setTyped(v);
+              const code = /^#?([0-9a-f]{6})$/i.exec(v);
+              if (code) onChange(hexToHsl(`#${code[1]}`));
+            }}
+            onBlur={() => setTyped(null)}
+          />
+        </label>
+      </PopoverContent>
+    </Popover>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { DateInput } from "@/components/date-input";
+import { NumberSelect } from "@/components/number-select";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -152,12 +153,7 @@ function LogEntryFormInner({
         {!hideDate && (
           <div className="grid gap-2">
             <Label htmlFor="date">Date</Label>
-            <Input
-              id="date"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
+            <DateInput id="date" value={date} onChange={setDate} />
           </div>
         )}
 
@@ -188,72 +184,47 @@ function LogEntryFormInner({
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="startChapter">Start Chapter</Label>
-                <select
+                <NumberSelect
                   id="startChapter"
-                  value={startChapter || ""}
-                  onChange={(e) => handleStartChapterChange(e.target.value)}
-                  className="border-input bg-transparent text-base sm:text-sm rounded-md border px-3 h-9 w-full appearance-none"
-                >
-                  <option value="" disabled>Ch.</option>
-                  {Array.from({ length: chapterCount }, (_, i) => i + 1).map(
-                    (ch) => (
-                      <option key={ch} value={ch}>{ch}</option>
-                    )
-                  )}
-                </select>
+                  value={startChapter}
+                  onChange={handleStartChapterChange}
+                  to={chapterCount}
+                  placeholder="Ch."
+                />
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="startVerse">Start Verse</Label>
-                <select
+                <NumberSelect
                   id="startVerse"
-                  value={startVerse || ""}
-                  onChange={(e) => setStartVerse(parseInt(e.target.value))}
-                  className="border-input bg-transparent text-base sm:text-sm rounded-md border px-3 h-9 w-full appearance-none"
-                >
-                  <option value="" disabled>Vs.</option>
-                  {Array.from(
-                    { length: startVerseCount },
-                    (_, i) => i + 1
-                  ).map((v) => (
-                    <option key={v} value={v}>{v}</option>
-                  ))}
-                </select>
+                  value={startVerse}
+                  onChange={(v) => setStartVerse(parseInt(v))}
+                  to={startVerseCount}
+                  placeholder="Vs."
+                />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="endChapter">End Chapter</Label>
-                <select
+                <NumberSelect
                   id="endChapter"
-                  value={endChapter || ""}
-                  onChange={(e) => handleEndChapterChange(e.target.value)}
-                  className="border-input bg-transparent text-base sm:text-sm rounded-md border px-3 h-9 w-full appearance-none"
-                >
-                  <option value="" disabled>Ch.</option>
-                  {Array.from({ length: chapterCount }, (_, i) => i + 1)
-                    .filter((ch) => ch >= startChapter)
-                    .map((ch) => (
-                      <option key={ch} value={ch}>{ch}</option>
-                    ))}
-                </select>
+                  value={endChapter}
+                  onChange={handleEndChapterChange}
+                  from={startChapter}
+                  to={chapterCount}
+                  placeholder="Ch."
+                />
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="endVerse">End Verse</Label>
-                <select
+                <NumberSelect
                   id="endVerse"
-                  value={endVerse || ""}
-                  onChange={(e) => setEndVerse(parseInt(e.target.value))}
-                  className="border-input bg-transparent text-base sm:text-sm rounded-md border px-3 h-9 w-full appearance-none"
-                >
-                  <option value="" disabled>Vs.</option>
-                  {Array.from(
-                    { length: endVerseCount },
-                    (_, i) => i + 1
-                  ).map((v) => (
-                    <option key={v} value={v}>{v}</option>
-                  ))}
-                </select>
+                  value={endVerse}
+                  onChange={(v) => setEndVerse(parseInt(v))}
+                  to={endVerseCount}
+                  placeholder="Vs."
+                />
               </div>
             </div>
           </>
