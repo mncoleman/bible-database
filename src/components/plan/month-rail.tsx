@@ -30,6 +30,10 @@ export function MonthRail({ days, today, read }: { days: PlanDay[]; today: numbe
   const [current, setCurrent] = useState(0);
   const [moving, setMoving] = useState(false);
   const [dragging, setDragging] = useState(false);
+  // While it's held, the ribbon goes where the finger is and the page follows.
+  const drag = useRef<{ pointer: number; offset: number; stops: number[]; y: number; frame: number } | null>(null);
+  /** Where the page was when it was let go. It stays put until the page moves. */
+  const dropped = useRef<number | null>(null);
 
   const byMonth = new Map<number, PlanDay[]>();
   for (const d of days) byMonth.set(monthKey(d.d), [...(byMonth.get(monthKey(d.d)) ?? []), d]);
@@ -48,8 +52,11 @@ export function MonthRail({ days, today, read }: { days: PlanDay[]; today: numbe
     let idle: ReturnType<typeof setTimeout>;
     const place = () => {
       frame = 0;
-      const s = stops();
       const y = window.scrollY;
+      if (drag.current) return true;
+      if (dropped.current !== null && Math.abs(y - dropped.current) < 2) return true;
+      dropped.current = null;
+      const s = stops();
       let i = 0;
       while (i < n - 1 && y >= s[i + 1] - 1) i++;
       const part = Math.min(1, Math.max(0, (y - s[i]) / Math.max(1, s[i + 1] - s[i])));
@@ -79,14 +86,49 @@ export function MonthRail({ days, today, read }: { days: PlanDay[]; today: numbe
     };
   }, [n]);
 
+  // Without this, iPhones can take a drag this close to the edge as a swipe to
+  // the next page. React's own touch listeners can't prevent that.
+  useEffect(() => {
+    const el = ribbon.current;
+    const stop = (e: TouchEvent) => e.preventDefault();
+    el?.addEventListener("touchstart", stop, { passive: false });
+    return () => el?.removeEventListener("touchstart", stop);
+  }, [n]);
+
   if (n < 2) return null;
 
-  const dragTo = (clientY: number) => {
-    const r = rail.current!.getBoundingClientRect();
-    const at = Math.min(n, Math.max(0, ((clientY - r.top) / r.height) * n));
+  const follow = () => {
+    const d = drag.current;
+    if (!d || !rail.current || !ribbon.current) return;
+    d.frame = 0;
+    const r = rail.current.getBoundingClientRect();
+    const at = Math.min(n, Math.max(0, ((d.y - d.offset - r.top) / r.height) * n));
     const i = Math.min(n - 1, Math.floor(at));
-    const s = stops();
-    window.scrollTo({ top: s[i] + (at - i) * (s[i + 1] - s[i]) });
+    ribbon.current.style.top = `${(at / n) * 100}%`;
+    setCurrent(i);
+    window.scrollTo({ top: d.stops[i] + (at - i) * (d.stops[i + 1] - d.stops[i]), behavior: "instant" });
+  };
+
+  const grab = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (drag.current || e.button !== 0) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const r = e.currentTarget.getBoundingClientRect();
+    // Held where it was touched, so it doesn't jump to the finger.
+    drag.current = { pointer: e.pointerId, offset: e.clientY - (r.top + r.height / 2), stops: stops(), y: e.clientY, frame: 0 };
+    setDragging(true);
+  };
+
+  const release = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (d?.pointer !== e.pointerId) return;
+    if (d.frame) {
+      cancelAnimationFrame(d.frame);
+      follow();
+    }
+    drag.current = null;
+    dropped.current = window.scrollY;
+    setDragging(false);
   };
 
   const jump = (i: number) =>
@@ -148,15 +190,17 @@ export function MonthRail({ days, today, read }: { days: PlanDay[]; today: numbe
         <div
           ref={ribbon}
           aria-hidden
-          onPointerDown={(e) => {
-            e.preventDefault();
-            e.currentTarget.setPointerCapture(e.pointerId);
-            setDragging(true);
+          onPointerDown={grab}
+          onPointerMove={(e) => {
+            const d = drag.current;
+            if (d?.pointer !== e.pointerId) return;
+            d.y = e.clientY;
+            d.frame ||= requestAnimationFrame(follow);
           }}
-          onPointerMove={(e) => dragging && dragTo(e.clientY)}
-          onPointerUp={() => setDragging(false)}
-          onPointerCancel={() => setDragging(false)}
-          className="pointer-events-auto absolute right-0 flex h-11 w-8 lg:w-4 -translate-y-1/2 cursor-grab touch-none items-center justify-end active:cursor-grabbing"
+          onPointerUp={release}
+          onPointerCancel={release}
+          onLostPointerCapture={release}
+          className="pointer-events-auto absolute right-0 flex h-12 w-11 lg:h-11 lg:w-4 -translate-y-1/2 cursor-grab touch-none items-center justify-end active:cursor-grabbing"
         >
           <span
             className={cn(
