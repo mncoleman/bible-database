@@ -39,6 +39,7 @@ export function VerseTarget({ book, chapter, label, count }: { book: string; cha
         href={`https://dkcoleman.com/bible?ref=${book}.${chapter}.${start}`}
         target="_blank"
         rel="noopener noreferrer"
+        data-reference=""
         className="ml-1 inline-flex items-center gap-1 font-medium text-foreground underline-offset-4 hover:underline"
       >
         View in cross referencer

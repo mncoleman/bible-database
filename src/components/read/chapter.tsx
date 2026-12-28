@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { ReferencesToggle } from "@/components/read/references-toggle";
 import { RelatedPassages } from "@/components/read/related-passages";
 import { TranslationPicker } from "@/components/read/translation-picker";
 import { VerseTarget } from "@/components/read/verse-target";
@@ -12,6 +13,7 @@ import {
   getTranslation,
   hasBook,
   licenseUrl,
+  REFERENCES_COOKIE,
   TRANSLATION_COOKIE,
   TRANSLATIONS,
   type Translation,
@@ -50,7 +52,7 @@ function Credits({ t }: { t: Translation }) {
           <>{t.name}: public domain.</>
         )}
       </p>
-      <p>
+      <p data-reference="">
         Related passages: Treasury of Scripture Knowledge via{" "}
         <a href="https://www.openbible.info/labs/cross-references/" target="_blank" rel="noopener noreferrer" className={link}>
           OpenBible.info
@@ -82,9 +84,11 @@ function Step({ to, dir, inDialog }: { to: Ref | null; dir: "prev" | "next"; inD
 export async function Chapter({ params, searchParams, inDialog = false }: ChapterProps & { inDialog?: boolean }) {
   const { book, chapter, label } = await resolveChapter(params);
   const { t: asked } = await searchParams;
+  const jar = await cookies();
+  const referencesHidden = jar.get(REFERENCES_COOKIE)?.value === "hidden";
   const chosen =
     getTranslation(typeof asked === "string" ? asked.toLowerCase() : undefined) ??
-    getTranslation((await cookies()).get(TRANSLATION_COOKIE)?.value) ??
+    getTranslation(jar.get(TRANSLATION_COOKIE)?.value) ??
     KJV;
 
   const own = await loadChapter(chosen, book, chapter);
@@ -94,7 +98,10 @@ export async function Chapter({ params, searchParams, inDialog = false }: Chapte
   const { prev, next } = neighbors(book, chapter);
 
   return (
-    <article className="mx-auto max-w-3xl space-y-8">
+    <article
+      data-references={referencesHidden ? "hidden" : "shown"}
+      className="group/reader mx-auto max-w-3xl space-y-8 data-[references=hidden]:[&_[data-reference]]:hidden"
+    >
       <header className="space-y-3 border-b pb-6">
         {!inDialog && (
           <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
@@ -105,12 +112,15 @@ export async function Chapter({ params, searchParams, inDialog = false }: Chapte
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-3xl font-bold tracking-tight">{label}</h1>
-          <TranslationPicker
-            current={{ id: t.id, short: t.short, name: t.name }}
-            here={TRANSLATIONS.filter((x) => hasBook(x, book)).map(({ id, short, name }) => ({ id, short, name }))}
-            gateway={gatewayLinks(book, chapter)}
-            inDialog={inDialog}
-          />
+          <div className="flex items-center gap-1">
+            <ReferencesToggle initiallyHidden={referencesHidden} />
+            <TranslationPicker
+              current={{ id: t.id, short: t.short, name: t.name }}
+              here={TRANSLATIONS.filter((x) => hasBook(x, book)).map(({ id, short, name }) => ({ id, short, name }))}
+              gateway={gatewayLinks(book, chapter)}
+              inDialog={inDialog}
+            />
+          </div>
         </div>
         {!own && (
           <p className="text-sm text-muted-foreground">
@@ -125,7 +135,7 @@ export async function Chapter({ params, searchParams, inDialog = false }: Chapte
         <VerseTarget book={book.id} chapter={chapter} label={label} count={verses.length} />
       </header>
 
-      <div className="space-y-5">
+      <div className="space-y-5 group-data-[references=hidden]/reader:space-y-1">
         {verses.map((text, i) => (
           <div
             key={i}
@@ -138,16 +148,18 @@ export async function Chapter({ params, searchParams, inDialog = false }: Chapte
               <sup className="mr-1.5 text-xs font-semibold text-muted-foreground">{i + 1}</sup>
               {text ?? <em className="text-muted-foreground">Not a separate verse in this translation.</em>}
             </p>
-            <a
-              href={`https://dkcoleman.com/bible?ref=${book.id}.${chapter}.${i + 1}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-            >
-              View in cross referencer
-              <ExternalLink className="h-3 w-3" />
-            </a>
-            <RelatedPassages targets={related[`${chapter}.${i + 1}`] ?? []} translation={t.id} />
+            <div data-reference="">
+              <a
+                href={`https://dkcoleman.com/bible?ref=${book.id}.${chapter}.${i + 1}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+              >
+                View in cross referencer
+                <ExternalLink className="h-3 w-3" />
+              </a>
+              <RelatedPassages targets={related[`${chapter}.${i + 1}`] ?? []} translation={t.id} />
+            </div>
           </div>
         ))}
       </div>

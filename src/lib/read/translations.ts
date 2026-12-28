@@ -84,6 +84,8 @@ export const hasBook = (t: Translation, book: Book) => covers(t.covers, book) &&
 
 /** Remembers the reader's choice. Set in the browser, read on the server. */
 export const TRANSLATION_COOKIE = "bible_translation";
+/** "hidden" when the reader has turned cross-references off. */
+export const REFERENCES_COOKIE = "bible_references";
 
 /** Copyrighted versions, opened on Bible Gateway. The code is theirs. */
 const GATEWAY: [code: string, name: string, covers?: Covers][] = [
