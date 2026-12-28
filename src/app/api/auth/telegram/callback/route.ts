@@ -1,9 +1,10 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import {
   exchangeTelegramCode,
   verifyOauthState,
   verifyTelegramIdToken,
   OAUTH_STATE_COOKIE,
+  OAUTH_STATE_COOKIE_OPTIONS,
 } from "@/lib/telegram-oidc";
 import { db } from "@/lib/db";
 import { createTelegramUser, isGroupMember } from "@/lib/auth/telegram-members";
@@ -14,6 +15,8 @@ import {
   signSession,
 } from "@/lib/auth/session";
 import { cleanText } from "@/lib/public-forms";
+import { rateLimit } from "@/lib/rate-limit";
+import { escapeHtml, notifyAdmin } from "@/lib/telegram-bot";
 import { publicOrigin } from "@/lib/public-origin";
 
 export const dynamic = "force-dynamic";
@@ -71,6 +74,19 @@ export async function GET(request: Request) {
   if (oauthData.link) {
     const userId = oauthData.linkUserId;
     if (!userId) return fail(origin, "unauthenticated");
+
+    // An account that only has Telegram can't swap it for another person's.
+    const account = await findUserById(userId);
+    if (!account?.email) return NextResponse.redirect(`${origin}/settings`);
+
+    // Someone may have tapped "Continue with Telegram" before linking, which
+    // made a second account. If nothing was logged in it, drop it and link here.
+    await db.query(
+      `delete from users u using telegram_identities t
+       where t.user_id = u.id and t.telegram_id = $1 and u.id <> $2 and u.email is null
+         and not exists (select 1 from log_entries l where l.user_id = u.id)`,
+      [telegramId, userId]
+    );
 
     const { rows: existing } = await db.query<{ user_id: string }>(
       "select user_id from telegram_identities where telegram_id = $1",
@@ -135,11 +151,19 @@ export async function GET(request: Request) {
     if (!/^\d{1,15}$/.test(realId)) return fail(origin, "group_check_failed");
     try {
       if (!(await isGroupMember(realId))) return fail(origin, "telegram_not_in_group");
+      if (!rateLimit("telegram-signup-all", 20, 24 * 3600_000)) return fail(origin, "too_many_signups");
+      const username = payload.preferred_username ?? payload.username ?? null;
+      const name = cleanText(payload.name ?? payload.first_name, 80);
       user = await createTelegramUser({
         telegramId,
-        username: payload.preferred_username ?? payload.username ?? null,
-        name: cleanText(payload.name ?? payload.first_name, 80),
+        username,
+        name,
       });
+      after(() =>
+        notifyAdmin(
+          `<b>New account through Telegram</b>\n\n${escapeHtml(name || "No name")}${username ? `\n@${escapeHtml(username)}` : ""}`
+        ).catch((e) => console.error("[telegram sign-in] notice failed", e instanceof Error ? e.message : e))
+      );
     } catch (e) {
       console.error("[telegram sign-in] failed", e instanceof Error ? e.message : e);
       return fail(origin, "group_check_failed");
@@ -152,6 +176,6 @@ export async function GET(request: Request) {
   const response = NextResponse.redirect(`${origin}${oauthData.next ?? "/today"}`);
   response.cookies.set(SESSION_COOKIE, sessionToken, SESSION_COOKIE_OPTIONS);
   // Clear the state cookie — it's already been consumed.
-  response.cookies.set(OAUTH_STATE_COOKIE, "", { path: "/", maxAge: 0 });
+  response.cookies.set(OAUTH_STATE_COOKIE, "", { ...OAUTH_STATE_COOKIE_OPTIONS, maxAge: 0 });
   return response;
 }

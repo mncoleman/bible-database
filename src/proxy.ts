@@ -38,7 +38,10 @@ export async function proxy(request: NextRequest) {
     !["GET", "HEAD"].includes(request.method)
   ) {
     const site = request.headers.get("sec-fetch-site");
-    if (site && site !== "same-origin" && site !== "none") {
+    // Older Safari doesn't send that header, so fall back to Origin.
+    const from = request.headers.get("origin");
+    const sameHost = !from || (URL.canParse(from) && new URL(from).host === request.headers.get("host"));
+    if (site ? site !== "same-origin" && site !== "none" : !sameHost) {
       return NextResponse.json({ error: "forbidden" }, { status: 403 });
     }
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useRef, useCallback } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { differenceInDays, parseISO } from "date-fns";
 import { Check, ChevronsDownUp, ChevronsUpDown, X } from "lucide-react";
 import {
@@ -60,14 +60,9 @@ export default function ChecklistPage() {
 
   const [compact, setCompact] = useState(true);
 
-  // Track reveal transition: when toggling from compact→reveal, we note
-  // which books are "newly appearing" so we can fade them in via CSS.
-  const prevCompactRef = useRef(compact);
-  const justRevealedRef = useRef(false);
-  if (prevCompactRef.current !== compact) {
-    justRevealedRef.current = prevCompactRef.current && !compact;
-    prevCompactRef.current = compact;
-  }
+  // Set when switching from compact to everything, so the books that come back
+  // can fade in.
+  const [justRevealed, setJustRevealed] = useState(false);
 
   const completedBookIds = useMemo(() => {
     const ids = new Set<string>();
@@ -199,7 +194,7 @@ export default function ChecklistPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Checklist</h1>
         {completedBookIds.size > 0 && (
-          <Button variant="ghost" size="sm" onClick={() => setCompact((v) => !v)} className="gap-1.5 text-muted-foreground">
+          <Button variant="ghost" size="sm" onClick={() => { setJustRevealed(compact); setCompact(!compact); }} className="gap-1.5 text-muted-foreground">
             {compact ? (
               <>
                 <ChevronsUpDown className="h-4 w-4" />
@@ -244,7 +239,7 @@ export default function ChecklistPage() {
             ranges
           );
           const isComplete = readVerses >= totalVerses;
-          const fadeIn = justRevealedRef.current && isComplete;
+          const fadeIn = justRevealed && isComplete;
           const pct =
             totalVerses > 0
               ? ((readVerses / totalVerses) * 100).toFixed(0)

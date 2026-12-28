@@ -5,6 +5,7 @@ import {
   generatePkce,
   signOauthState,
   OAUTH_STATE_COOKIE,
+  OAUTH_STATE_COOKIE_OPTIONS,
 } from "@/lib/telegram-oidc";
 import { getSessionUser } from "@/lib/auth/server";
 import { publicOrigin } from "@/lib/public-origin";
@@ -35,6 +36,11 @@ export async function GET(request: Request) {
     linkUserId = user.id;
   }
 
+  // Already signed in: carrying on could make a second, empty account.
+  if (!link && (await getSessionUser())) {
+    return NextResponse.redirect(`${origin}${next ?? "/today"}`);
+  }
+
   const redirectUri =
     process.env.TELEGRAM_OIDC_REDIRECT_URI ??
     `${origin}/api/auth/telegram/callback`;
@@ -58,10 +64,7 @@ export async function GET(request: Request) {
 
   const response = NextResponse.redirect(authUrl);
   response.cookies.set(OAUTH_STATE_COOKIE, signedState, {
-    httpOnly: true,
-    secure: url.protocol === "https:",
-    sameSite: "lax",
-    path: "/",
+    ...OAUTH_STATE_COOKIE_OPTIONS,
     maxAge: 300,
   });
   return response;

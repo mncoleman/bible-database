@@ -9,7 +9,16 @@ const TELEGRAM_JWKS = createRemoteJWKSet(
   new URL("https://oauth.telegram.org/.well-known/jwks.json")
 );
 
-export const OAUTH_STATE_COOKIE = "bt_telegram_oauth_state";
+// The __Host- prefix stops other mncoleman.com sites from planting this cookie.
+// Browsers only accept it on HTTPS, so development uses a plain name.
+const secure = process.env.NODE_ENV === "production";
+export const OAUTH_STATE_COOKIE = secure ? "__Host-bt_tg_state" : "bt_tg_state";
+export const OAUTH_STATE_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure,
+  sameSite: "lax" as const,
+  path: "/",
+};
 const STATE_TTL_SECONDS = 5 * 60;
 
 function stateSecret(): Uint8Array {
