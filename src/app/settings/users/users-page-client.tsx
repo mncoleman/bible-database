@@ -219,7 +219,6 @@ export function UsersPageClient({ initialUsers, initialInvites, requests }: Prop
               <Input
                 id="invite-email"
                 type="email"
-                placeholder="person@example.com"
                 value={inviteEmail}
                 onChange={(e) => setInviteEmail(e.target.value)}
               />
@@ -256,7 +255,6 @@ export function UsersPageClient({ initialUsers, initialInvites, requests }: Prop
               <Label htmlFor="invite-note">Note (optional)</Label>
               <Input
                 id="invite-note"
-                placeholder="e.g. 'cousin sarah'"
                 value={inviteNote}
                 onChange={(e) => setInviteNote(e.target.value)}
               />

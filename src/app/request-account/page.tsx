@@ -60,7 +60,7 @@ export default function RequestAccountPage() {
               <Label htmlFor="message">
                 Message <span className="font-normal text-muted-foreground">(optional)</span>
               </Label>
-              <Textarea id="message" name="message" maxLength={1000} placeholder="How did you hear about the group?" />
+              <Textarea id="message" name="message" maxLength={1000} />
             </div>
           </PublicForm>
           <p className="mt-6 text-center text-sm text-muted-foreground">
