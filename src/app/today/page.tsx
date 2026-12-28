@@ -169,7 +169,7 @@ export default function TodayPage() {
     plan: <PlanTodayCard />,
     goal: (
       <div className="space-y-2">
-        <div className="flex justify-between gap-3 text-sm">
+        <div className="flex flex-wrap justify-between gap-x-1 text-sm *:whitespace-nowrap">
           <span className="text-muted-foreground">Daily Goal</span>
           <span>
             {todayVerseCount} / {dailyGoal} verses ({dailyProgress.toFixed(0)}%)
@@ -180,7 +180,7 @@ export default function TodayPage() {
     ),
     completion: (
       <div className="space-y-2">
-        <div className="flex justify-between gap-3 text-sm">
+        <div className="flex flex-wrap justify-between gap-x-1 text-sm *:whitespace-nowrap">
           <span className="text-muted-foreground">Bible Completion</span>
           <span>
             {totalReadVerses.toLocaleString()} / {totalVerses.toLocaleString()}{" "}

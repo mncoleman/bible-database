@@ -163,7 +163,7 @@ export type TelegramIdTokenPayload = {
 /** The id bots know this person by, or null if Telegram left it out. */
 export function chatUserId(p: TelegramIdTokenPayload): string | null {
   const id = String(p.id ?? "");
-  return /^\d{1,15}$/.test(id) ? id : null;
+  return /^\d{1,16}$/.test(id) ? id : null;
 }
 
 export async function verifyTelegramIdToken(idToken: string): Promise<TelegramIdTokenPayload | null> {

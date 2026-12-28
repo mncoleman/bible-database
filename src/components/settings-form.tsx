@@ -27,7 +27,25 @@ import {
 } from "@/hooks/use-telegram-identity";
 import { TelegramNotifications } from "@/components/telegram-notifications";
 import { PasswordCard } from "@/components/password-card";
+import { ProfileForm } from "@/components/social/profile-form";
+import { useSocial } from "@/hooks/use-social";
 import { useMe } from "@/hooks/use-me";
+
+function ProfileCard() {
+  const { data } = useSocial();
+  if (!data) return null;
+  return (
+    <Card id="profile">
+      <CardHeader>
+        <CardTitle className="text-base">Profile</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <p className="text-sm text-muted-foreground">Only friends and people in your groups see how your reading is going.</p>
+        <ProfileForm profile={data.profile} submit="Save" onSaved={() => toast.success("Saved")} />
+      </CardContent>
+    </Card>
+  );
+}
 
 export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<typeof useUserSettings>["data"]> }) {
   const { data: logEntries = [] } = useLogEntries();
@@ -44,6 +62,8 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
     dailyGoal === String(goals.daily_verse_count_goal) &&
     lookBackDate === goals.look_back_date &&
     goalEndDate === goals.goal_end_date;
+
+  const [tab, setTab] = useState(() => (window.location.hash === "#bible-preferences" ? "reading" : "account"));
 
   // The reader links straight to these. Done once the plan above has loaded,
   // because it pushes them down.
@@ -148,11 +168,11 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">Settings</h1>
 
-      <Tabs defaultValue="reading" className="w-full">
+      <Tabs value={tab} onValueChange={setTab} className="w-full">
         <TabsList className="w-full sm:w-fit">
+          <TabsTrigger value="account">Account</TabsTrigger>
           <TabsTrigger value="reading">Reading</TabsTrigger>
           <TabsTrigger value="display">Display</TabsTrigger>
-          <TabsTrigger value="account">Account</TabsTrigger>
         </TabsList>
 
         <TabsContent value="reading" className="space-y-4 mt-4">
@@ -415,6 +435,8 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
         </TabsContent>
 
         <TabsContent value="account" className="space-y-4 mt-4">
+          <ProfileCard />
+
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Guide</CardTitle>

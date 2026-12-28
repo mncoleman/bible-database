@@ -1,4 +1,4 @@
-import { after, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import {
   chatUserId,
   exchangeTelegramCode,
@@ -10,8 +10,8 @@ import {
   type TelegramIdTokenPayload,
 } from "@/lib/telegram-oidc";
 import { db } from "@/lib/db";
-import { createTelegramUser, fillName, isGroupMember } from "@/lib/auth/telegram-members";
-import { findUserById, touchLastSignIn, type DbUser } from "@/lib/auth/users";
+import { fillName, keepSignInId, signInWithTelegram } from "@/lib/auth/telegram-members";
+import { findUserById } from "@/lib/auth/users";
 import {
   SESSION_COOKIE,
   SESSION_COOKIE_OPTIONS,
@@ -19,8 +19,6 @@ import {
 } from "@/lib/auth/session";
 import { moveSocial } from "@/lib/social/store";
 import { cleanText } from "@/lib/public-forms";
-import { rateLimit } from "@/lib/rate-limit";
-import { escapeHtml, notifyAdmin } from "@/lib/telegram-bot";
 import { publicOrigin } from "@/lib/public-origin";
 
 export const dynamic = "force-dynamic";
@@ -98,6 +96,8 @@ async function finish(origin: string, oauthData: OauthStateData, payload: Telegr
   const realId = chatUserId(payload);
   const name = cleanText(payload.name ?? payload.first_name, 80);
   const username = payload.username ?? payload.preferred_username ?? null;
+
+  if (realId) await keepSignInId(telegramId, realId);
 
   // ---- LINK MODE ----
   // User id was resolved and baked into the signed state at /start time. We
@@ -193,52 +193,9 @@ async function finish(origin: string, oauthData: OauthStateData, payload: Telegr
   }
 
   // ---- SIGN-IN MODE ----
-  // The real id is checked too, so the same person never gets a second account.
-  // Look up the linked user and mint a session directly — no magic-link
-  // round-trip needed now that sessions are our own JWT cookie.
-  const { rows: identity } = await db.query<{ user_id: string }>(
-    `select user_id from telegram_identities where telegram_id = $1 or chat_user_id = $2
-     order by (telegram_id = $1) desc limit 1`,
-    [telegramId, realId]
-  );
-  let user: DbUser | null;
-  if (identity[0]) {
-    user = await findUserById(identity[0].user_id);
-    if (!user) return fail(origin, "user_not_found");
-    await fillName(user.id, name);
-    if (realId) {
-      await db.query("update telegram_identities set chat_user_id = $2, telegram_username = coalesce($3, telegram_username) where user_id = $1", [
-        user.id,
-        realId,
-        username,
-      ]);
-    }
-  } else {
-    // First time here: people in the challenge group get an account on the
-    // spot. `sub` is different for every app, so the group is checked with the
-    // real Telegram user id, which comes in its own claim.
-    if (!realId) return fail(origin, "group_check_failed");
-    try {
-      if (!(await isGroupMember(realId))) return fail(origin, "telegram_not_in_group");
-      if (!rateLimit("telegram-signup-all", 20, 24 * 3600_000)) return fail(origin, "too_many_signups");
-      user = await createTelegramUser({
-        telegramId,
-        chatUserId: realId,
-        username,
-        name,
-      });
-      after(() =>
-        notifyAdmin(
-          `<b>New account through Telegram</b>\n\n${escapeHtml(name || "No name")}${username ? `\n@${escapeHtml(username)}` : ""}`
-        ).catch((e) => console.error("[telegram sign-in] notice failed", e instanceof Error ? e.message : e))
-      );
-    } catch (e) {
-      console.error("[telegram sign-in] failed", e instanceof Error ? e.message : e);
-      return fail(origin, "group_check_failed");
-    }
-  }
-
-  await touchLastSignIn(user.id);
+  const result = await signInWithTelegram({ telegramId, chatUserId: realId, username, name });
+  if ("error" in result) return fail(origin, result.error);
+  const { user } = result;
   const sessionToken = await signSession({ id: user.id, email: user.email ?? "" });
 
   const response = NextResponse.redirect(`${origin}${oauthData.next ?? "/today"}`);

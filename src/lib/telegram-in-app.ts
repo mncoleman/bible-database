@@ -13,6 +13,10 @@ const INAPP = "https://oauth.telegram.org/inapp";
 
 export const insideTelegram = () => !!(window as TelegramWindow).TelegramWebviewProxy;
 
+/** Tells the app something that needs no answer. */
+export const tellTelegram = (type: string) =>
+  (window as TelegramWindow).TelegramWebviewProxy?.postEvent(type, "{}");
+
 const listeners = new Set<(type: string, data: unknown) => void>();
 
 function send(type: string, data: object) {

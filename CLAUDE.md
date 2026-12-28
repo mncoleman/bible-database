@@ -98,6 +98,8 @@ All self-contained in `src/lib/auth/`:
 
 **Inside Telegram's own browser** the normal sign-in page does nothing, because Telegram ignores its own sign-in link there. `TelegramButton` notices (`TelegramWebviewProxy`), asks the app directly (`src/lib/telegram-in-app.ts`), and posts the ID token to the same callback, which checks it against a nonce in the state cookie. Every Telegram sign-in link must use `TelegramButton`.
 
+**Bible Bot's Mini App** opens the site with `#tgWebAppData=...`. `MiniAppSignIn` posts it to `/api/auth/telegram/mini-app`, which checks Telegram's signature (`src/lib/telegram-mini-app.ts`, signed with `BIBLE_BOT_TOKEN`) and signs in under the same rules (`signInWithTelegram`). It never replaces a session that's already there. It only knows `chat_user_id`, so `telegram_id` holds `chat:<id>` until the normal sign-in is used once (`keepSignInId`).
+
 **There is no open signup.** An account comes from being in the challenge group on Telegram, an approved request, or an invite link:
 - **Telegram**: the sign-in callback checks an unknown person against the group (`src/lib/auth/telegram-members.ts`) and creates the account. These have no email or password (`users.email` NULL, `""` in the session), so Telegram can't be unlinked. Check membership with the `id` claim, never `sub`, which is different for every app. Membership is only checked when the account is made.
 - `/request-account` → `POST /api/account-requests` (Turnstile + rate limit) → Bible Bot messages the admin with Approve/Deny → `POST /api/telegram/webhook` → `decideRequest()` in `src/lib/account-requests.ts` creates the user and emails a sign-in link. The Users page can do the same.

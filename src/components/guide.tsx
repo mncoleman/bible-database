@@ -133,16 +133,15 @@ function GuideSteps({ onClose }: { onClose: () => void }) {
       const key = [r?.top, r?.left, r?.width, r?.height, height, vh].join();
       if (key === seen) return;
       seen = key;
-      if (!r) {
-        setBox(null);
-        setTop((vh - height) / 2);
-        return;
-      }
+      // At the bottom of the screen, above the phone menu.
+      const menu = [...document.querySelectorAll('[data-guide="nav-friends"]')]
+        .map((e) => e.getBoundingClientRect())
+        .find((m) => m.height > 0 && m.top > vh / 2);
+      const bottom = (menu ? menu.top - PAD : vh) - GAP - height;
+      setTop(bottom);
+      if (!r) return setBox(null);
       const b = { top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 };
       setBox(b);
-      const below = b.top + b.height + GAP;
-      const above = b.top - GAP - height;
-      setTop(below + height <= vh - GAP ? below : above >= GAP ? above : vh - height - GAP);
     };
     follow();
     return () => cancelAnimationFrame(frame);
@@ -175,9 +174,7 @@ function GuideSteps({ onClose }: { onClose: () => void }) {
           style={{
             top: top ?? 0,
             visibility: top === null ? "hidden" : undefined,
-            left: box
-              ? `clamp(1rem, ${box.left + box.width / 2}px - min(11rem, 50vw - 1rem), 100vw - 1rem - min(22rem, 100vw - 2rem))`
-              : "calc(50vw - min(11rem, 50vw - 1rem))",
+            left: "calc(50vw - min(11rem, 50vw - 1rem))",
           }}
         >
           <div className="space-y-1.5" aria-live="polite">

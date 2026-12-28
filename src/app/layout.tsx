@@ -4,6 +4,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { QueryProvider } from "@/components/query-provider";
 import { LoadError } from "@/components/load-error";
 import { AccountSync } from "@/components/account-sync";
+import { MiniAppSignIn } from "@/components/mini-app-sign-in";
 import { Guide } from "@/components/guide";
 import { Nav } from "@/components/nav";
 import { Toaster } from "@/components/ui/sonner";
@@ -76,6 +77,7 @@ export default function RootLayout({
             </main>
             <ReaderLinks />
             {modal}
+            <MiniAppSignIn />
             <AccountSync />
             <Guide />
             <Toaster duration={2000} />
