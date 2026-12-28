@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 
 export type DbUser = {
   id: string;
-  email: string;
+  /** Null for accounts made by signing in with Telegram. */
+  email: string | null;
   /** Null until the user sets one; they sign in by emailed link or Telegram. */
   password_hash: string | null;
   name: string | null;

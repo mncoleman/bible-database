@@ -12,6 +12,7 @@ const SLIDE_MS = 200;
 
 export function useSwipeNavigation(
   containerRef: RefObject<HTMLDivElement | null>,
+  enabled: boolean,
   onSwipePastEnd?: () => void,
   swipedRef?: RefObject<boolean>
 ) {
@@ -31,7 +32,7 @@ export function useSwipeNavigation(
 
   useEffect(() => {
     const el = containerRef.current;
-    if (!el) return;
+    if (!el || !enabled) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     // Only enable swipe on pages in SWIPE_ROUTES
@@ -181,5 +182,5 @@ export function useSwipeNavigation(
       }
       stateRef.current = null;
     };
-  }, [containerRef, pathname, router, swipedRef]);
+  }, [containerRef, enabled, pathname, router, swipedRef]);
 }

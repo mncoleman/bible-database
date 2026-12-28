@@ -23,7 +23,6 @@ import {
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { AnimatedBibleLogo } from "@/components/bible/animated-bible-logo";
-import { ViaAngusta } from "@/components/via-angusta";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -76,12 +75,6 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-const glassPopover = {
-  background: "var(--glass-bg)",
-  backdropFilter: "blur(40px) saturate(var(--glass-saturate))",
-  WebkitBackdropFilter: "blur(40px) saturate(var(--glass-saturate))",
-};
-
 function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
   return (
@@ -115,8 +108,7 @@ function MoreMenu({
         side={side}
         align="end"
         sideOffset={12}
-        className="w-48 p-1 bg-transparent border-[var(--glass-border)] shadow-[var(--glass-shadow-inset),0_4px_24px_rgba(0,0,0,0.12)]"
-        style={glassPopover}
+        className="w-48 p-1"
       >
         {items.map((item) => (
           <Link
@@ -217,13 +209,13 @@ export function Nav() {
         <div className="container max-w-screen-xl px-4 mx-auto">
           {/* Equal side columns keep the links centered on the page, however
               wide the name and the buttons are. */}
-          <div className="grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <div className="grid h-14 grid-cols-[1fr_auto] lg:grid-cols-[1fr_auto_1fr] items-center gap-2">
             <Link
               href={signedIn ? "/today" : "/"}
-              className="flex items-center gap-2 font-semibold text-lg justify-self-start"
+              className="flex min-w-0 items-center gap-2 font-semibold leading-tight justify-self-start"
             >
-              <AnimatedBibleLogo className="h-7 w-7" />
-              <ViaAngusta />
+              <AnimatedBibleLogo className="h-7 w-7 shrink-0" />
+              <span>Bible Resources and Tracker</span>
             </Link>
 
             <nav aria-label="Main" className="hidden lg:flex items-center gap-1">

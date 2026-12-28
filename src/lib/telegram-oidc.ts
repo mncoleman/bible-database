@@ -128,7 +128,11 @@ export async function exchangeTelegramCode(params: {
 }
 
 export type TelegramIdTokenPayload = {
+  /** Different for every app, so it only identifies the person here. */
   sub: string;
+  /** The real Telegram user id, as bots see it. */
+  id?: number | string;
+  name?: string;
   aud: string;
   iss: string;
   exp: number;

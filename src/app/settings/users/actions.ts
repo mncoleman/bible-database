@@ -10,6 +10,7 @@ export type AdminUser = {
   id: string;
   email: string | null;
   name: string | null;
+  telegram_username: string | null;
   created_at: string;
   last_sign_in_at: string | null;
 };
@@ -29,7 +30,8 @@ export type Invite = {
 export async function listUsers(): Promise<AdminUser[]> {
   await requireAdmin();
   const { rows } = await db.query<AdminUser>(
-    "select id, email, name, created_at, last_sign_in_at from users order by created_at"
+    `select u.id, u.email, u.name, t.telegram_username, u.created_at, u.last_sign_in_at
+     from users u left join telegram_identities t on t.user_id = u.id order by u.created_at`
   );
   return rows;
 }
@@ -54,11 +56,12 @@ export async function decide(id: string, approve: boolean): Promise<{ ok: boolea
 /** For someone who was approved but hasn't managed to sign in. */
 export async function resendWelcome(id: string): Promise<{ ok: boolean; message: string }> {
   await requireAdmin();
-  const { rows } = await db.query<{ email: string; name: string | null }>(
+  const { rows } = await db.query<{ email: string | null; name: string | null }>(
     "select email, name from users where id = $1",
     [id]
   );
   if (!rows[0]) return { ok: false, message: "That user no longer exists." };
+  if (!rows[0].email) return { ok: false, message: "This account signs in with Telegram." };
   try {
     await emailApproval(id, rows[0].email, rows[0].name ?? "there");
     return { ok: true, message: "Sign-in email sent" };

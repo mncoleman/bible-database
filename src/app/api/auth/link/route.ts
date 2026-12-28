@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     try {
       const user = await findUserByEmail(email);
       if (!user || !mayEmailLink(user.id)) return;
-      await sendSignInEmail(user.email, await createLoginLink(user.id, 30));
+      await sendSignInEmail(email, await createLoginLink(user.id, 30));
     } catch (e) {
       console.error("[sign-in link] failed", e instanceof Error ? e.message : e);
     }

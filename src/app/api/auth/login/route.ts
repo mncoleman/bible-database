@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   }
 
   await touchLastSignIn(user.id);
-  const token = await signSession({ id: user.id, email: user.email });
+  const token = await signSession({ id: user.id, email: user.email ?? "" });
 
   const response = NextResponse.json({ ok: true });
   response.cookies.set(SESSION_COOKIE, token, SESSION_COOKIE_OPTIONS);

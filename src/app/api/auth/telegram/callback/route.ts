@@ -6,12 +6,14 @@ import {
   OAUTH_STATE_COOKIE,
 } from "@/lib/telegram-oidc";
 import { db } from "@/lib/db";
-import { findUserById, touchLastSignIn } from "@/lib/auth/users";
+import { createTelegramUser, isGroupMember } from "@/lib/auth/telegram-members";
+import { findUserById, touchLastSignIn, type DbUser } from "@/lib/auth/users";
 import {
   SESSION_COOKIE,
   SESSION_COOKIE_OPTIONS,
   signSession,
 } from "@/lib/auth/session";
+import { cleanText } from "@/lib/public-forms";
 import { publicOrigin } from "@/lib/public-origin";
 
 export const dynamic = "force-dynamic";
@@ -121,15 +123,31 @@ export async function GET(request: Request) {
     "select user_id from telegram_identities where telegram_id = $1",
     [telegramId]
   );
-  if (!identity[0]) {
-    return NextResponse.redirect(`${origin}/login?error=telegram_not_linked`);
+  let user: DbUser | null;
+  if (identity[0]) {
+    user = await findUserById(identity[0].user_id);
+    if (!user) return fail(origin, "user_not_found");
+  } else {
+    // First time here: people in the challenge group get an account on the
+    // spot. `sub` is different for every app, so the group is checked with the
+    // real Telegram user id, which comes in its own claim.
+    const realId = String(payload.id ?? "");
+    if (!/^\d{1,15}$/.test(realId)) return fail(origin, "group_check_failed");
+    try {
+      if (!(await isGroupMember(realId))) return fail(origin, "telegram_not_in_group");
+      user = await createTelegramUser({
+        telegramId,
+        username: payload.preferred_username ?? payload.username ?? null,
+        name: cleanText(payload.name ?? payload.first_name, 80),
+      });
+    } catch (e) {
+      console.error("[telegram sign-in] failed", e instanceof Error ? e.message : e);
+      return fail(origin, "group_check_failed");
+    }
   }
 
-  const user = await findUserById(identity[0].user_id);
-  if (!user) return fail(origin, "user_not_found");
-
   await touchLastSignIn(user.id);
-  const sessionToken = await signSession({ id: user.id, email: user.email });
+  const sessionToken = await signSession({ id: user.id, email: user.email ?? "" });
 
   const response = NextResponse.redirect(`${origin}${oauthData.next ?? "/today"}`);
   response.cookies.set(SESSION_COOKIE, sessionToken, SESSION_COOKIE_OPTIONS);

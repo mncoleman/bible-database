@@ -1,9 +1,11 @@
--- Via Angusta: account requests, emailed sign-in links, saved reading plans
+-- Bible Resources and Tracker: account requests, emailed sign-in links, saved reading plans
 -- and server-side workflows. Safe to run more than once.
 begin;
 
 -- Accounts approved from a request have no password until the user sets one.
 alter table users alter column password_hash drop not null;
+-- Accounts made by signing in with Telegram have no email either.
+alter table users alter column email drop not null;
 alter table users add column if not exists name text;
 
 create table if not exists account_requests (

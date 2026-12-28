@@ -10,8 +10,8 @@ import { PageTransition } from "@/components/page-transition";
 
 export const metadata: Metadata = {
   title: {
-    default: "Via Angusta",
-    template: "%s | Via Angusta",
+    default: "Bible Resources and Tracker",
+    template: "%s | Bible Resources and Tracker",
   },
   description: "Bible reading plans, resources and a reading tracker.",
   manifest: "/manifest.json",
@@ -20,14 +20,14 @@ export const metadata: Metadata = {
     apple: "/apple-icon.png",
   },
   openGraph: {
-    title: "Via Angusta",
+    title: "Bible Resources and Tracker",
     description: "Bible reading plans, resources and a reading tracker.",
     type: "website",
   },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Via Angusta",
+    title: "Bible Resources and Tracker",
   },
 };
 

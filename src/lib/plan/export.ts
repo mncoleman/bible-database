@@ -49,7 +49,7 @@ export function toIcs(c: PlanConfig, plan: BuiltPlan): string {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//bible.mncoleman.com//Via Angusta//EN",
+    "PRODID:-//bible.mncoleman.com//Bible Resources and Tracker//EN",
     "CALSCALE:GREGORIAN",
     "X-WR-CALNAME:Bible reading",
   ];
@@ -92,7 +92,7 @@ export async function toPdf(
 ): Promise<Uint8Array> {
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
   const doc = await PDFDocument.create();
-  doc.setTitle(`Via Angusta: ${planTitle(c)}`);
+  doc.setTitle(`Bible Resources and Tracker: ${planTitle(c)}`);
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
 
@@ -117,7 +117,7 @@ export async function toPdf(
   };
 
   let page = doc.addPage([W, H]);
-  page.drawText("Via Angusta", { x: M, y: H - M - 8, size: 10, font, color: grey });
+  page.drawText("Bible Resources and Tracker", { x: M, y: H - M - 8, size: 10, font, color: grey });
   page.drawText(planTitle(c), { x: M, y: H - M - 28, size: 18, font: bold, color: ink });
   page.drawText(`${shortDate(c.start, true)} to ${shortDate(c.end, true)}`, {
     x: M, y: H - M - 43, size: 10, font, color: grey,

@@ -4,7 +4,6 @@ import { useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
-import { ViaAngusta } from "@/components/via-angusta";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,8 +15,9 @@ const ERRORS: Record<string, string> = {
   invalid_state: "Invalid sign-in state. Please try again.",
   token_exchange_failed: "Telegram sign-in failed. Please try again.",
   invalid_id_token: "Telegram returned an invalid token. Please try again.",
-  telegram_not_linked:
-    "This Telegram account isn't linked to any user. Sign in with email first, then link Telegram in Settings.",
+  telegram_not_in_group:
+    "This Telegram account isn't in the Bible Reading Challenge group. Join the group and try again, or request an account with your email.",
+  group_check_failed: "We couldn't check the Telegram group just now. Please try again in a minute.",
   session_mint_failed: "Could not start your session. Please try again.",
   user_not_found: "Linked user not found. Please contact support.",
   unauthenticated: "Please sign in first, then link Telegram from Settings.",
@@ -80,7 +80,7 @@ function LoginInner() {
     <div className="flex min-h-[80vh] items-center justify-center">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle className="text-2xl text-center"><ViaAngusta /></CardTitle>
+          <CardTitle className="text-2xl text-center">Bible Resources and Tracker</CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -142,12 +142,16 @@ function LoginInner() {
                 Continue with Telegram
               </a>
             </Button>
+            <p className="text-center text-xs text-muted-foreground">
+              If you&apos;re in the Bible Reading Challenge group, this gives you an account right
+              away. If you already have one with your email, sign in that way and link Telegram in Settings.
+            </p>
           </div>
 
           <p className="mt-6 text-center text-sm text-muted-foreground">
-            No account?{" "}
+            Not in the group?{" "}
             <Link href="/request-account" className="text-foreground underline underline-offset-4">
-              Request one
+              Request an account
             </Link>
           </p>
         </CardContent>

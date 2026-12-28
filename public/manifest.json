@@ -1,6 +1,6 @@
 {
-  "name": "Via Angusta",
-  "short_name": "Via Angusta",
+  "name": "Bible Resources and Tracker",
+  "short_name": "Bible Tracker",
   "description": "Bible reading plans, resources and a reading tracker.",
   "start_url": "/today",
   "display": "standalone",

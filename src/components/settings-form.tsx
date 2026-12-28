@@ -33,8 +33,8 @@ import {
   useTelegramIdentity,
   useUnlinkTelegram,
 } from "@/hooks/use-telegram-identity";
-import { ViaAngusta } from "@/components/via-angusta";
 import { PasswordCard } from "@/components/password-card";
+import { useMe } from "@/hooks/use-me";
 import { useIsAdmin } from "@/hooks/use-is-admin";
 import { Users, Workflow } from "lucide-react";
 
@@ -60,6 +60,7 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
   const { data: telegramIdentity, isLoading: telegramLoading } = useTelegramIdentity();
   const unlinkTelegram = useUnlinkTelegram();
   const { data: isAdmin } = useIsAdmin();
+  const { data: me } = useMe();
 
   const handleTelegramUnlink = async () => {
     try {
@@ -365,7 +366,7 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
             </CardHeader>
             <CardContent className="space-y-3">
               <p className="text-sm text-muted-foreground">
-                Add <ViaAngusta /> to your home screen for a native app experience with offline access.
+                Add Bible Resources and Tracker to your home screen for a native app experience with offline access.
               </p>
 
               <div className="space-y-4 text-sm">
@@ -456,13 +457,14 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
                     })()}{" "}
                     You can sign in with Telegram from the login screen.
                   </p>
-                  <Button
+                  {/* Without an email, Telegram is the only way in. */}
+                  {me?.email && <Button
                     variant="outline"
                     onClick={handleTelegramUnlink}
                     disabled={unlinkTelegram.isPending}
                   >
                     {unlinkTelegram.isPending ? "Unlinking..." : "Unlink Telegram"}
-                  </Button>
+                  </Button>}
                 </>
               ) : (
                 <>

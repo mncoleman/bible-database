@@ -10,11 +10,13 @@ import {
 } from "react";
 import { usePathname, useSelectedLayoutSegment } from "next/navigation";
 import { getNavIndex } from "@/lib/nav-order";
+import { useMe } from "@/hooks/use-me";
 import { useSwipeNavigation } from "@/hooks/use-swipe-navigation";
 import { SettingsSheet } from "@/components/settings-sheet";
 
 export function PageTransition({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const signedIn = !!useMe().data;
   const segment = useSelectedLayoutSegment() ?? "__root";
   const wrapperRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -34,7 +36,7 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const openSettings = useCallback(() => setSettingsOpen(true), []);
-  useSwipeNavigation(containerRef, openSettings, swipedRef);
+  useSwipeNavigation(containerRef, signedIn, openSettings, swipedRef);
 
   // Close settings sheet on navigation (state-during-render pattern)
   const [prevPathnameForSheet, setPrevPathnameForSheet] = useState(pathname);
@@ -63,10 +65,10 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
     prevPathRef.current = pathname;
 
     if (!wrapper || !container || segment === prevSeg) return;
-    if (reducedMotion || pathname === "/login" || pathname === "/") return;
+    if (reducedMotion || pathname === "/login") return;
 
-    const prevIndex = getNavIndex(prevPath);
-    const nextIndex = getNavIndex(pathname);
+    const prevIndex = getNavIndex(prevPath, signedIn);
+    const nextIndex = getNavIndex(pathname, signedIn);
     if (prevIndex === null || nextIndex === null || prevIndex === nextIndex)
       return;
 
@@ -152,7 +154,7 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
         { once: true }
       );
     }
-  }, [segment, pathname, reducedMotion]);
+  }, [segment, pathname, reducedMotion, signedIn]);
 
   return (
     <>

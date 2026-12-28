@@ -20,6 +20,8 @@ export async function GET() {
   const user = await load();
   if (!user) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
   return NextResponse.json({
+    // Passwords go with an email address, which Telegram accounts don't have.
+    available: user.email !== null,
     hasPassword: user.password_hash !== null,
     needsCurrent: await needsCurrent(user),
   });
@@ -28,6 +30,9 @@ export async function GET() {
 export async function POST(request: Request) {
   const user = await load();
   if (!user) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+  if (user.email === null) {
+    return NextResponse.json({ error: "This account signs in with Telegram." }, { status: 400 });
+  }
   if (!rateLimit(`password:${user.id}`, 10, 3600_000)) {
     return NextResponse.json({ error: "Too many tries. Wait an hour and try again." }, { status: 429 });
   }

@@ -5,7 +5,6 @@ import { useState, useSyncExternalStore } from "react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ViaAngusta } from "@/components/via-angusta";
 
 const noop = () => () => {};
 
@@ -35,7 +34,7 @@ export default function SignInPage() {
       <Card className="w-full max-w-sm text-center">
         <CardHeader>
           <CardTitle className="text-2xl">
-            <ViaAngusta />
+            Bible Resources and Tracker
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">

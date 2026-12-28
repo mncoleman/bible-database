@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     after(async () => {
       if (!mayEmailLink(existing.id)) return;
       try {
-        await sendSignInEmail(existing.email, await createLoginLink(existing.id, 30));
+        await sendSignInEmail(email, await createLoginLink(existing.id, 30));
       } catch (e) {
         console.error("[account request] sign-in email failed", e instanceof Error ? e.message : e);
       }

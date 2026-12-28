@@ -1,6 +1,6 @@
-# Via Angusta
+# Bible Resources and Tracker
 
-Bible reading plans, group resources and a reading tracker. "Via Angusta" is Latin for "narrow road"; render the name with `<ViaAngusta />` (`src/components/via-angusta.tsx`) so hovering explains it. The tracker was ported from mybiblelog-nuxt.
+Bible reading plans, group resources and a reading tracker. The tracker was ported from mybiblelog-nuxt.
 
 Live at https://bible.mncoleman.com — self-hosted on a single Oracle Cloud ARM instance (`161.153.110.196`), no Vercel, no Supabase. The app runs its own auth and talks straight to Postgres. Outside services: Resend (sign-in emails), Cloudflare Turnstile (bot check) and Telegram.
 
@@ -49,6 +49,7 @@ Two containers, one compose project: `app` (bible-database-app, port 3001) and `
 - `BIBLE_DB_PASSWORD` — interpolated into the compose db service
 - `SESSION_SECRET` — signs the session JWT
 - `BIBLE_BOT_TOKEN`, `TELEGRAM_ADMIN_ID`, `TELEGRAM_WEBHOOK_SECRET` — Bible Bot: account-request buttons, suggestions, workflow posts
+- `TELEGRAM_GROUP_ID` — the challenge group; its members get an account by signing in with Telegram (Bible Bot must be an admin there)
 - `RESEND_API_KEY`, `EMAIL_FROM` — sign-in emails
 - `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` — public forms refuse everything without these
 - `WORKFLOWS_ENABLED=1` — runs the scheduler; never set it on a second copy
@@ -92,7 +93,8 @@ All self-contained in `src/lib/auth/`:
 
 **Telegram OIDC** as a second method, configured via `oauth.telegram.org` (`src/lib/telegram-oidc.ts`). Bot client_id is the numeric prefix of `TELEGRAM_BOT_TOKEN`. Redirect URI is `https://bible.mncoleman.com/api/auth/telegram/callback`. Sign-in mode mints the session JWT directly in the callback; link mode upserts `telegram_identities`.
 
-**There is no open signup.** An account comes from an approved request or an invite link:
+**There is no open signup.** An account comes from being in the challenge group on Telegram, an approved request, or an invite link:
+- **Telegram**: the sign-in callback checks an unknown person against the group (`src/lib/auth/telegram-members.ts`) and creates the account. These have no email or password (`users.email` NULL, `""` in the session), so Telegram can't be unlinked. Check membership with the `id` claim, never `sub`, which is different for every app. Membership is only checked when the account is made.
 - `/request-account` → `POST /api/account-requests` (Turnstile + rate limit) → Bible Bot messages the admin with Approve/Deny → `POST /api/telegram/webhook` → `decideRequest()` in `src/lib/account-requests.ts` creates the user and emails a sign-in link. The Users page can do the same.
 - Accounts made this way have `password_hash` NULL. Any password check must treat NULL as "no match", never fall through to the dummy hash.
 - **Emailed links** (`src/lib/auth/login-links.ts`): single use, SHA-256 stored, token after the `#`. `/sign-in` needs a tap because mail scanners open links. "Forgot password" is the same link; using one allows setting a password in Settings without the old one for 30 minutes.

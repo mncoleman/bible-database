@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicForm } from "@/components/public-form";
 import { Textarea } from "@/components/textarea";
-import { ViaAngusta } from "@/components/via-angusta";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,11 +20,25 @@ export default function RequestAccountPage() {
             Request an account
           </CardTitle>
           <p className="text-sm text-muted-foreground">
-            With a <ViaAngusta /> account you can log what you read and follow a plan day by day.
-            Matthew approves each request personally.
+            With an account you can log what you read and follow a plan day by day.
           </p>
         </CardHeader>
         <CardContent>
+          <div className="mb-6 space-y-2">
+            <Button variant="outline" className="w-full" asChild>
+              <a href="/api/auth/telegram/start" rel="nofollow">
+                Continue with Telegram
+              </a>
+            </Button>
+            <p className="text-center text-xs text-muted-foreground">
+              If you&apos;re in the Bible Reading Challenge group, this gives you an account right away.
+            </p>
+            <div className="flex items-center gap-3 pt-2">
+              <div className="flex-1 border-t" />
+              <span className="text-xs text-muted-foreground">or request one by email</span>
+              <div className="flex-1 border-t" />
+            </div>
+          </div>
           <PublicForm
             siteKey={turnstileSiteKey()}
             action="/api/account-requests"
@@ -33,7 +47,7 @@ export default function RequestAccountPage() {
               <div className="space-y-2">
                 <p className="font-medium">Your request was sent.</p>
                 <p className="text-sm text-muted-foreground">
-                  Once it&apos;s approved, you&apos;ll get an email with a link to sign in.
+                  Once Matthew approves it, you&apos;ll get an email with a link to sign in.
                 </p>
               </div>
             }

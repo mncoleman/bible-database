@@ -13,13 +13,13 @@ export function PasswordCard() {
   const qc = useQueryClient();
   const { data } = useQuery({
     queryKey: ["password-status"],
-    queryFn: () => api<{ hasPassword: boolean; needsCurrent: boolean }>("/api/auth/password"),
+    queryFn: () => api<{ available: boolean; hasPassword: boolean; needsCurrent: boolean }>("/api/auth/password"),
     staleTime: 0,
   });
   const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  if (!data) return null;
+  if (!data?.available) return null;
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();

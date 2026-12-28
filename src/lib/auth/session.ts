@@ -9,6 +9,7 @@ export const SESSION_RENEW_AFTER_SECONDS = 24 * 60 * 60; // re-issue if older
 
 export type SessionUser = {
   id: string;
+  /** Empty for accounts made by signing in with Telegram. */
   email: string;
 };
 

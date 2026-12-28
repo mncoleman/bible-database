@@ -5,7 +5,6 @@ import { format } from "date-fns";
 import { toast } from "sonner";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ViaAngusta } from "@/components/via-angusta";
 import type { AccountRequest } from "@/lib/account-requests";
 import { ArrowLeft, Copy, Trash2, Link2, Mail, UserPlus } from "lucide-react";
 
@@ -160,7 +159,7 @@ export function UsersPageClient({ initialUsers, initialInvites, requests }: Prop
       <div>
         <h1 className="text-2xl font-bold">Users</h1>
         <p className="text-muted-foreground text-sm">
-          Manage who can sign in to <ViaAngusta />.
+          Manage who can sign in to Bible Resources and Tracker.
         </p>
       </div>
 
@@ -382,14 +381,14 @@ export function UsersPageClient({ initialUsers, initialInvites, requests }: Prop
             {users.map((u) => (
               <li key={u.id} className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium truncate">{u.name ? `${u.name}, ` : ""}{u.email ?? "(no email)"}</div>
+                  <div className="text-sm font-medium truncate">{u.name ? `${u.name}, ` : ""}{u.email ?? (u.telegram_username ? `@${u.telegram_username} on Telegram` : "Telegram account")}</div>
                   <div className="text-muted-foreground mt-0.5 text-xs">
                     Joined {format(new Date(u.created_at), "MMM d, yyyy")}
                     {u.last_sign_in_at &&
                       ` · Last seen ${format(new Date(u.last_sign_in_at), "MMM d, h:mm a")}`}
                   </div>
                 </div>
-                {!u.last_sign_in_at && (
+                {!u.last_sign_in_at && u.email && (
                   <Button size="sm" variant="outline" disabled={isPending} onClick={() => run(() => resendWelcome(u.id))}>
                     Resend email
                   </Button>

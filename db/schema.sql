@@ -1,4 +1,4 @@
--- Via Angusta schema — plain Postgres 17, no Supabase.
+-- Bible Resources and Tracker schema — plain Postgres 17, no Supabase.
 -- Applied once at first bring-up:
 --   docker exec -i bible-db psql -U bible -d bible < db/schema.sql
 -- Consolidates the old supabase/migrations/001–009 with auth.users replaced
@@ -7,7 +7,7 @@
 
 create table if not exists users (
   id uuid primary key default gen_random_uuid(),
-  email text not null unique,
+  email text unique,                                         -- NULL = made by signing in with Telegram
   password_hash text,                                        -- NULL = signs in by emailed link or Telegram
   name text,
   created_at timestamptz not null default now(),
