@@ -277,6 +277,16 @@ function Builder({
     setLocal((l) => ({ cur: cfg.k, plans: { ...l.plans, [cfg.k]: { cfg, done: [...next] } } }));
   };
 
+  const toggleChapter = (x: number) => {
+    if (me) return marks.toggleChapter(x);
+    setLocal((l) => {
+      const done = new Set(l.plans[cfg.k]?.done ?? []);
+      if (!done.delete(x)) done.add(x);
+      return { cur: cfg.k, plans: { ...l.plans, [cfg.k]: { cfg, done: [...done] } } };
+    });
+    return true;
+  };
+
   const savePlan = async (config: PlanConfig, goal: boolean) => {
     try {
       await save.mutateAsync({ config, setGoal: goal });
@@ -440,6 +450,11 @@ function Builder({
                     onToggle={() =>
                       tracking ? toggle(focusDay) : toast.message("Save this plan first, then mark days as read.")
                     }
+                    onToggleChapter={(x) => {
+                      if (tracking) return toggleChapter(x);
+                      toast.message("Save this plan first, then mark chapters as read.");
+                      return false;
+                    }}
                   >
                     <div className="relative z-10 flex gap-1">
                       <Button variant="outline" size="icon" aria-label="Previous reading day" disabled={fi === 0} onClick={() => setFocus(days[fi - 1].d)}>

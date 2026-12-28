@@ -19,7 +19,7 @@ export function PlanTodayCard() {
   const { data: config } = useReadingPlan();
   const save = useSaveReadingPlan();
   const chapterUrl = useChapterUrl();
-  const { read, toggle, busy, isLoading } = usePlanMarks(config ?? null, today);
+  const { read, toggle, toggleChapter, busy, isLoading } = usePlanMarks(config ?? null, today);
   const plan = useMemo(() => (config ? buildPlan(config) : null), [config]);
   if (!config || !plan || today === null || isLoading) return null;
 
@@ -58,6 +58,7 @@ export function PlanTodayCard() {
             busy={busy}
             chapterUrl={chapterUrl}
             onToggle={() => toggle(day)}
+            onToggleChapter={toggleChapter}
           />
         )}
         {behind > 0 && !over && (

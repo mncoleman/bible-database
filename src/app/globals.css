@@ -450,6 +450,37 @@
   animation: checklist-toggle-pulse 0.65s ease-out forwards;
 }
 
+/* A plan chapter filling up, or draining, after it's dragged. Two blobs
+   bigger than the button turn as they slide over it, so their edge looks like
+   a wave. The first runs ahead and lets the button show through. */
+.chapter-fill {
+  position: absolute;
+  inset: -1px;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.chapter-fill i {
+  position: absolute;
+  inset: -50%;
+  border-radius: 36%;
+  background: hsl(var(--primary));
+  animation: chapter-fill var(--fill-ms) cubic-bezier(0.3, 0.2, 0.45, 1) both;
+}
+.chapter-fill i:first-child {
+  opacity: 0.4;
+  border-radius: 42%;
+  animation-duration: calc(var(--fill-ms) * 0.72);
+}
+.chapter-fill[data-to="out"] i {
+  animation-direction: reverse;
+  animation-timing-function: linear;
+}
+@keyframes chapter-fill {
+  0% { transform: translate(var(--from-x), var(--from-y)) rotate(0deg); }
+  100% { transform: translate(0, 0) rotate(150deg); }
+}
+
 /* Animated bible logo page flip */
 @keyframes bible-page-flip {
   0%, 20% { transform: scaleX(1); opacity: 1; }

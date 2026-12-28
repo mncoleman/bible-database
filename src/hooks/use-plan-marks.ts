@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { useBulkCreateLogEntries, useLogEntries } from "@/hooks/use-log-entries";
+import { useBulkCreateLogEntries, useCreateLogEntry, useLogEntries } from "@/hooks/use-log-entries";
 import {
   chapterRange,
   countsFrom,
@@ -22,7 +22,12 @@ import type { LogEntry } from "@/lib/types";
 export function usePlanMarks(config: PlanConfig | null, today: number | null, enabled = true) {
   const { data: entries, isLoading } = useLogEntries(enabled);
   const create = useBulkCreateLogEntries();
+  const { mutateAsync: createOne } = useCreateLogEntry();
   const qc = useQueryClient();
+
+  // Chapters being saved. Each one waits its turn, but others can go meanwhile.
+  const stale = useRef(false);
+  const saving = useRef(new Set<number>());
 
   const read = useMemo(
     () => (entries && config ? readChapters(config, entries) : new Set<number>()),
@@ -31,7 +36,8 @@ export function usePlanMarks(config: PlanConfig | null, today: number | null, en
 
   const toggle = useCallback(
     async (day: PlanDay) => {
-      if (!config || today === null) return;
+      // A chapter still being saved has no id to delete by yet.
+      if (!config || today === null || saving.current.size) return;
       const since = countsFrom(config);
       if (today < since) {
         toast.error("You can mark readings once the plan starts.");
@@ -81,5 +87,67 @@ export function usePlanMarks(config: PlanConfig | null, today: number | null, en
     [config, today, read, entries, create, qc]
   );
 
-  return { read, toggle, isLoading, busy: create.isPending };
+  /** Marks one chapter, or unmarks it if it was read. False when it can't. */
+  const toggleChapter = useCallback(
+    (x: number): boolean => {
+      if (!config || !entries || today === null || saving.current.has(x) || create.isPending) return false;
+      const since = countsFrom(config);
+      if (today < since) {
+        toast.error("You can mark readings once the plan starts.");
+        return false;
+      }
+      const { start, end } = chapterRange(x);
+      let work: () => Promise<unknown>;
+      if (!read.has(x)) {
+        work = () => createOne({ date: toIso(today), start_verse_id: start, end_verse_id: end });
+      } else {
+        const touching = entries.filter((e) => e.date >= toIso(since) && e.start_verse_id <= end && e.end_verse_id >= start);
+        // Reading logged before they joined counts, but isn't the plan's to undo.
+        const mine = touching.filter((e) => e.date >= toIso(config.start));
+        if (!mine.length || mine.length < touching.length) {
+          toast.message("This was logged before you joined the plan", {
+            description: "You can change it on the Calendar page.",
+            duration: 5000,
+          });
+          return false;
+        }
+        // Just saved elsewhere, so there's nothing to delete by yet.
+        if (mine.some((e) => e.id.startsWith("temp-"))) return false;
+        // A longer entry keeps the rest of what it covered. An entry never
+        // leaves its book, so the chapters next to this one are in it too.
+        const rest = mine.flatMap((e) => [
+          ...(e.start_verse_id < start ? [{ date: e.date, start_verse_id: e.start_verse_id, end_verse_id: chapterRange(x - 1).end }] : []),
+          ...(e.end_verse_id > end ? [{ date: e.date, start_verse_id: chapterRange(x + 1).start, end_verse_id: e.end_verse_id }] : []),
+        ]);
+        const gone = new Set(mine.map((e) => e.id));
+        work = async () => {
+          await qc.cancelQueries({ queryKey: ["log-entries"] });
+          const now = new Date().toISOString();
+          const kept = rest.map((e, i): LogEntry => ({ ...e, id: `temp-${now}-${x}-${i}`, user_id: "", created_at: now, updated_at: now }));
+          qc.setQueryData<LogEntry[]>(["log-entries"], (old) => old && [...kept, ...old.filter((e) => !gone.has(e.id))]);
+          // Saved first, so a lost connection can't lose reading.
+          if (rest.length) await api("/api/log-entries/bulk", { method: "POST", body: JSON.stringify({ entries: rest }) });
+          await Promise.all(mine.map((e) => api(`/api/log-entries/${e.id}`, { method: "DELETE" })));
+          if (rest.length) stale.current = true;
+        };
+      }
+      saving.current.add(x);
+      void work()
+        .catch((e) => {
+          toast.error(e instanceof Error ? e.message : "That didn't save");
+          stale.current = true;
+        })
+        .finally(() => {
+          saving.current.delete(x);
+          // Not while another chapter is on its way, or it would blink off.
+          if (!stale.current || saving.current.size) return;
+          stale.current = false;
+          void qc.invalidateQueries({ queryKey: ["log-entries"] });
+        });
+      return true;
+    },
+    [config, today, read, entries, create.isPending, createOne, qc]
+  );
+
+  return { read, toggle, toggleChapter, isLoading, busy: create.isPending };
 }

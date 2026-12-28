@@ -1,8 +1,10 @@
 "use client";
 
-import { readingLink } from "@/lib/bible/bible-apps";
+import { useEffect, useRef } from "react";
 import { Check } from "lucide-react";
+import { ChapterButton } from "@/components/plan/chapter-button";
 import { Button } from "@/components/ui/button";
+import { swipeHaptics, type SwipeHaptics } from "@/lib/drag-haptic";
 import {
   CHAPTERS,
   WEEKDAYS,
@@ -15,6 +17,24 @@ import {
   type PlanDay,
 } from "@/lib/plan/plan";
 
+/** Holds the chapter buttons, and the switch over them that iPhones need to tick. */
+function Chapters({ children }: { children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const haptics = useRef<SwipeHaptics>(null);
+  useEffect(() => {
+    const made = swipeHaptics(box.current!);
+    haptics.current = made;
+    return () => made?.remove();
+  }, []);
+  // Another day has other chapters, in other places.
+  useEffect(() => haptics.current?.fit());
+  return (
+    <div ref={box} className="relative">
+      <div className="space-y-3">{children}</div>
+    </div>
+  );
+}
+
 /** One day's reading, with a link to every chapter. */
 export function DayCardBody({
   day,
@@ -25,6 +45,7 @@ export function DayCardBody({
   busy,
   chapterUrl,
   onToggle,
+  onToggleChapter,
   children,
 }: {
   day: PlanDay;
@@ -36,6 +57,8 @@ export function DayCardBody({
   busy?: boolean;
   chapterUrl: (x: number) => string;
   onToggle: () => void;
+  /** Returns false when the chapter can't be marked. */
+  onToggleChapter: (x: number) => boolean;
   children?: React.ReactNode;
 }) {
   const done = isDayRead(day, read);
@@ -63,29 +86,26 @@ export function DayCardBody({
       {books.size === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing new to read. Use it to catch up.</p>
       ) : (
-        <div className="space-y-3">
+        <Chapters>
           {[...books].map(([b, list]) => (
             <div key={b} className="space-y-1.5">
               <p className="text-sm font-medium">{bookName(b)}</p>
               <div className="flex flex-wrap gap-1.5">
                 {list.map((x) => (
-                  <a
+                  <ChapterButton
                     key={x}
-                    {...readingLink(chapterUrl(x))}
-                    aria-label={`Read ${runText({ a: x, z: x })}`}
-                    className={`relative z-10 flex h-9 min-w-9 items-center justify-center rounded-md border px-2 text-sm tabular-nums transition-colors ${
-                      read.has(x)
-                        ? "border-transparent bg-primary text-primary-foreground"
-                        : "border-foreground/15 hover:bg-foreground/10"
-                    }`}
+                    url={chapterUrl(x)}
+                    label={runText({ a: x, z: x })}
+                    read={read.has(x)}
+                    onToggle={() => onToggleChapter(x)}
                   >
                     {CHAPTERS[x].c}
-                  </a>
+                  </ChapterButton>
                 ))}
               </div>
             </div>
           ))}
-        </div>
+        </Chapters>
       )}
       {day.ch.length > 0 && (
         <Button

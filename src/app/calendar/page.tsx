@@ -246,6 +246,7 @@ export default function CalendarPage() {
                 busy={marks.busy}
                 chapterUrl={chapterUrl}
                 onToggle={() => marks.toggle(selectedPlan)}
+                onToggleChapter={marks.toggleChapter}
               />
             </div>
           )}
