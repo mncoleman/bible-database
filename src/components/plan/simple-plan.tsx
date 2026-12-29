@@ -207,7 +207,7 @@ export function SimplePlan() {
           <Row label="Spreadsheet" trail={null} onClick={() => download("bible-reading-plan.csv", "text/csv", toCsv(built, r.read))} />
         </List>
       </Sheet>
-      <Sheet open={part === "calendar"} onClose={() => setPart(null)} title="Add to calendar" note="Your readings show in your calendar and follow any change to your plan.">
+      <Sheet open={part === "calendar"} onClose={() => setPart(null)} title="Add to calendar" help="Your readings show in your calendar and follow any change to your plan.">
         <CalendarLinks onDownload={() => download("bible-reading-plan.ics", "text/calendar", toIcs(cfg.k, built))} />
       </Sheet>
       {sharedSheet}
@@ -328,7 +328,7 @@ function EditSheet({
       {part === "order" && (
         <List>
           {(Object.keys(ORDERS) as Order[]).map((o) => (
-            <Choice key={o} on={d.order === o} label={ORDER_NAMES[o]} note={ORDER_NOTES[o]} onClick={() => set({ order: o })} />
+            <Choice key={o} on={d.order === o} label={ORDER_NAMES[o]} help={ORDER_NOTES[o]} onClick={() => set({ order: o })} />
           ))}
         </List>
       )}

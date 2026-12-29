@@ -25,6 +25,8 @@ export type UserSettings = {
   display_name: string | null;
   timezone: string | null;
   dashboard: Dashboard | null;
+  /** Teo's version of the app. Missing until its column is added. */
+  teo_view?: boolean;
   // Color customization (HSL format: "220 70% 50%")
   primary_light: string | null;
   accent_light: string | null;

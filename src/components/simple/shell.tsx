@@ -10,6 +10,8 @@ import { Icon, type IconName } from "@/components/simple/icons";
 import { textButton } from "@/components/simple/classes";
 import { useMe } from "@/hooks/use-me";
 import { FRONT, PUBLIC } from "@/lib/public-pages";
+import { useReadingPreferences } from "@/hooks/use-reading-preferences";
+import { useTeo } from "@/hooks/use-teo";
 import { useLive } from "@/hooks/use-live";
 import { useNotices, useSocial } from "@/hooks/use-social";
 import { cn } from "@/lib/utils";
@@ -43,6 +45,8 @@ function useTappedPath() {
   };
 }
 
+const METRICS: (typeof TABS)[number] = { href: "/metrics/charts", label: "Metrics", icon: "chart", also: ["/books"] };
+
 /** Four places, always in the same spot: a bar on phones, a sidebar on computers. */
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -53,6 +57,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { data: notices = [] } = useNotices();
   const { data: social } = useSocial();
   useLive(!!me);
+  const teo = useTeo();
+  const { app } = useReadingPreferences();
+  const metrics = teo && app !== "BIBLETRACKER";
   const waiting = notices.some((n) => n.kind === "request");
   // A chapter has its own bar.
   const reading = /^\/read\/./.test(pathname);
@@ -83,8 +90,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const links = TABS.map((t) => {
-    const on = [t.href, ...t.also].some((p) => under(open, p));
+  const links = TABS.map((tab) => {
+    // Chapters open in another app, so the Bible's place goes to Metrics.
+    const t = metrics && tab.href === "/books" ? METRICS : tab;
+    const on = [t.href, ...t.also].some((p) => under(open, p)) && !(metrics && t.href === "/metrics" && METRICS.href === open);
     return { ...t, on, dot: t.href === "/groups" && waiting };
   });
   const dot = <span className="absolute -top-[3px] -right-[5px] block h-[10px] w-[10px] rounded-full bg-destructive ring-2 ring-card" />;

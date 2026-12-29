@@ -20,7 +20,7 @@ import { useMe } from "@/hooks/use-me";
 import { useEditReadingPreferences } from "@/hooks/use-reading-preferences";
 import { useSocial } from "@/hooks/use-social";
 import { useTelegramIdentity, useUnlinkTelegram } from "@/hooks/use-telegram-identity";
-import { useUserSettings } from "@/hooks/use-user-settings";
+import { useUpdateUserSettings, useUserSettings } from "@/hooks/use-user-settings";
 import Bible from "@/lib/bible/bible";
 import { bibleAppLabels } from "@/lib/bible/bible-apps";
 import { download } from "@/lib/plan/export";
@@ -41,6 +41,7 @@ async function signOut(everywhere: boolean) {
 
 export default function SettingsPage() {
   const { data: settings, isLoading } = useUserSettings();
+  const update = useUpdateUserSettings();
   const { data: social } = useSocial();
   const { data: me } = useMe();
   const { data: entries = [] } = useLogEntries();
@@ -106,9 +107,22 @@ export default function SettingsPage() {
         />
       </section>
 
+      <section>
+        <h2 className="mb-2.5 text-lg font-semibold tracking-tight">Version</h2>
+        <Segmented
+          label="Version"
+          value={settings?.teo_view ? "teo" : "simple"}
+          options={[
+            { value: "simple", label: "Simple" },
+            { value: "teo", label: "Teo's version" },
+          ]}
+          onChange={(v) => update.mutate({ teo_view: v === "teo" }, { onError: (e) => toast.error(e.message) })}
+        />
+      </section>
+
       <List>
         <Row lead={<Icon name="plan" />} label="Reading plan" href="/plan" />
-        <Row lead={<Icon name="chart" />} label="Metrics" href="/metrics/charts" />
+        {!(settings?.teo_view && !ours) && <Row lead={<Icon name="chart" />} label="Metrics" href="/metrics/charts" />}
       </List>
 
       <List title="Account">

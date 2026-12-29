@@ -142,6 +142,10 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 - Following a plan, nothing asks to be saved until an option is changed, and then Save shows up in that sheet. (`useAutoSavePlan`, which saves by itself with Undo, is only used by the full builder.)
 - Signed in, `reading_plans` holds one small config row per user. Progress is NOT stored: it is derived from `log_entries` dated on or after the plan's start, and marking a day writes ordinary log entries.
 
+## Two versions
+
+Everyone gets the simple version. **Teo's version** is a switch in Settings (`user_settings.teo_view`, read with `useTeo()`), off by default. Its home page (`src/components/teo/home.tsx`) is arranged by each person: `dashboard` holds the order, what's hidden and whether verse counts show, and the cards are listed in `src/lib/dashboard.ts`. It has the chapter boxes (tap to open, hold or swipe to mark). It leaves out explanations: pass those as `help` on `Row` and `Sheet`, and keep `note` for real information, which both versions show. When chapters open in another app, Metrics takes the Bible's place in its menu.
+
 ## Friends and groups
 
 `/friends`, `/groups`, `/groups/[id]`, `/invite#f.<token>` or `#g.<token>`, and cards on Today. No messaging, by design.

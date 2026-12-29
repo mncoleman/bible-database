@@ -3,11 +3,13 @@
 import { useState, useMemo } from "react";
 import { addDays, differenceInCalendarDays, format, parseISO, eachDayOfInterval, startOfWeek, subDays } from "date-fns";
 import { AreaChart, Area, LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ResponsiveContainer } from "recharts";
-import { Loading, Page, Segmented, Surface } from "@/components/simple/ui";
+import { List, Loading, Page, Row, Segmented, Surface } from "@/components/simple/ui";
 import { ProgressBar } from "@/components/bible/progress-bar";
 import { SegmentBar } from "@/components/bible/segment-bar";
 import { useLogEntries, useFilteredLogEntries } from "@/hooks/use-log-entries";
 import { useDateVerseCounts, useDateChapterCounts } from "@/hooks/use-date-verse-counts";
+import { useReadingPreferences } from "@/hooks/use-reading-preferences";
+import { useTeo } from "@/hooks/use-teo";
 import { useUserSettings } from "@/hooks/use-user-settings";
 import { useTodayString } from "@/hooks/use-today";
 import { count } from "@/lib/plan/plan";
@@ -37,10 +39,11 @@ const Stat = ({ label, value, note }: { label: string; value: string; note?: str
 );
 
 function Block({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+  const teo = useTeo();
   return (
     <Surface className="min-w-0 p-5">
       <h2 className="font-semibold">{title}</h2>
-      {note && <p className="mt-0.5 text-sm text-muted-foreground">{note}</p>}
+      {note && !teo && <p className="mt-0.5 text-sm text-muted-foreground">{note}</p>}
       <div className="mt-4">{children}</div>
     </Surface>
   );
@@ -53,6 +56,9 @@ const Chart = ({ title, note, children }: { title: string; note: string; childre
 );
 
 export default function MetricsPage() {
+  const teo = useTeo();
+  // In the menu, in place of the Bible.
+  const tab = useReadingPreferences().app !== "BIBLETRACKER" && teo;
   const { data: settings, isPending: settingsPending } = useUserSettings();
   const { data: allEntries = [], isLoading } = useLogEntries();
   const { data: filteredEntries = [] } = useFilteredLogEntries(settings?.look_back_date);
@@ -227,12 +233,17 @@ export default function MetricsPage() {
   });
 
   const back = { href: "/metrics", label: "You" };
-  if (isLoading || settingsPending) return <Page title="Metrics" back={back}><Loading /></Page>;
+  if (isLoading || settingsPending) return <Page title="Metrics" back={tab ? undefined : back}><Loading /></Page>;
   const chartKey = `${viewMode}-${yAxisUnit}`;
   const goal = yAxisUnit === "verses" && <ReferenceLine y={dailyGoal} stroke={muted} strokeDasharray="4 4" />;
 
   return (
-    <Page title="Metrics" back={back}>
+    <Page title="Metrics" back={tab ? undefined : back}>
+      {tab && (
+        <List>
+          <Row label="Books" href="/books" />
+        </List>
+      )}
       {lookBackDate && (
         <Segmented
           label="Period"

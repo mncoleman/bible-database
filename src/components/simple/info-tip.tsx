@@ -1,11 +1,13 @@
 "use client";
 
+import { useTeo } from "@/hooks/use-teo";
 import { useState } from "react";
 import { Info } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 /** A short explanation behind an "i": on hover with a mouse, on a tap anywhere. */
 export function InfoTip({ label, children }: { label: string; children: React.ReactNode }) {
+  const teo = useTeo();
   const [open, setOpen] = useState(false);
   // Opened by a click, it stays when the mouse moves away.
   const [kept, setKept] = useState(false);
@@ -13,6 +15,7 @@ export function InfoTip({ label, children }: { label: string; children: React.Re
     setOpen(next);
     if (!next) setKept(false);
   };
+  if (teo) return null;
   return (
     <Popover open={open} onOpenChange={(next) => !next && change(false)}>
       <PopoverTrigger asChild>

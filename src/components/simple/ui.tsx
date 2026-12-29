@@ -5,6 +5,7 @@ import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Icon, type IconName } from "@/components/simple/icons";
 import { bigButton, textButton } from "@/components/simple/classes";
+import { useTeo } from "@/hooks/use-teo";
 import { cn } from "@/lib/utils";
 
 /** Every screen: one column, one title, at most one action beside it. */
@@ -72,6 +73,7 @@ export function Row({
   lead,
   label,
   note,
+  help,
   value,
   trail,
   href,
@@ -84,6 +86,8 @@ export function Row({
   lead?: React.ReactNode;
   label: React.ReactNode;
   note?: React.ReactNode;
+  /** A note that only explains. Teo's version leaves it out. */
+  help?: string;
   value?: React.ReactNode;
   /** In place of the chevron. Null for nothing. */
   trail?: React.ReactNode;
@@ -94,12 +98,14 @@ export function Row({
   pressed?: boolean;
   danger?: boolean;
 }) {
+  const teo = useTeo();
+  const under = note ?? (teo ? undefined : help);
   const inside = (
     <>
       {lead}
       <span className="min-w-0 flex-1">
         <span className={cn("block break-words", danger && "text-destructive")}>{label}</span>
-        {note && <span className="block text-sm text-muted-foreground">{note}</span>}
+        {under && <span className="block text-sm text-muted-foreground">{under}</span>}
       </span>
       {value && <span className="max-w-[45%] shrink-0 truncate text-muted-foreground">{value}</span>}
       {trail === undefined && (href || onClick) && !danger ? (
@@ -194,6 +200,7 @@ export function Sheet({
   title,
   info,
   note,
+  help,
   calm,
   children,
 }: {
@@ -203,14 +210,18 @@ export function Sheet({
   /** An InfoTip, beside the title. */
   info?: React.ReactNode;
   note?: string;
+  /** A note that only explains. Teo's version leaves it out. */
+  help?: string;
   /** Doesn't start in the first field, which would bring up a phone's keyboard. */
   calm?: boolean;
   children: React.ReactNode;
 }) {
+  const teo = useTeo();
+  const under = note ?? (teo ? undefined : help);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
-        {...(note ? {} : { "aria-describedby": undefined })}
+        {...(under ? {} : { "aria-describedby": undefined })}
         onOpenAutoFocus={calm ? (e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); } : undefined}
         className="flex max-h-[88dvh] flex-col gap-0 overflow-hidden rounded-xl bg-background p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:data-[state=open]:slide-in-from-bottom-10 sm:max-w-md [&_[data-slot=dialog-close]]:top-6 [&_[data-slot=dialog-close]]:right-5 [&_[data-slot=dialog-close]_svg]:size-5"
       >
@@ -219,7 +230,7 @@ export function Sheet({
             <DialogTitle className="min-w-0 text-xl font-bold break-words">{title}</DialogTitle>
             {info}
           </div>
-          {note && <DialogDescription className="mt-1">{note}</DialogDescription>}
+          {under && <DialogDescription className="mt-1">{under}</DialogDescription>}
         </div>
         <div className="min-h-0 space-y-5 overflow-y-auto overscroll-contain px-5 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           {children}

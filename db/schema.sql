@@ -54,6 +54,7 @@ create table if not exists user_settings (
   reminder_sent date,                                        -- their day it last went out
   timezone text,                                             -- decides when their day starts
   dashboard jsonb,                                           -- order and hidden cards on Today
+  teo_view boolean not null default false,                   -- Teo's version instead of the simple one
   notifications_seen_at timestamptz,
   -- Color customization (HSL format: "220 70% 50%")
   primary_light text,

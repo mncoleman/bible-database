@@ -1,17 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Icon } from "@/components/simple/icons";
-import { toast } from "sonner";
-import { LogForm } from "@/components/simple/log-form";
-import { BigButton, List, Loading, Page, Row, Sheet, Surface } from "@/components/simple/ui";
-import { useCreateLogEntry, useDeleteLogEntry, useLogEntries, useUpdateLogEntry } from "@/hooks/use-log-entries";
+import { DaySheet } from "@/components/simple/day-sheet";
+import { List, Loading, Page, Row, Surface } from "@/components/simple/ui";
+import { useLogEntries } from "@/hooks/use-log-entries";
 import { useReading } from "@/hooks/use-reading";
+import { useReadingPreferences } from "@/hooks/use-reading-preferences";
+import { useTeo } from "@/hooks/use-teo";
 import { useNotices } from "@/hooks/use-social";
-import Bible from "@/lib/bible/bible";
 import { CHAPTERS, MONTHS, WEEKDAYS, count, dateOf, dayNumber, planTitle, shortDate, toIso } from "@/lib/plan/plan";
-import type { LogEntry } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** Days in a row up to today. Today only counts once something is logged. */
@@ -23,6 +22,9 @@ function streakOf(days: ReadonlySet<string>, today: number) {
 
 export default function YouPage() {
   const r = useReading();
+  const teo = useTeo();
+  // Metrics has its own place in the menu.
+  const tab = useReadingPreferences().app !== "BIBLETRACKER" && teo;
   const { data: entries } = useLogEntries();
   const { data: notices = [] } = useNotices();
   const reply = notices.find((n) => n.kind === "reply" && n.isNew);
@@ -53,12 +55,12 @@ export default function YouPage() {
 
       <List>
         <Row lead={<Icon name="plan" />} label="Reading plan" value={r.plan ? planTitle(r.plan).replace(/ \(.*/, "") : "None"} href="/plan" />
-        <Row lead={<Icon name="chart" />} label="Metrics" href="/metrics/charts" />
+        {!tab && <Row lead={<Icon name="chart" />} label="Metrics" href="/metrics/charts" />}
         <Row lead={<Icon name="settings" />} label="Settings" href="/settings" />
         {reply && <Row lead={<Icon name="reply" />} label="Your feedback has a reply" href={`/settings/feedback#${reply.name}`} />}
       </List>
 
-      {open !== null && <Day at={open} today={r.today} entries={entries ?? []} onClose={() => setOpen(null)} />}
+      {open !== null && <DaySheet at={open} today={r.today} entries={entries ?? []} onClose={() => setOpen(null)} />}
     </Page>
   );
 }
@@ -123,67 +125,5 @@ function Month({ today, days, onOpen }: { today: number; days: ReadonlySet<strin
         })}
       </div>
     </Surface>
-  );
-}
-
-/** What was read on one day, and a way to add or fix it. */
-function Day({ at, today, entries, onClose }: { at: number; today: number; entries: LogEntry[]; onClose: () => void }) {
-  const create = useCreateLogEntry();
-  const update = useUpdateLogEntry();
-  const remove = useDeleteLogEntry();
-  const [form, setForm] = useState<LogEntry | "new" | null>(null);
-  const date = toIso(at);
-  const list = entries.filter((e) => e.date === date).sort((a, b) => a.start_verse_id - b.start_verse_id);
-  const failed = { onError: (e: Error) => toast.error(e.message) };
-  const icon = "flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40";
-  return (
-    <>
-      <Sheet open={!form} onClose={onClose} title={at === today ? "Today" : shortDate(at, true)}>
-        {list.length ? (
-          <List>
-            {list.map((e) => {
-              const name = Bible.displayVerseRange(e.start_verse_id, e.end_verse_id);
-              const saving = e.id.startsWith("temp-");
-              return (
-                <Row
-                  key={e.id}
-                  label={name}
-                  trail={
-                    <span className="flex shrink-0">
-                      <button type="button" className={icon} disabled={saving} aria-label={`Change ${name}`} onClick={() => setForm(e)}><Pencil className="h-4 w-4" /></button>
-                      <button type="button" className={icon} disabled={saving} aria-label={`Delete ${name}`} onClick={() => {
-                        remove.mutate(e.id, {
-                          ...failed,
-                          onSuccess: () => toast.success(`${name} removed`, {
-                            duration: 6000,
-                            action: { label: "Undo", onClick: () => create.mutate({ date: e.date, start_verse_id: e.start_verse_id, end_verse_id: e.end_verse_id }, failed) },
-                          }),
-                        });
-                      }}><Trash2 className="h-4 w-4" /></button>
-                    </span>
-                  }
-                />
-              );
-            })}
-          </List>
-        ) : (
-          <p className="px-1 text-muted-foreground">Nothing logged.</p>
-        )}
-        <BigButton onClick={() => setForm("new")}>Add reading</BigButton>
-      </Sheet>
-      {form && (
-        <LogForm
-          date={date}
-          dayFixed
-          entry={form === "new" ? undefined : form}
-          onClose={() => setForm(null)}
-          onSave={(entry) => {
-            if (form === "new") create.mutate(entry, failed);
-            else update.mutate({ id: form.id, ...entry }, failed);
-            setForm(null);
-          }}
-        />
-      )}
-    </>
   );
 }

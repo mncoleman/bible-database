@@ -125,7 +125,7 @@ function Request({ person: r }: { person: Named }) {
 
 function JoinRow({ name }: { name: string }) {
   const { join, busy } = useJoinChallenge();
-  return <Row label={name} note="Join to see each other's progress" disabled={busy} onClick={() => join(name)} />;
+  return <Row label={name} help="Join to see each other's progress" disabled={busy} onClick={() => join(name)} />;
 }
 
 function SetUp({ data, joining, inviting }: { data: Social; joining: boolean; inviting: boolean }) {
@@ -162,7 +162,7 @@ function AddSheet({ first, onClose }: { first: Step; onClose: () => void }) {
       open
       onClose={onClose}
       title={{ menu: "Add", link: "Invite a friend", find: "Find someone", group: "Start a group" }[step]}
-      note={step === "link" ? "Send them this link. It adds one person and works for 14 days." : undefined}
+      help={step === "link" ? "Send them this link. It adds one person and works for 14 days." : undefined}
     >
       {step === "menu" && (
         <List>

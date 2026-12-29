@@ -29,7 +29,7 @@ export function CalendarLinks({ onDownload }: { onDownload: () => void }) {
     <>
       <List>
         <Row label="Apple or Outlook" onClick={() => window.location.assign(webcal)} />
-        <Row label="Google" note="Works best on a computer" external href={`https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcal)}`} />
+        <Row label="Google" help="Works best on a computer" external href={`https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcal)}`} />
         <Row
           label="Copy the address"
           trail={null}

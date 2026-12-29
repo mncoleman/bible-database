@@ -30,7 +30,7 @@ function ThisDevice() {
       {state === "on" || state === "off" ? (
         <Row
           label="This device"
-          note="Friends, groups and replies"
+          help="Friends, groups and replies"
           pressed={on}
           disabled={busy || !ready}
           onClick={() => turn(!on)}
@@ -79,7 +79,7 @@ export function Notifications({ telegram }: { telegram: TelegramIdentity | null 
       <List>
         <Row
           label="Telegram messages"
-          note="Friends, groups and replies"
+          help="Friends, groups and replies"
           pressed={telegram.notify}
           disabled={save.isPending}
           onClick={() => save.mutate({ notify: !telegram.notify })}
