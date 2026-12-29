@@ -153,6 +153,7 @@ export default function SettingsPage() {
           <Row lead={<Icon name="friends" />} label="Users" href="/settings/users" />
           <Row lead={<Icon name="plan" />} label="Plans" href="/settings/plans" />
           <Row lead={<Icon name="settings" />} label="Workflows" href="/settings/workflows" />
+          <Row lead={<Icon name="sheet" />} label="Versions" href="/settings/versions" />
         </List>
       )}
 

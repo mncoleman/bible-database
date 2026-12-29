@@ -144,7 +144,7 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 
 ## Two versions
 
-Everyone gets the simple version. **Teo's version** is a switch in Settings (`user_settings.teo_view`, read with `useTeo()`), off by default. Its home page (`src/components/teo/home.tsx`) is arranged by each person: `dashboard` holds the order, what's hidden and whether verse counts show, and the cards are listed in `src/lib/dashboard.ts`. It has the chapter boxes (tap to open, hold or swipe to mark). It leaves out explanations: pass those as `help` on `Row` and `Sheet`, and keep `note` for real information, which both versions show. When chapters open in another app, Metrics takes the Bible's place in its menu.
+Everyone gets the simple version. **Teo's version** is a switch in Settings (`user_settings.teo_view`, read with `useTeo()`), off by default. Its home page (`src/components/teo/home.tsx`) is arranged by each person: `dashboard` holds the order, what's hidden and whether verse counts show, and the cards are listed in `src/lib/dashboard.ts`. It has the chapter boxes (tap to open, hold or swipe to mark). It leaves out explanations: pass those as `help` on `Row` and `Sheet`, and keep `note` for real information, which both versions show. When chapters open in another app, Metrics takes the Bible's place in its menu. `/settings/versions` compares the two for the admin: update `src/lib/versions.ts` with every feature added, moved or removed.
 
 ## Friends and groups
 
