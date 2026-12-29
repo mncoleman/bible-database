@@ -216,9 +216,9 @@ export function SimplePlan() {
 }
 
 /** Short enough to sit on one line. */
-const ORDER_NAMES: Record<Order, string> = {
+export const ORDER_NAMES: Record<Order, string> = {
   bible: "Straight through",
-  chrono: "In time order",
+  chrono: "Chronological",
   nt: "New first",
   both: "Old and New",
   three: "Three a day",

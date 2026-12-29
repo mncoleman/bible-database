@@ -1,4 +1,4 @@
-import { CHALLENGE_PLANS, CHAPTERS, WORDS_PER_MINUTE, currentCycle, cycleToJoin, freshConfig, nextCycle, type ChallengePlan, type PlanConfig } from "@/lib/plan/plan";
+import { CHALLENGE_PLANS, CHAPTERS, WORDS_PER_MINUTE, cycleToJoin, dateOf, freshConfig, type ChallengePlan, type PlanConfig } from "@/lib/plan/plan";
 
 /** How long someone reads each day, and the plan that comes to. */
 export type Pace = { plan: ChallengePlan; days: number; time: string; length: string };
@@ -21,14 +21,8 @@ export const paces = (): Pace[] =>
       };
     });
 
-/** The group's round, when it's just begun or about to. Null when joining it
- *  would mean a long wait or a lot to catch up on. */
-export function groupRound({ plan }: Pace, today: number): PlanConfig | null {
-  const now = currentCycle(plan, today);
-  if (today - now.start <= 7) return freshConfig(now);
-  const next = nextCycle(now);
-  return next.start - today <= 14 ? freshConfig(next) : null;
-}
+/** The group's own dates. */
+export const withGroup = ({ plan }: Pace, today: number): PlanConfig => freshConfig(cycleToJoin(plan, today));
 
 /** The same length, on their own dates. */
 export const startToday = ({ plan, days }: Pace, today: number): PlanConfig => ({
@@ -36,3 +30,11 @@ export const startToday = ({ plan, days }: Pace, today: number): PlanConfig => (
   start: today,
   end: today + days - 1,
 });
+
+/** About how long a plan takes on each of its reading days. */
+export function minutesADay(c: PlanConfig): number {
+  const words = CHAPTERS.reduce((n, ch) => n + (c.books.includes(ch.b) ? ch.w : 0), 0);
+  let days = 0;
+  for (let d = c.start; d <= c.end; d++) if (c.days.includes(dateOf(d).w)) days++;
+  return Math.max(1, Math.round(words / Math.max(1, days) / WORDS_PER_MINUTE));
+}
