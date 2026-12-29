@@ -11,7 +11,7 @@ import { ChapterChecklist } from "@/components/simple/chapter-checklist";
 import { LogReading } from "@/components/simple/log-form";
 import { ReadingSource } from "@/components/simple/reading-source";
 import { TabbedSurface } from "@/components/simple/tabbed-surface";
-import { List, Row, Shortcuts, Surface } from "@/components/simple/ui";
+import { BigButton, List, Row, Shortcuts, Surface } from "@/components/simple/ui";
 import { useChapterUrl } from "@/hooks/use-chapter-url";
 import { useReading } from "@/hooks/use-reading";
 import { useCatchUp } from "@/hooks/use-catch-up";
@@ -122,9 +122,14 @@ function Reading({ r, day }: { r: R; day: PlanDay }) {
         title={r.done && first === undefined ? "All done for today" : title}
       >
         {first !== undefined ? (
-          <ChapterLink url={url(first)} className={bigButton}>
-            {started ? "Keep reading" : "Start reading"}
-          </ChapterLink>
+          <div className="grid gap-2.5">
+            <ChapterLink url={url(first)} className={bigButton}>
+              {started ? "Keep reading" : "Start reading"}
+            </ChapterLink>
+            <BigButton className="border border-border bg-(--glass-bg) text-foreground" disabled={r.busy} onClick={() => void r.toggle(day)}>
+              Mark all as read
+            </BigButton>
+          </div>
         ) : (
           r.next?.ch.length ? (
             <ChapterLink url={url(r.next.ch[0])} className={`${bigButton} border border-border bg-(--glass-bg) text-foreground`}>

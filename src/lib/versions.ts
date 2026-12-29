@@ -22,7 +22,7 @@ export const FEATURES: { area: string; list: Feature[] }[] = [
       simple(8, "Day's reading as a headline"),
       teo(9, "Chapter boxes, tap to open, hold or swipe to mark"),
       teo(10, "Select, drag across boxes to mark many"),
-      teo(11, "Mark all as read"),
+      both(11, "Mark all as read"),
       teo(12, "Daily meter"),
       teo(13, "Bible meter"),
       teo(14, "Plan status card"),
