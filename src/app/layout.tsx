@@ -6,6 +6,7 @@ import { LoadError } from "@/components/load-error";
 import { KeptPlanSync } from "@/components/plan/kept-plan";
 import { AccountSync } from "@/components/account-sync";
 import { MiniAppSignIn } from "@/components/mini-app-sign-in";
+import { BeamsBackground } from "@/components/beams-background";
 import { IconMotion } from "@/components/simple/icon-motion";
 import { Shell } from "@/components/simple/shell";
 import { Toaster } from "@/components/ui/sonner";
@@ -43,8 +44,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#dee4ed" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f192e" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -73,6 +74,7 @@ export default async function RootLayout({
           <QueryProvider>
             <PlansProvider plans={plans}>
             <IconMotion />
+            <BeamsBackground />
             <Shell>
               <LoadError />
               {children}

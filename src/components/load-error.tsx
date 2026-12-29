@@ -20,7 +20,7 @@ export function LoadError() {
   const failed = [me, entries, settings].some((q) => q.isError && q.data === undefined);
   if (!onTracker || !failed) return null;
   return (
-    <div role="alert" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4 text-sm">
+    <div role="alert" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-(--glass-bg) p-4 text-sm">
       <p>Your reading log didn&apos;t load, so the numbers below aren&apos;t right.</p>
       <Button variant="outline" size="sm" onClick={() => void qc.invalidateQueries()}>
         Try again

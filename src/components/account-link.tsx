@@ -19,7 +19,7 @@ export function AccountLink({ me, name }: { me: Me; name?: string | null }) {
       href="/settings"
       prefetch
       aria-label="Profile and settings"
-      className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-card text-sm font-semibold shadow-(--card-shadow) outline-none transition-colors hover:bg-muted active:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-(--glass-bg) text-sm font-semibold shadow-(--card-shadow) outline-none transition-colors hover:bg-muted active:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       {initials(name || me.name || me.email)}
       {me.hasTelegram && (

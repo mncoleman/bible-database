@@ -45,7 +45,7 @@ export function Page({
 }
 
 export const Surface = ({ className, ...props }: React.ComponentProps<"div">) => (
-  <div className={cn("rounded-[20px] bg-card text-card-foreground shadow-(--card-shadow)", className)} {...props} />
+  <div data-slot="card" className={cn("rounded-xl border bg-(--glass-bg) text-card-foreground", className)} {...props} />
 );
 
 /** A grouped list: rows on one white card, split by hairlines. */
@@ -146,8 +146,8 @@ export function CheckCircle({ on, className }: { on: boolean; className?: string
     <span
       aria-hidden
       className={cn(
-        "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-        on ? "border-success bg-success text-white" : "border-foreground/25",
+        "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 transition-colors",
+        on ? "border-primary bg-primary text-primary-foreground" : "border-foreground/25",
         className
       )}
     >
@@ -177,7 +177,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(o.value)}
           className={cn(
             "h-10 flex-1 whitespace-nowrap rounded-lg px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
-            value === o.value ? "bg-card text-foreground shadow-(--card-shadow) dark:bg-foreground/14 dark:shadow-none" : "text-muted-foreground"
+            value === o.value ? "bg-(--glass-bg) text-foreground shadow-(--card-shadow) dark:bg-foreground/14 dark:shadow-none" : "text-muted-foreground"
           )}
         >
           {o.label}
@@ -212,7 +212,7 @@ export function Sheet({
       <DialogContent
         {...(note ? {} : { "aria-describedby": undefined })}
         onOpenAutoFocus={calm ? (e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); } : undefined}
-        className="flex max-h-[88dvh] flex-col gap-0 overflow-hidden rounded-[20px] bg-background p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:data-[state=open]:slide-in-from-bottom-10 sm:max-w-md [&_[data-slot=dialog-close]]:top-6 [&_[data-slot=dialog-close]]:right-5 [&_[data-slot=dialog-close]_svg]:size-5"
+        className="flex max-h-[88dvh] flex-col gap-0 overflow-hidden rounded-xl bg-background p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:data-[state=open]:slide-in-from-bottom-10 sm:max-w-md [&_[data-slot=dialog-close]]:top-6 [&_[data-slot=dialog-close]]:right-5 [&_[data-slot=dialog-close]_svg]:size-5"
       >
         <div className="px-5 pt-6 pr-14 pb-4">
           <div className="flex items-center gap-0.5">
@@ -278,8 +278,8 @@ export function Avatar({ name }: { name: string }) {
 /** Holds the page's shape while it loads. */
 export const Loading = () => (
   <div role="status" aria-label="Loading" className="space-y-6">
-    <div className="h-64 animate-pulse rounded-[20px] bg-skeleton" />
-    <div className="h-14 animate-pulse rounded-[20px] bg-skeleton" />
+    <div className="h-64 animate-pulse rounded-xl bg-skeleton" />
+    <div className="h-14 animate-pulse rounded-xl bg-skeleton" />
   </div>
 );
 

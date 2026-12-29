@@ -6,7 +6,6 @@ import { Icon } from "@/components/simple/icons";
 import { toast } from "sonner";
 import { LogForm } from "@/components/simple/log-form";
 import { BigButton, List, Loading, Page, Row, Sheet, Surface } from "@/components/simple/ui";
-import { Night } from "@/components/simple/night";
 import { useCreateLogEntry, useDeleteLogEntry, useLogEntries, useUpdateLogEntry } from "@/hooks/use-log-entries";
 import { useReading } from "@/hooks/use-reading";
 import { useNotices } from "@/hooks/use-social";
@@ -36,19 +35,19 @@ export default function YouPage() {
 
   return (
     <Page title="You">
-      <Night className="flex items-center gap-6 p-6">
+      <Surface className="flex items-center gap-6 p-6">
         <BigRing percent={percent} />
         <dl className="min-w-0 space-y-4">
           <div className="flex flex-col-reverse">
-            <dt className="text-sm text-white/75">Streak</dt>
+            <dt className="text-sm text-muted-foreground">Streak</dt>
             <dd className="whitespace-nowrap text-2xl font-bold tabular-nums">{count(streak, "day")}</dd>
           </div>
           <div className="flex flex-col-reverse">
-            <dt className="text-sm text-white/75">{r.plan ? "Plan ends" : "Chapters read"}</dt>
+            <dt className="text-sm text-muted-foreground">{r.plan ? "Plan ends" : "Chapters read"}</dt>
             <dd className="whitespace-nowrap text-2xl font-bold tabular-nums">{r.plan ? shortDate(r.plan.end) : r.read.size.toLocaleString()}</dd>
           </div>
         </dl>
-      </Night>
+      </Surface>
 
       <Month today={r.today} days={days} onOpen={setOpen} />
 
@@ -70,14 +69,14 @@ function BigRing({ percent }: { percent: number }) {
   return (
     <div className="relative h-36 w-36 shrink-0" role="img" aria-label={`${Math.floor(percent)}% of the Bible read`}>
       <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
-        <circle cx="60" cy="60" r="52" fill="none" strokeWidth="10" stroke="white" strokeOpacity=".16" />
+        <circle cx="60" cy="60" r="52" fill="none" strokeWidth="10" className="stroke-foreground/10" />
         {percent > 0 && (
-          <circle cx="60" cy="60" r="52" fill="none" strokeWidth="10" strokeLinecap="round" stroke="#fdfbf6" strokeDasharray={`${(Math.max(percent, 1) / 100) * around} ${around}`} />
+          <circle cx="60" cy="60" r="52" fill="none" strokeWidth="10" strokeLinecap="round" className="stroke-primary" strokeDasharray={`${(Math.max(percent, 1) / 100) * around} ${around}`} />
         )}
       </svg>
       <span className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-3xl leading-none font-bold tabular-nums">{percent > 0 && percent < 1 ? "<1" : Math.floor(percent)}%</span>
-        <span className="mt-1.5 text-xs text-white/75">of the Bible</span>
+        <span className="mt-1.5 text-xs text-muted-foreground">of the Bible</span>
       </span>
     </div>
   );
@@ -89,7 +88,7 @@ function Month({ today, days, onOpen }: { today: number; days: ReadonlySet<strin
   const first = dayNumber(now.y, now.m - back, 1);
   const { y, m, w } = dateOf(first);
   const length = dayNumber(y, m + 1, 1) - first;
-  const arrow = "flex h-11 w-11 items-center justify-center rounded-full text-primary outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-25";
+  const arrow = "flex h-11 w-11 items-center justify-center rounded-lg text-primary outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-25";
   return (
     <Surface className="px-4 pt-4 pb-5">
       <div className="mb-2 flex items-center justify-between">
@@ -113,7 +112,7 @@ function Month({ today, days, onOpen }: { today: number; days: ReadonlySet<strin
               onClick={() => onOpen(d)}
               aria-label={`${shortDate(d)}${on ? ", read" : ""}`}
               className={cn(
-                "flex h-9 w-9 items-center justify-center rounded-full text-sm tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:text-muted-foreground/50",
+                "flex h-9 w-9 items-center justify-center rounded-lg text-sm tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:text-muted-foreground/50",
                 on ? "bg-primary font-semibold text-primary-foreground" : "enabled:hover:bg-muted",
                 d === today && !on && "ring-2 ring-inset ring-primary font-semibold"
               )}
@@ -136,7 +135,7 @@ function Day({ at, today, entries, onClose }: { at: number; today: number; entri
   const date = toIso(at);
   const list = entries.filter((e) => e.date === date).sort((a, b) => a.start_verse_id - b.start_verse_id);
   const failed = { onError: (e: Error) => toast.error(e.message) };
-  const icon = "flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40";
+  const icon = "flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40";
   return (
     <>
       <Sheet open={!form} onClose={onClose} title={at === today ? "Today" : shortDate(at, true)}>

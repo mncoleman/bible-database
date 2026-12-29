@@ -6,10 +6,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, Send } from "lucide-react";
 import { toast } from "sonner";
 import { ChapterLink } from "@/components/simple/chapter-link";
-import { Book } from "@/components/simple/icons";
-import { Night, nightButton } from "@/components/simple/night";
+import { AnimatedBibleLogo } from "@/components/bible/animated-bible-logo";
 import { bigButton } from "@/components/simple/classes";
-import { BigButton, List, Loading, Row } from "@/components/simple/ui";
+import { BigButton, List, Loading, Row, Surface } from "@/components/simple/ui";
 import { NameForm } from "@/components/social/name-form";
 import { TelegramButton } from "@/components/telegram-button";
 import { useChapterUrl } from "@/hooks/use-chapter-url";
@@ -192,22 +191,22 @@ function Ready({ r, name }: { r: ReturnType<typeof useReading>; name?: string })
   const first = r.chapters.find((x) => !r.read.has(x));
   return (
     <Screen step="ready" title={name ? `You're ready, ${name}!` : "You're ready!"}>
-      <Night className="p-6">
+      <Surface className="p-6">
         <div className="flex items-center justify-between gap-5">
           <div className="min-w-0">
-            <p className="mb-1 text-white/75">{r.waiting ? `Starts ${shortDate(r.plan!.start)}` : r.day ? `Today · ${minutesText(r.day.words) || "under a minute"}` : "Today"}</p>
+            <p className="mb-1 text-muted-foreground">{r.waiting ? `Starts ${shortDate(r.plan!.start)}` : r.day ? `Today · ${minutesText(r.day.words) || "under a minute"}` : "Today"}</p>
             <h2 className="text-[1.75rem] leading-[1.12] font-bold tracking-tight text-balance break-words">{(r.day && dayText(r.day)) || "Your reading"}</h2>
           </div>
-          <Book className="-mr-1 h-22 w-22" />
+          <AnimatedBibleLogo className="-mr-2 h-22 w-22 shrink-0" />
         </div>
         <div className="mt-6">
           {first !== undefined ? (
-            <ChapterLink url={url(first)} className={nightButton}>Start reading</ChapterLink>
+            <ChapterLink url={url(first)} className={bigButton}>Start reading</ChapterLink>
           ) : (
-            <button type="button" className={nightButton} onClick={() => router.push("/today")}>Go to Today</button>
+            <button type="button" className={bigButton} onClick={() => router.push("/today")}>Go to Today</button>
           )}
         </div>
-      </Night>
+      </Surface>
       <p className="text-center text-muted-foreground text-balance">
         {first !== undefined ? "Tap Mark as read when you finish a chapter." : "Your reading will be waiting on Today."}
       </p>
@@ -232,7 +231,7 @@ function Screen({ step, title, note, onBack, children }: { step: Step; title?: s
     <div className="mx-auto w-full max-w-md pb-10">
       <div className="flex h-14 items-center gap-3">
         {onBack ? (
-          <button type="button" aria-label="Back" onClick={onBack} className="-ml-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-muted">
+          <button type="button" aria-label="Back" onClick={onBack} className="-ml-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-muted">
             <ChevronLeft className="h-6 w-6" />
           </button>
         ) : (

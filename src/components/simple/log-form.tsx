@@ -88,7 +88,7 @@ export function LogForm({
     <Sheet calm open onClose={onClose} title={entry ? "Change reading" : "Log reading"}>
       {!dayFixed && (
         <Field id="log-date" label="Date">
-          <DateInput id="log-date" className="h-13 rounded-xl bg-card px-4 text-base md:text-base dark:bg-card" value={date} onChange={setDate} />
+          <DateInput id="log-date" className="h-13 rounded-xl bg-(--glass-bg) px-4 text-base md:text-base dark:bg-(--glass-bg)" value={date} onChange={setDate} />
         </Field>
       )}
       <Field id="log-book" label="Book">
