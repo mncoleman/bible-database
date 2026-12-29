@@ -90,7 +90,7 @@ function Greeting({ today }: { today: number | null }) {
   const name = social?.profile.name?.split(/\s+/)[0];
   return (
     <div className="flex flex-col">
-      <h1 className="min-h-9 w-max max-w-[calc(100vw-3rem)] min-w-full pl-1.5 text-3xl font-bold tracking-tight break-words lg:max-w-xl">{isPending ? "" : name ? `Hey ${name}!` : "Hey!"}</h1>
+      <h1 className="mb-2.5 min-h-9 w-max max-w-[calc(100vw-3rem)] min-w-full pl-1.5 text-3xl font-bold tracking-tight break-words lg:max-w-xl">{isPending ? "" : name ? `Hey ${name}!` : "Hey!"}</h1>
       <div className="flex h-11 items-center justify-center text-[0.875rem] whitespace-nowrap text-muted-foreground lg:justify-start lg:pl-1.5">
         {today !== null && (
           <p>
