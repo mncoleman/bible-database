@@ -211,6 +211,8 @@ export function Sheet({
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         {...(note ? {} : { "aria-describedby": undefined })}
+        // Tapping Undo in a message mustn't close the sheet.
+        onInteractOutside={(e) => (e.target as Element).closest("[data-sonner-toaster]") && e.preventDefault()}
         className="flex max-h-[88dvh] flex-col gap-0 overflow-hidden rounded-[20px] bg-background p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:data-[state=open]:slide-in-from-bottom-10 sm:max-w-md [&_[data-slot=dialog-close]]:top-6 [&_[data-slot=dialog-close]]:right-5 [&_[data-slot=dialog-close]_svg]:size-5"
       >
         <div className="px-5 pt-6 pr-14 pb-4">

@@ -740,3 +740,8 @@ button:not(:disabled),
   font-size: 14px;
   font-weight: 600;
 }
+
+/* An open sheet turns off taps everywhere else, but messages have an Undo. */
+[data-sonner-toaster] {
+  pointer-events: auto;
+}

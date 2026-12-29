@@ -79,16 +79,20 @@ export default function SettingsPage() {
 
   // Password emails, the reader and Telegram sign-in link straight to these.
   useEffect(() => {
-    const at = { "#password": "password", "#bible-preferences": "translation", "#profile": "profile", "#notifications": "notifications" }[window.location.hash] as Part | undefined;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (at) setPart(at);
-    if (new URLSearchParams(window.location.search).get("error") === "telegram_already_linked_to_other_account") {
-      toast.error("That Telegram account is already linked to another account here.", {
-        description: "Sign in with Telegram to open that account.",
-        duration: 12000,
-      });
-    }
-    if (window.location.hash || window.location.search) window.history.replaceState(null, "", window.location.pathname);
+    const take = () => {
+      const at = { "#password": "password", "#bible-preferences": "translation", "#profile": "profile", "#notifications": "notifications" }[window.location.hash] as Part | undefined;
+      if (at) setPart(at);
+      if (new URLSearchParams(window.location.search).get("error") === "telegram_already_linked_to_other_account") {
+        toast.error("That Telegram account is already linked to another account here.", {
+          description: "Sign in with Telegram to open that account.",
+          duration: 12000,
+        });
+      }
+      if (window.location.hash || window.location.search) window.history.replaceState(null, "", window.location.pathname);
+    };
+    take();
+    window.addEventListener("hashchange", take);
+    return () => window.removeEventListener("hashchange", take);
   }, []);
 
   const back = { href: "/metrics", label: "You" };
