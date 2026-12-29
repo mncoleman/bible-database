@@ -172,6 +172,10 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 
 `TABS` in `src/components/simple/shell.tsx` is the signed-in menu: Today, Bible, Friends, You. It highlights a tab as soon as it is tapped and fetches the four pages ahead, so they must not carry data in their server render: load it with a hook. Signed-out pages in `FRONT` (`src/lib/public-pages.ts`) stand alone with a way back; the others get a small header.
 
+On phones a signed-in page scrolls inside `Scroller` (`src/components/simple/scroller.tsx`), not the document: iOS 26 floats its toolbar over the document and draws nothing fixed below it, so a scrolling document shows under the bottom bar. Use `scrollToTop` instead of `window.scrollTo` there.
+
+`Week` on Today is the last seven days, each with a check. A day counts as read when anything is logged on it, as on the calendar and in the streak.
+
 The profile picture in the top right corner of every page but a chapter opens Settings (`account-link.tsx`).
 
 ## Workflows
@@ -258,7 +262,7 @@ Caddy serves `_next/static/*` with `Cache-Control: public, max-age=31536000, imm
 ## Style Guidelines
 
 - Labels name the thing or the action ("Customize order"), never the user talking about themselves ("How I read it", "My plan"). Sentences to the reader say "you". The app speaks as the platform, never as one person: no "I", "we" or Matthew's name.
-- Glass cards (`Surface`) on the fixed gradient (`BeamsBackground`), rounded rectangles instead of pills. Icons are outlines from `components/simple/icons.tsx`, each yellow, blue or green and nothing else; `IconMotion` plays their small movement.
+- White cards on a fixed gradient (`--ground`), with one night blue card (`Night`) for what matters most. Icons are outlines from `components/simple/icons.tsx`; `IconMotion` plays their small movement.
 - `text-muted-foreground` for secondary text, `text-primary` for emphasis.
 - Progress indicators: `<Progress>` for percentages, `<SegmentBar>` for read/unread.
 - Calendar days use mini progress bars showing reading vs daily goal.

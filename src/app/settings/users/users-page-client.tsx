@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { AccountRequest } from "@/lib/account-requests";
 import { fromIso, shortDate } from "@/lib/plan/plan";
+import { scrollToTop } from "@/components/simple/scroller";
 import { cn } from "@/lib/utils";
 import {
   createInvite,
@@ -112,7 +113,7 @@ export function UsersPageClient({
   const shown = find(shownId);
 
   useEffect(() => {
-    if (isOpen && !window.matchMedia("(min-width: 64rem)").matches) window.scrollTo(0, 0);
+    if (isOpen && !window.matchMedia("(min-width: 64rem)").matches) scrollToTop();
   }, [isOpen, hash]);
 
   const close = () => {

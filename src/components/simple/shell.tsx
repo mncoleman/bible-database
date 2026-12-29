@@ -5,8 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { AccountLink } from "@/components/account-link";
-import { AnimatedBibleLogo } from "@/components/bible/animated-bible-logo";
-import { Icon, type IconName } from "@/components/simple/icons";
+import { Brand, Icon, type IconName } from "@/components/simple/icons";
+import { Scroller } from "@/components/simple/scroller";
 import { textButton } from "@/components/simple/classes";
 import { useMe } from "@/hooks/use-me";
 import { FRONT, PUBLIC } from "@/lib/public-pages";
@@ -73,7 +73,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className={cn("flex h-14 items-center justify-between print:hidden", !front && !reading && "mb-4")}>
           {pathname !== "/" && (
             <Link href="/" className={cn("flex items-center font-semibold tracking-tight", front ? "-ml-1.5 h-11 gap-0.5 pr-3" : "gap-2")}>
-              {front ? <><ChevronLeft className="h-5 w-5" />Back</> : <><AnimatedBibleLogo className="h-8 w-8 shrink-0" />Bible Tracker</>}
+              {front ? <><ChevronLeft className="h-5 w-5" />Back</> : <><Brand />Bible Tracker</>}
             </Link>
           )}
           {!front && <Link href="/login" className={textButton}>Sign in</Link>}
@@ -91,9 +91,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <nav aria-label="Main" className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col gap-1 border-r border-border bg-(--glass-bg) px-4 backdrop-blur-xl py-7 lg:flex print:hidden">
+      <nav aria-label="Main" className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col gap-1 border-r border-border bg-card px-4 py-7 lg:flex print:hidden">
         <Link href="/today" className="mb-6 flex items-center gap-2.5 px-3 text-lg font-semibold tracking-tight">
-          <AnimatedBibleLogo className="h-9 w-9 shrink-0" />
+          <Brand className="h-9 w-9" />
           Bible Tracker
         </Link>
         {links.map((t) => (
@@ -114,6 +114,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         ))}
       </nav>
 
+      <Scroller>
       <main className={cn("relative px-5 pt-[max(0.5rem,env(safe-area-inset-top))] lg:ml-60 lg:px-10 lg:pt-8", reading ? "pb-32" : "pb-28 lg:pb-16")}>
         {/* On every page but a chapter, which has its own bar. */}
         {me && !reading && (
@@ -123,7 +124,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         )}
         {home && (
           <Link href="/today" className="mx-auto flex h-14 w-full max-w-xl items-center gap-2 font-semibold tracking-tight lg:hidden">
-            <AnimatedBibleLogo className="h-8 w-8 shrink-0" />
+            <Brand />
             Bible Tracker
           </Link>
         )}
@@ -135,11 +136,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
         )}
         {children}
       </main>
+      </Scroller>
 
       {!reading && (
         <nav
           aria-label="Main"
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-(--glass-bg) backdrop-blur-xl after:absolute after:inset-x-0 after:top-full after:h-40 after:bg-background pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
         >
           <div className="mx-auto flex h-17 max-w-xl px-2">
             {links.map((t) => (

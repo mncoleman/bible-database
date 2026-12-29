@@ -34,7 +34,7 @@ export default function BookPage({ params }: { params: Promise<{ bookIndex: stri
             const on = read.has(x);
             const look = cn(
               "flex aspect-square w-full items-center justify-center rounded-xl text-lg font-semibold tabular-nums outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
-              on ? "bg-primary text-primary-foreground" : "bg-(--glass-bg) shadow-(--card-shadow) active:bg-muted",
+              on ? "bg-primary text-primary-foreground" : "bg-card shadow-(--card-shadow) active:bg-muted",
               marking && !on && "ring-2 ring-inset ring-primary/35"
             );
             const label = `${bookName(b)} ${CHAPTERS[x].c}${on ? ", read" : ""}`;

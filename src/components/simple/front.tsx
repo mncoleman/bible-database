@@ -1,11 +1,11 @@
-import { AnimatedBibleLogo } from "@/components/bible/animated-bible-logo";
+import { Brand } from "@/components/simple/icons";
 
 /** The screens before someone has an account: the mark, one title, one thing to do. */
 export function Front({ title, note, children }: { title: string; note?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <div className="mx-auto w-full max-w-sm pt-10 pb-10 lg:pt-20">
       <header className="text-center">
-        <AnimatedBibleLogo className="mx-auto h-20 w-20" />
+        <Brand className="h-16 w-16 rounded-[18px]" />
         <h1 className="mt-5 text-3xl font-bold tracking-tight text-balance break-words">{title}</h1>
         {note && <p className="mt-2 text-muted-foreground text-balance">{note}</p>}
       </header>

@@ -40,7 +40,7 @@ export function Pick({
   }
   return (
     <Select value={value ? String(value) : ""} onValueChange={(v) => v && onChange(Number(v))}>
-      <SelectTrigger id={id} className={cn(field, "w-full data-[size=default]:h-13 dark:bg-(--glass-bg)")}>
+      <SelectTrigger id={id} className={cn(field, "w-full data-[size=default]:h-13 dark:bg-card")}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent position="popper" className="max-h-72 rounded-xl">

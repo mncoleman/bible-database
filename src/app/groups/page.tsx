@@ -104,7 +104,7 @@ function Request({ person: r }: { person: Named }) {
             type="button"
             disabled={busy}
             onClick={() => run("answer", { user: r.id, accept: true })}
-            className="h-10 whitespace-nowrap rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+            className="h-10 whitespace-nowrap rounded-full bg-primary px-3.5 text-sm font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
           >
             Accept
           </button>
@@ -113,7 +113,7 @@ function Request({ person: r }: { person: Named }) {
             disabled={busy}
             aria-label={`Decline ${r.name}`}
             onClick={() => run("answer", { user: r.id, accept: false })}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
           >
             <X className="h-5 w-5" />
           </button>
@@ -186,7 +186,7 @@ function AddSheet({ first, onClose }: { first: Step; onClose: () => void }) {
             if (g) router.push(`/groups/${g.id}`);
           }}
         >
-          <Input aria-label="Group name" placeholder="Group name" className="h-13 bg-(--glass-bg) px-4 text-base" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={60} />
+          <Input aria-label="Group name" placeholder="Group name" className="h-13 bg-card px-4 text-base" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={60} />
           <BigButton type="submit" disabled={busy}>Create</BigButton>
         </form>
       )}
