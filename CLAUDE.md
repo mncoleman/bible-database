@@ -137,7 +137,8 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 
 **Reader (`/read`, public).** `/read/<Book>/<chapter>#v<n>` replaced mncoleman.com/bible, which redirects here. Texts are `data/bible/<id>/<Book>.json.br`, built by `scripts/build-bible-texts.mjs` and listed in `src/lib/read/translations.ts`. Only public-domain, CC BY and CC BY-SA texts may be added; anything else goes in the Bible Gateway list in the same file. The translation is `?t=bsb` in a link, else `user_settings.reader_translation`, else a cookie. **Bible preferences** (app, version, translation) belong to the account, unless the `bible_device` cookie says this device keeps its own (`useReadingPreferences`, `/api/reading-preferences`). Read them through that hook, never from settings, and set these cookies on the server: Safari drops a page's own after 7 days. On desktop, `ReaderLinks` opens chapter links in a window over the current page through the intercepted route in `src/app/@modal`; loading the same address gives the full page. Never use `<Link>` for a chapter: it would open the window on phones too.
 
-- `/plan` works signed out (progress in localStorage) and signed in.
+- `/plan` works signed out (progress in localStorage, `src/lib/plan/device.ts`) and signed in.
+- A plan chosen signed out is kept (`keepPlan`) and saved by `KeptPlanSync` after any sign-in. It never replaces a saved plan: if they pressed the button, `/plan` offers to switch. Asking for an account by email also stores it in `account_requests.plan`, and approving saves it, because that email may be opened on another device.
 - Signed in, `reading_plans` holds one small config row per user. Progress is NOT stored: it is derived from `log_entries` dated on or after the plan's start, and marking a day writes ordinary log entries.
 
 ## Friends and groups
@@ -152,7 +153,7 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 - Friend links are hashed, single use, 14 days. Group links are stored readable so the owner can copy them again; removing someone replaces the link. A declined request stays, looks unanswered to the sender, and can't be repeated.
 - The `group_members_gone` trigger deletes empty groups and passes an ownerless one to its longest member.
 - `/api/social` is `no-store` and `NetworkOnly` in `sw.ts`. Keep it that way.
-- **Feedback** (header button, `/api/feedback`) is private: saved in `feedback`, sent to the admin on Telegram, and listed at `/settings/feedback`, where the admin can reply or delete. Everyone else sees only their own there. A first reply shows in their bell and sends an email without its text. This repo is public, so never put feedback in it or in its issues.
+- **Feedback** (header button, `/api/feedback`) is private: saved in `feedback`, sent to the admin on Telegram, and listed at `/settings/feedback`, where the admin can reply or delete. Everyone else sees only their own there. A first reply shows in their bell and sends an email without its text. Suggestions from the Resources page land there too, as kind `resource`, and may come from people without an account (`sender_name`). This repo is public, so never put feedback in it or in its issues.
 - **Telegram notifications** (`telegram_notify`, `src/lib/telegram-user.ts`): `tell()` sends what the bell shows. Bots can't write first, so turning them on needs Start pressed in Bible Bot; the webhook then gets `/start notifications`. The webhook must be registered with `allowed_updates: ["callback_query","message"]`.
 - **In the group's plan** (`inGroupPlan`) means the whole Bible within the group's dates. Order, reading days and an early finish are each person's choice. They're behind only if they're behind both their own schedule and the group's (`standingOf`), and reading counts from the group's start (`countsFrom`).
 - `telegram_identities.telegram_id` is the sign-in id, different for every app. Bots only know `chat_user_id`; use that to ask about the group chat.
@@ -163,7 +164,7 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 
 ## Navigation
 
-`SECTIONS` in `src/lib/nav-order.ts` is the signed-in menu: Read, Plan, Metrics, Groups, Settings. Each opens on its first page, and its pages are tabs under the header. Add a page there and it shows up in the menu, the tabs and the slide order. Signed-out visitors get Resources, Challenge and Plan.
+`SECTIONS` in `src/lib/nav-order.ts` is the signed-in menu: Read, Plan, Metrics, Groups, Settings. Each opens on its first page, and its pages are tabs under the header. Add a page there and it shows up in the menu, the tabs and the slide order. Signed-out visitors get Resources, Status (`/challenge`) and Plan.
 
 ## Workflows
 

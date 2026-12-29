@@ -25,9 +25,10 @@ export default async function FeedbackPage() {
     reply: string | null;
     replied_at: Date | null;
     name: string | null;
+    has_account: boolean;
   }>(
     `select f.id, f.kind, f.message, f.page, f.created_at, f.reply, f.replied_at,
-            coalesce(s.display_name, u.name, u.email) as name
+            coalesce(s.display_name, u.name, u.email, f.sender_name) as name, u.id is not null as has_account
      from feedback f
      left join users u on u.id = f.user_id
      left join user_settings s on s.user_id = f.user_id
@@ -44,7 +45,8 @@ export default async function FeedbackPage() {
         message: r.message,
         page: r.page,
         when: when.format(new Date(r.created_at)),
-        name: isAdmin ? (r.name ?? "Deleted account") : null,
+        name: isAdmin ? (r.name ?? (r.kind === "resource" ? "a visitor" : "Deleted account")) : null,
+        canReply: isAdmin && r.has_account,
         reply: r.reply,
         repliedWhen: r.replied_at && when.format(new Date(r.replied_at)),
       }))}

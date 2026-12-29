@@ -14,6 +14,8 @@ export async function POST(request: Request) {
   const name = cleanText(read.form.name, 80);
   const email = cleanText(read.form.email, 254).toLowerCase();
   const message = cleanText(read.form.message, 1000, true);
+  // Checked again when the account is made.
+  const plan = cleanText(read.form.plan, 500);
   if (!name) return NextResponse.json({ error: "Enter your name." }, { status: 400 });
   if (!isEmail(email)) {
     return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
@@ -37,9 +39,9 @@ export async function POST(request: Request) {
   }
 
   const { rows } = await db.query<{ id: string }>(
-    `insert into account_requests (name, email, message) values ($1, $2, $3)
+    `insert into account_requests (name, email, message, plan) values ($1, $2, $3, $4)
      on conflict do nothing returning id`,
-    [name, email, message || null]
+    [name, email, message || null, plan || null]
   );
   if (!rows[0]) return done; // Already waiting for an answer.
 

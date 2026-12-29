@@ -47,7 +47,7 @@ function itemsFor(signedIn: boolean, pathname: string): Item[] {
   }
   return [
     { href: "/resources", label: "Resources", icon: Library },
-    { href: "/challenge", label: "Challenge", icon: Flag },
+    { href: "/challenge", label: "Status", icon: Flag },
     { href: "/plan", label: "Plan", icon: ListChecks },
   ].map((x) => ({ ...x, active: x.href === here.href }));
 }
@@ -80,7 +80,7 @@ function BottomNav({ items }: { items: Item[] }) {
   return (
     <nav
       aria-label="Main"
-      className="fixed bottom-0 left-0 right-0 z-50 lg:hidden print:hidden"
+      className="fixed bottom-0 left-0 right-0 z-50 after:absolute after:inset-x-0 after:top-full after:h-40 after:bg-background lg:hidden print:hidden"
       style={{
         background: "var(--glass-bg)",
         backdropFilter: "blur(var(--glass-blur)) saturate(var(--glass-saturate))",
@@ -163,7 +163,9 @@ export function Nav() {
       <header
         // Fixed, not sticky: iPhones pull a sticky header down with the page
         // when you swipe past the top.
-        className="fixed inset-x-0 top-0 z-50 print:hidden"
+        // The part above it covers the page behind the address bar when that
+        // floats over the page, as in the browser other iPhone apps open.
+        className="fixed inset-x-0 top-0 z-50 before:absolute before:inset-x-0 before:bottom-full before:h-40 before:bg-background print:hidden"
         style={{
           background: "var(--glass-bg)",
           backdropFilter: "blur(var(--glass-blur)) saturate(var(--glass-saturate))",

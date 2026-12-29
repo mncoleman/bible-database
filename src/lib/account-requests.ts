@@ -2,6 +2,8 @@ import "server-only";
 import { db } from "@/lib/db";
 import { createLoginLink } from "@/lib/auth/login-links";
 import { sendApprovalEmail } from "@/lib/email";
+import { buildPlan, fromHash } from "@/lib/plan/plan";
+import { loadPlans, savePlan } from "@/lib/plan/store";
 import { siteOrigin } from "@/lib/site";
 
 export type AccountRequest = {
@@ -9,6 +11,8 @@ export type AccountRequest = {
   name: string;
   email: string;
   message: string | null;
+  /** The plan they chose first, as in a share link. */
+  plan: string | null;
   status: "pending" | "approved" | "denied";
   created_at: string;
   decided_at: string | null;
@@ -23,6 +27,7 @@ export type Decision =
 /** Approves or denies a pending request. Shared by Telegram and the Users page;
  *  the row lock means a double tap can't act twice. */
 export async function decideRequest(id: string, approve: boolean): Promise<Decision> {
+  await loadPlans();
   const client = await db.connect();
   let request: AccountRequest;
   let userId: string | null = null;
@@ -60,6 +65,8 @@ export async function decideRequest(id: string, approve: boolean): Promise<Decis
         "insert into user_settings (user_id) values ($1) on conflict do nothing",
         [userId]
       );
+      const plan = made[0] && request.plan ? fromHash(request.plan) : null;
+      if (plan && buildPlan(plan).days.length) await savePlan(client, userId, plan, true);
     }
     const { rows: updated } = await client.query<AccountRequest>(
       "update account_requests set status = $2, decided_at = now() where id = $1 returning *",

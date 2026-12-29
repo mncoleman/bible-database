@@ -1,6 +1,8 @@
 import "server-only";
+import type { PoolClient } from "pg";
 import { db } from "@/lib/db";
-import { setChallengePlans, type PlanRow } from "./plan";
+import { planGoals } from "./pace";
+import { setChallengePlans, type PlanConfig, type PlanRow } from "./plan";
 
 /** Reads the group's plans and makes them the ones this process uses. Call it
  *  before parseConfig() or anything else that looks up a plan. */
@@ -10,4 +12,24 @@ export async function loadPlans(): Promise<PlanRow[]> {
   );
   setChallengePlans(rows);
   return rows;
+}
+
+/** Saves a checked plan. `goal` also sets the dates and daily goal in Settings. */
+export async function savePlan(client: PoolClient, userId: string, config: PlanConfig, goal: boolean) {
+  await client.query(
+    `insert into reading_plans (user_id, config) values ($1, $2)
+     on conflict (user_id) do update set config = excluded.config, updated_at = now()`,
+    [userId, JSON.stringify(config)]
+  );
+  if (!goal) return;
+  const goals = planGoals(config);
+  await client.query(
+    `insert into user_settings (user_id, daily_verse_count_goal, look_back_date, goal_end_date)
+     values ($1, $2, $3, $4)
+     on conflict (user_id) do update set
+       daily_verse_count_goal = excluded.daily_verse_count_goal,
+       look_back_date = excluded.look_back_date,
+       goal_end_date = excluded.goal_end_date`,
+    [userId, goals.daily_verse_count_goal, goals.look_back_date, goals.goal_end_date]
+  );
 }

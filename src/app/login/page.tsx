@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { safeNext } from "@/lib/safe-next";
+import { KeptPlanNote } from "@/components/plan/kept-plan";
 import { TelegramButton } from "@/components/telegram-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -89,6 +90,7 @@ function LoginInner() {
         </CardHeader>
         <CardContent>
           <div className="mb-6 space-y-3">
+            <KeptPlanNote />
             {urlError && ERRORS[urlError] && (
               <p className="text-sm text-destructive dark:text-red-400" role="alert">{ERRORS[urlError]}</p>
             )}

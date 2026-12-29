@@ -9,12 +9,15 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { useToday } from "@/hooks/use-today";
 import {
   CHALLENGE_PLANS,
+  CHAPTERS,
   MONTHS,
   count,
   currentCycle,
   cycle,
+  cycleToJoin,
   dateOf,
   dayNumber,
+  minutesText,
   nextCycle,
   shortDate,
 } from "@/lib/plan/plan";
@@ -68,10 +71,46 @@ export function ChallengeNow({ title }: { title?: string }) {
   );
 }
 
-function whenText(start: number, end: number, today: number) {
+function whenText(start: number, end: number, today: number, ends = true) {
   if (today > end) return "Finished";
-  if (today >= start) return statusText(start, end, today);
+  if (today >= start) return ends ? statusText(start, end, today) : `Day ${today - start + 1} of ${end - start + 1}`;
   return start - today === 1 ? "Starts tomorrow" : `Starts in ${count(start - today, "day")}`;
+}
+
+const BIBLE_WORDS = CHAPTERS.reduce((n, c) => n + c.w, 0);
+
+/** The group's plans to pick from. Each one opens in the builder, set up. */
+export function PlanOptions() {
+  const today = useToday();
+  return (
+    <Card className="overflow-hidden py-0">
+      <ul className="divide-y divide-foreground/10">
+        {CHALLENGE_PLANS.map((p) => {
+          const c = today === null ? null : cycleToJoin(p, today);
+          return (
+            <li key={p.id}>
+              <Link
+                href={c ? `/plan#plan=${c.key}` : "/plan"}
+                className="group flex items-center gap-4 px-4 py-3 outline-none transition-colors hover:bg-foreground/5 focus-visible:bg-foreground/10"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{p.name}</span>
+                  <span className="block text-sm text-muted-foreground">
+                    About {minutesText(BIBLE_WORDS / (p.months * 30.4))} a day
+                  </span>
+                </span>
+                <span className="text-right text-sm">
+                  <span className="block">{c ? `${shortDate(c.start)} to ${shortDate(c.end)}` : "\u00a0"}</span>
+                  <span className="block text-muted-foreground">{c ? whenText(c.start, c.end, today!, false) : "\u00a0"}</span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
 }
 
 /** The whole year at a glance. Each block opens that plan in the builder. */

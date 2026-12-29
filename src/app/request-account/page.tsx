@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { KeptPlanNote } from "@/components/plan/kept-plan";
 import { PublicForm } from "@/components/public-form";
 import { Textarea } from "@/components/textarea";
 import { TelegramButton } from "@/components/telegram-button";
@@ -25,7 +26,7 @@ export default function RequestAccountPage() {
         </CardHeader>
         <CardContent>
           <div className="mb-6 space-y-2">
-            <TelegramButton className="w-full">Continue with Telegram</TelegramButton>
+            <TelegramButton main className="w-full">Continue with Telegram</TelegramButton>
             <p className="text-center text-xs text-muted-foreground">
               If you&apos;re in the Bible Reading Challenge group, this gives you an account right away.
             </p>
@@ -48,6 +49,7 @@ export default function RequestAccountPage() {
               </div>
             }
           >
+            <KeptPlanNote field />
             <div className="grid gap-2">
               <Label htmlFor="name">Name</Label>
               <Input id="name" name="name" autoComplete="name" required maxLength={80} />

@@ -1,7 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
-import { FEEDBACK_KINDS, FEEDBACK_MAX, type FeedbackKind } from "@/lib/feedback-kinds";
+import { FEEDBACK_KINDS, FEEDBACK_MAX, PICKABLE_KINDS, type FeedbackKind } from "@/lib/feedback-kinds";
 import { cleanText } from "@/lib/public-forms";
 import { rateLimit } from "@/lib/rate-limit";
 import { siteOrigin } from "@/lib/site";
@@ -30,8 +30,8 @@ export async function POST(request: Request) {
   } catch {}
   if (!body || typeof body !== "object") return fail("Invalid request", 400);
 
-  const kind = body.kind as FeedbackKind;
-  if (typeof kind !== "string" || !Object.hasOwn(FEEDBACK_KINDS, kind)) return fail("Invalid request", 400);
+  const kind: FeedbackKind | undefined = PICKABLE_KINDS.find((k) => k === body.kind);
+  if (!kind) return fail("Invalid request", 400);
   const message = cleanText(body.message, FEEDBACK_MAX, true).toWellFormed();
   if (message.length < 3) return fail("Write a little more first.", 400);
   if (!rateLimit(`feedback:${user.id}`, 10, 24 * 3600_000) || !rateLimit("feedback-all", 200, 24 * 3600_000)) {

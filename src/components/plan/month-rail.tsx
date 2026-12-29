@@ -22,6 +22,12 @@ function stops() {
   return [...tops, bottom];
 }
 
+/** Where the finger or mouse is, up and down. An iPhone's clientY is off by
+ *  however far the page itself just scrolled, and dragging the bookmark scrolls
+ *  it all the time, so touch goes by the screen. */
+const heightOf = (e: React.PointerEvent) =>
+  e.pointerType === "mouse" ? e.clientY : e.screenY / (window.visualViewport?.scale ?? 1);
+
 /** A bookmark that follows you through a long plan. Drag it, or choose a month.
  *  Each stretch of the rail fills in as that month gets read. */
 export function MonthRail({ days, today, read }: { days: PlanDay[]; today: number; read: ReadonlySet<number> }) {
@@ -31,7 +37,7 @@ export function MonthRail({ days, today, read }: { days: PlanDay[]; today: numbe
   const [moving, setMoving] = useState(false);
   const [dragging, setDragging] = useState(false);
   // While it's held, the ribbon goes where the finger is and the page follows.
-  const drag = useRef<{ pointer: number; offset: number; stops: number[]; y: number; frame: number } | null>(null);
+  const drag = useRef<{ pointer: number; from: number; at: number; height: number; stops: number[]; y: number; frame: number } | null>(null);
   /** Where the page was when it was let go. It stays put until the page moves. */
   const dropped = useRef<number | null>(null);
 
@@ -99,10 +105,10 @@ export function MonthRail({ days, today, read }: { days: PlanDay[]; today: numbe
 
   const follow = () => {
     const d = drag.current;
-    if (!d || !rail.current || !ribbon.current) return;
+    if (!d || !ribbon.current) return;
     d.frame = 0;
-    const r = rail.current.getBoundingClientRect();
-    const at = Math.min(n, Math.max(0, ((d.y - d.offset - r.top) / r.height) * n));
+    // Only how far it moved counts, so it doesn't jump to the finger either.
+    const at = Math.min(n, Math.max(0, d.at + ((d.y - d.from) / d.height) * n));
     const i = Math.min(n - 1, Math.floor(at));
     ribbon.current.style.top = `${(at / n) * 100}%`;
     setCurrent(i);
@@ -110,12 +116,19 @@ export function MonthRail({ days, today, read }: { days: PlanDay[]; today: numbe
   };
 
   const grab = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (drag.current || e.button !== 0) return;
+    if (drag.current || e.button !== 0 || !rail.current) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    const r = e.currentTarget.getBoundingClientRect();
-    // Held where it was touched, so it doesn't jump to the finger.
-    drag.current = { pointer: e.pointerId, offset: e.clientY - (r.top + r.height / 2), stops: stops(), y: e.clientY, frame: 0 };
+    const y = heightOf(e);
+    drag.current = {
+      pointer: e.pointerId,
+      from: y,
+      at: (parseFloat(e.currentTarget.style.top || "0") / 100) * n,
+      height: rail.current.offsetHeight,
+      stops: stops(),
+      y,
+      frame: 0,
+    };
     setDragging(true);
   };
 
@@ -194,7 +207,7 @@ export function MonthRail({ days, today, read }: { days: PlanDay[]; today: numbe
           onPointerMove={(e) => {
             const d = drag.current;
             if (d?.pointer !== e.pointerId) return;
-            d.y = e.clientY;
+            d.y = heightOf(e);
             d.frame ||= requestAnimationFrame(follow);
           }}
           onPointerUp={release}

@@ -3,6 +3,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { QueryProvider } from "@/components/query-provider";
 import { LoadError } from "@/components/load-error";
+import { KeptPlanSync } from "@/components/plan/kept-plan";
 import { AccountSync } from "@/components/account-sync";
 import { MiniAppSignIn } from "@/components/mini-app-sign-in";
 import { Guide } from "@/components/guide";
@@ -89,6 +90,7 @@ export default async function RootLayout({
             {modal}
             <MiniAppSignIn />
             <AccountSync />
+            <KeptPlanSync />
             <Guide />
             <Toaster duration={2000} />
             </PlansProvider>

@@ -14,7 +14,7 @@ export const SECTIONS = [
     label: "Plan",
     pages: [
       { href: "/plan", label: "Reading plan" },
-      { href: "/challenge", label: "Challenge" },
+      { href: "/challenge", label: "Status" },
       { href: "/resources", label: "Resources" },
     ],
   },

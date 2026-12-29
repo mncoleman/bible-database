@@ -13,6 +13,7 @@ import {
   Link2,
   Sheet as SheetIcon,
   SlidersHorizontal,
+  UserPlus,
 } from "lucide-react";
 import { Box, CheckRow } from "@/components/check-row";
 import { Button } from "@/components/ui/button";
@@ -60,7 +61,6 @@ import {
   isDayRead,
   minutesText,
   nextCycle,
-  parseConfig,
   planTitle,
   rebalance,
   runText,
@@ -74,38 +74,9 @@ import {
 import { MonthRail, monthKey } from "@/components/plan/month-rail";
 import { readingLink } from "@/lib/bible/bible-apps";
 import { Pill } from "@/components/pill";
+import { keepPlan, loadLocal, saveLocal, type Local } from "@/lib/plan/device";
 import { standingOf } from "@/lib/plan/status";
 import { cn } from "@/lib/utils";
-
-/* ---------- this device's copy, for people without an account ---------- */
-
-type Local = { cur: string | null; plans: Record<string, { cfg: PlanConfig; done: number[] }> };
-const STORE = "va-plan";
-
-function loadLocal(): Local {
-  const out: Local = { cur: null, plans: {} };
-  try {
-    const raw = JSON.parse(localStorage.getItem(STORE) ?? "null");
-    for (const [k, v] of Object.entries((raw?.plans ?? {}) as Local["plans"])) {
-      const cfg = parseConfig(v?.cfg);
-      if (!cfg || cfg.k !== k) continue;
-      const done = Array.isArray(v.done) ? v.done.filter((x) => CHAPTERS[x]) : [];
-      out.plans[k] = { cfg, done };
-    }
-    if (typeof raw?.cur === "string" && out.plans[raw.cur]) out.cur = raw.cur;
-  } catch {
-    // Unreadable or blocked storage: start fresh.
-  }
-  return out;
-}
-
-function saveLocal(v: Local) {
-  try {
-    localStorage.setItem(STORE, JSON.stringify(v));
-  } catch {
-    // Private browsing: the plan still works until the tab closes.
-  }
-}
 
 /* ---------- small controls ---------- */
 
@@ -247,14 +218,19 @@ function Builder({
   const read = me ? marks.read : localRead;
   const tracking = !me || (!!saved && !draft);
 
+  // A plan chosen here is saved to their account when they get one.
+  useEffect(() => {
+    if (!me && shared) keepPlan(shared, false);
+  }, [me, shared]);
+
   const change = (next: PlanConfig) => {
     setFocus(null);
-    if (me) setDraft(same(next, saved) ? null : next);
-    else
-      setLocal((l) => ({
-        cur: next.k,
-        plans: { ...l.plans, [next.k]: { cfg: next, done: l.plans[next.k]?.done ?? [] } },
-      }));
+    if (me) return setDraft(same(next, saved) ? null : next);
+    keepPlan(next, false);
+    setLocal((l) => ({
+      cur: next.k,
+      plans: { ...l.plans, [next.k]: { cfg: next, done: l.plans[next.k]?.done ?? [] } },
+    }));
   };
   const edit = (patch: Partial<PlanConfig>) => {
     const next = { ...cfg, rb: null, ...patch };
@@ -396,6 +372,28 @@ function Builder({
             </p>
             <p className="text-sm text-muted-foreground">{ORDERS[cfg.order]}</p>
           </div>
+
+          {!me && (
+            <Card>
+              <CardContent className="space-y-3">
+                <h3 className="text-lg font-semibold">Save this plan</h3>
+                <p className="text-sm">
+                  With an account, you can follow this plan on any device and see each day&apos;s reading. Your choices
+                  here are saved to it when you sign in. Until then, they&apos;re only kept on this device.
+                </p>
+                <div className="relative z-10 flex flex-wrap gap-2">
+                  <Button asChild size="lg" onClick={() => keepPlan(cfg, true)}>
+                    <Link href="/request-account">
+                      <UserPlus /> Create an account to save it
+                    </Link>
+                  </Button>
+                  <Button asChild size="lg" variant="outline" onClick={() => keepPlan(cfg, true)}>
+                    <Link href="/login">Sign in</Link>
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           {me && !tracking && (
             <Card>
@@ -543,14 +541,6 @@ function Builder({
                 />
               )}
 
-              {!me && (
-                <p className="text-sm text-muted-foreground">
-                  Your progress is kept on this device.{" "}
-                  <Link href="/login" className="text-foreground underline underline-offset-4">Sign in</Link> or{" "}
-                  <Link href="/request-account" className="text-foreground underline underline-offset-4">request an account</Link>{" "}
-                  to track it anywhere.
-                </p>
-              )}
               {me && saved && !draft && (
                 <Button
                   variant="ghost"

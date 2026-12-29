@@ -114,6 +114,7 @@ create table if not exists account_requests (
   name text not null,
   email text not null,
   message text,
+  plan text,                                                 -- chosen before asking, as in a share link
   status text not null default 'pending' check (status in ('pending', 'approved', 'denied')),
   created_at timestamptz not null default now(),
   decided_at timestamptz
@@ -254,7 +255,8 @@ create table if not exists feedback (
   id uuid primary key default gen_random_uuid(),
   -- Kept when the account goes.
   user_id uuid references users(id) on delete set null,
-  kind text not null check (kind in ('general', 'idea', 'bug')),
+  sender_name text,                                          -- typed by someone without an account
+  kind text not null check (kind in ('general', 'idea', 'bug', 'resource')),
   message text not null,
   page text not null,
   -- No longer written.

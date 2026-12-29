@@ -231,11 +231,14 @@ export const freshConfig = (c: Cycle): PlanConfig => ({
   rb: null,
 });
 
-/** The 90 day plan, or the next one when the current one is nearly over. */
-export function defaultConfig(today: number): PlanConfig {
-  const c = currentCycle(CHALLENGE_PLANS.find((p) => p.id === "90") ?? CHALLENGE_PLANS[0], today);
-  return freshConfig(c.end - today < 14 ? nextCycle(c) : c);
+/** The one going on now, or the next one when it's nearly over. */
+export function cycleToJoin(plan: ChallengePlan, today: number): Cycle {
+  const c = currentCycle(plan, today);
+  return c.end - today < 14 ? nextCycle(c) : c;
 }
+
+export const defaultConfig = (today: number): PlanConfig =>
+  freshConfig(cycleToJoin(CHALLENGE_PLANS.find((p) => p.id === "90") ?? CHALLENGE_PLANS[0], today));
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 

@@ -49,9 +49,12 @@ export function usePlanMarks(config: PlanConfig | null, today: number | null, en
           await create.mutateAsync(entriesFor(list, toIso(today)));
           return;
         }
-        // Unmark: remove entries that lie wholly inside this day's reading.
-        const spans = day.ch.map(chapterRange);
-        const inside = (v: number) => spans.some((s) => v >= s.start && v <= s.end);
+        // Unmark: remove entries that lie wholly inside this day's reading. Within
+        // one unbroken stretch: a chronological day can hold Psalms 3 and 5
+        // without 4, and an entry for 3-5 isn't this day's to delete.
+        const spans = entriesFor(day.ch, "");
+        const inside = (e: LogEntry) =>
+          spans.some((s) => e.start_verse_id >= s.start_verse_id && e.end_verse_id <= s.end_verse_id);
         const covers = (e: LogEntry) => {
           for (const x of day.ch) {
             const r = chapterRange(x);
@@ -64,7 +67,7 @@ export function usePlanMarks(config: PlanConfig | null, today: number | null, en
         // Reading logged before they joined counts, but isn't this day's to undo.
         const joined = toIso(config.start);
         const mine = touching.filter(
-          (e) => e.date >= joined && inside(e.start_verse_id) && inside(e.end_verse_id)
+          (e) => e.date >= joined && inside(e)
         );
         const gone = new Set(mine.map((e) => e.id));
         await qc.cancelQueries({ queryKey: ["log-entries"] });

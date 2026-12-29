@@ -18,6 +18,8 @@ type Item = {
   when: string;
   /** Only for the admin. */
   name: string | null;
+  /** People without an account have nowhere to read one. */
+  canReply: boolean;
   reply: string | null;
   repliedWhen: string | null;
 };
@@ -147,21 +149,23 @@ function FeedbackCard({ item: i, isAdmin }: { item: Item; isAdmin: boolean }) {
         )}
         {isAdmin && !editing && (
           <div className="relative z-10 flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setText(i.reply ?? "");
-                setEditing(true);
-              }}
-            >
-              {i.reply ? "Edit reply" : "Reply"}
-            </Button>
+            {i.canReply && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setText(i.reply ?? "");
+                  setEditing(true);
+                }}
+              >
+                {i.reply ? "Edit reply" : "Reply"}
+              </Button>
+            )}
             <ConfirmButton
               variant="ghost"
               disabled={busy}
               title="Delete this feedback?"
-              text={`It goes away for good, here and for ${i.name}.`}
+              text={i.canReply ? `It goes away for good, here and for ${i.name}.` : "It goes away for good."}
               confirm="Delete"
               onConfirm={() => run(() => deleteFeedback(i.id))}
             >

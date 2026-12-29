@@ -17,7 +17,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
-import { FEEDBACK_KINDS, FEEDBACK_MAX, type FeedbackKind } from "@/lib/feedback-kinds";
+import { FEEDBACK_KINDS, FEEDBACK_MAX, PICKABLE_KINDS, type FeedbackKind } from "@/lib/feedback-kinds";
 
 export function FeedbackButton() {
   const page = usePathname();
@@ -61,7 +61,7 @@ export function FeedbackButton() {
           }}
         >
           <div role="group" aria-label="Kind of feedback" className="flex flex-wrap gap-1.5">
-            {(Object.keys(FEEDBACK_KINDS) as FeedbackKind[]).map((k) => (
+            {PICKABLE_KINDS.map((k) => (
               <Pill key={k} on={kind === k} onClick={() => setKind(k)}>
                 {FEEDBACK_KINDS[k].label}
               </Pill>

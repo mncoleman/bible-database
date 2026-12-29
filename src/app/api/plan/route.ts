@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth/server";
-import { planGoals } from "@/lib/plan/pace";
 import { buildPlan, parseConfig } from "@/lib/plan/plan";
-import { loadPlans } from "@/lib/plan/store";
+import { loadPlans, savePlan } from "@/lib/plan/store";
 
 export const dynamic = "force-dynamic";
 
@@ -36,23 +35,7 @@ export async function PUT(request: Request) {
   const client = await db.connect();
   try {
     await client.query("begin");
-    await client.query(
-      `insert into reading_plans (user_id, config) values ($1, $2)
-       on conflict (user_id) do update set config = excluded.config, updated_at = now()`,
-      [user.id, JSON.stringify(config)]
-    );
-    if (body?.setGoal === true) {
-      const goals = planGoals(config);
-      await client.query(
-        `insert into user_settings (user_id, daily_verse_count_goal, look_back_date, goal_end_date)
-         values ($1, $2, $3, $4)
-         on conflict (user_id) do update set
-           daily_verse_count_goal = excluded.daily_verse_count_goal,
-           look_back_date = excluded.look_back_date,
-           goal_end_date = excluded.goal_end_date`,
-        [user.id, goals.daily_verse_count_goal, goals.look_back_date, goals.goal_end_date]
-      );
-    }
+    await savePlan(client, user.id, config, body?.setGoal === true);
     await client.query("commit");
   } catch (e) {
     await client.query("rollback");
