@@ -42,20 +42,14 @@ const smallButton =
 export function TeoHome() {
   const r = useReading();
   const { data: settings } = useUserSettings();
-  const { data: entries, isError, refetch } = useLogEntries();
+  const { data: entries, isError } = useLogEntries();
   const { data: social, isLoading: socialLoading } = useSocial();
   const router = useRouter();
   const { join, busy: joining } = useJoinChallenge();
   const dashboard = parseDashboard(settings?.dashboard);
 
-  if (isError && !entries) {
-    return (
-      <Surface className="mx-auto mt-3 w-full max-w-xl space-y-4 p-6 text-center">
-        <p>This page didn&apos;t load.</p>
-        <BigButton onClick={() => void refetch()}>Try again</BigButton>
-      </Surface>
-    );
-  }
+  // The layout says so, with a way to try again.
+  if (isError && !entries) return null;
   if (r.loading || r.today === null || !entries || socialLoading) {
     return (
       <div role="status" aria-label="Loading" className="mx-auto mt-3 w-full max-w-xl lg:mt-4">
