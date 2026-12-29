@@ -7,8 +7,8 @@ import { CHRONOLOGICAL } from "./chronological";
 
 /** How the books are laid out. None of these change what counts as done. */
 export const ORDERS = {
-  bible: "Bible order",
-  chrono: "Chronological",
+  bible: "Straight through the Bible",
+  chrono: "Chronological order",
   nt: "New Testament first",
   both: "Old and New each day",
   three: "Old, New and Psalms/Proverbs",
