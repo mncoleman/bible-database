@@ -187,21 +187,50 @@ function CompletionMeter({ entries, from, counts }: { entries: LogEntry[]; from:
   return <Meter name="Bible" done={done} of={Bible.getTotalVerseCount()} counts={counts} />;
 }
 
+const NONE: ReadonlySet<number> = new Set();
+
 /** The day's chapters: tap one to open it, hold or swipe to mark it. */
 function Reading({ r }: { r: R }) {
   const url = useChapterUrl();
   const { catchUp, busy } = useCatchUp(r);
   const [selecting, setSelecting] = useState(false);
   const [saving, setSaving] = useState(false);
-  if (!r.plan || r.over || r.waiting || !r.day) {
+  if (!r.plan || r.over || !r.day) {
     return (
       <div className="space-y-5 p-6">
-        <h2 className="text-xl font-bold tracking-tight">{r.waiting ? `Your plan starts ${shortDate(r.plan!.start)}` : r.plan ? "Plan finished" : "No plan"}</h2>
-        <Link href="/plan" className={bigButton}>{r.waiting ? "See your plan" : "Choose a plan"}</Link>
+        <h2 className="text-xl font-bold tracking-tight">{r.plan ? "Plan finished" : "No plan"}</h2>
+        <Link href="/plan" className={bigButton}>Choose a plan</Link>
       </div>
     );
   }
   const day = r.day;
+  // Before the plan starts, its first day is already here to look at and open.
+  if (r.waiting) {
+    const wait = day.d - r.today!;
+    const chapters = [...new Set([...day.ch, ...day.extra])];
+    return (
+      <div className="space-y-5 p-6">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight">{longDate(day.d)}</h2>
+          <p className="text-muted-foreground">
+            {wait === 1 ? "Starts tomorrow" : `Starts in ${count(wait, "day")}`}
+            {day.words > 0 && ` · ${minutesText(day.words) || "under a minute"}`}
+          </p>
+        </div>
+        <DayChapters
+          day={day}
+          read={NONE}
+          chapterUrl={url}
+          onToggleChapter={() => {
+            toast.message("You can mark readings once the plan starts.", { id: "not-yet" });
+            return false;
+          }}
+          holds
+        />
+        {chapters.length > 0 && <ChapterLink url={url(chapters[0])} className={bigButton}>Start reading</ChapterLink>}
+      </div>
+    );
+  }
   const first = r.chapters.find((x) => !r.read.has(x));
   const started = r.chapters.some((x) => r.read.has(x));
   const left = r.chapters.filter((x) => !r.read.has(x)).reduce((n, x) => n + CHAPTERS[x].w, 0);

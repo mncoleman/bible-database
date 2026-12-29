@@ -31,6 +31,7 @@ export const FEATURES: { area: string; list: Feature[] }[] = [
       teo(17, "Logged today card"),
       teo(18, "Suggested reading card"),
       teo(19, "Show, hide and reorder cards"),
+      teo(63, "First day's chapters before a plan starts"),
       neither(20, "Reading preferences button (KJV)"),
     ],
   },
