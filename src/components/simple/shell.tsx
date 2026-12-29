@@ -8,6 +8,7 @@ import { AccountLink, AccountPicture } from "@/components/account-link";
 import { FeedbackButton } from "@/components/feedback-button";
 import { AnimatedBibleLogo } from "@/components/bible/animated-bible-logo";
 import { Icon, type IconName } from "@/components/simple/icons";
+import { Scroller } from "@/components/simple/scroller";
 import { textButton } from "@/components/simple/classes";
 import { useMe } from "@/hooks/use-me";
 import { FRONT, PUBLIC } from "@/lib/public-pages";
@@ -147,6 +148,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </nav>
 
+      <Scroller>
       <main className={cn("relative px-5 pt-[max(0.5rem,env(safe-area-inset-top))] lg:ml-60 lg:px-10 lg:pt-8", reading ? "pb-32" : "pb-28 lg:pb-16")}>
         {/* On every page but a chapter, which has its own bar. */}
         {me && !reading && (
@@ -174,6 +176,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         )}
         {children}
       </main>
+      </Scroller>
 
       {!reading && (
         <nav

@@ -12,6 +12,7 @@ import { LogReading } from "@/components/simple/log-form";
 import { ReadingSource } from "@/components/simple/reading-source";
 import { TabbedSurface } from "@/components/simple/tabbed-surface";
 import { BigButton, List, Row, Shortcuts, Surface } from "@/components/simple/ui";
+import { Week } from "@/components/simple/week";
 import { useChapterUrl } from "@/hooks/use-chapter-url";
 import { useReading } from "@/hooks/use-reading";
 import { usePlanSchedule } from "@/hooks/use-reading-plan";
@@ -82,10 +83,12 @@ function SimpleHome() {
 
 type R = ReturnType<typeof useReading>;
 
-/** What to read, and the way in. */
-function Hero({ today, over, source, title, children }: { today: number; over?: string; /** Shows the translation, and a way to change it. */ source?: boolean; title: string; children: React.ReactNode }) {
+/** What to read, and the way in, with the last seven days under it. */
+function Hero({ r, over, source, title, children }: { r: R; over?: string; /** Shows the translation, and a way to change it. */ source?: boolean; title: string; children: React.ReactNode }) {
   const long = title.length > 28;
+  const today = r.today!;
   return (
+    <>
     <TabbedSurface beside={<Greeting today={today} />} tab={<LogReading today={today} />} className="p-6">
       {(over || source) && (
         <div className="mb-1 flex items-center justify-between gap-4">
@@ -102,6 +105,8 @@ function Hero({ today, over, source, title, children }: { today: number; over?: 
         ))}</h2>
       <div className="mt-6">{children}</div>
     </TabbedSurface>
+    <Week r={r} today={today} />
+    </>
   );
 }
 
@@ -117,7 +122,7 @@ function Reading({ r, day }: { r: R; day: PlanDay }) {
   return (
     <>
       <Hero
-        today={r.today!}
+        r={r}
         source
         over={first === undefined ? (r.done ? title : undefined) : `${day.d === r.today ? "" : `${longDate(day.d)} · `}${minutes}${started ? " left" : ""}`}
         title={r.done && first === undefined ? "All done for today" : title}
@@ -177,7 +182,7 @@ function NoPlan({ r }: { r: R }) {
   return (
     <>
       <Hero
-        today={r.today!}
+        r={r}
         source={r.waiting}
         over={r.waiting && r.day ? dayText(r.day) : undefined}
         title={r.waiting ? `Your plan starts ${shortDate(r.plan!.start)}` : r.over && queue[0] ? `Your next plan starts ${shortDate(queue[0].start)}` : r.over ? "You finished your plan dates" : "What would you like to read?"}

@@ -33,6 +33,7 @@ export const FEATURES: { area: string; list: Feature[] }[] = [
       teo(19, "Show, hide and reorder cards"),
       teo(63, "First day's chapters before a plan starts"),
       simple(20, "Reading preferences button (KJV)"),
+      simple(68, "Last seven days, tap to check off"),
     ],
   },
   {

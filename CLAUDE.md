@@ -185,6 +185,8 @@ The tab is called Groups. `/friends`, `/groups`, `/groups/[id]`, `/invite#f.<tok
 
 The profile picture opens Settings (`account-link.tsx`): in the top right corner on phones, except on a chapter, and at the bottom of the sidebar on computers, under Feedback.
 
+**On phones the page scrolls inside `Scroller`** (`components/simple/scroller.tsx`), not the document, because iOS 26 shows a scrolling document through under the bottom bar. There, `window.scrollY` is always 0 and `window.scrollTo` does nothing: use `scrollToTop()`. Computers, `/start` and signed-out pages scroll the document.
+
 ## Workflows
 
 `src/instrumentation.ts` starts a 30-second scheduler in the app process (`src/lib/workflows/`), managed at `/settings/workflows`: the monthly challenge poll and the Advent readings. Chat ids and readings live in the `workflows` table because this repo is public. The unique `(workflow_key, slot)` in `workflow_runs` is what prevents a double post; a failed post is reported to the admin and not retried.
