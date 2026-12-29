@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Search, SlidersHorizontal } from "lucide-react";
+import { InfoTip } from "@/components/simple/info-tip";
 import { Choice, List, Segmented, Sheet } from "@/components/simple/ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,7 +35,13 @@ export function TranslationChoices({ prefs, busy, save }: { prefs: ReadingPrefer
   const found = all.filter((t) => words.every((w) => `${t.short} ${t.name}`.toLowerCase().includes(w)));
   return (
     <section className="space-y-2.5">
-      <h2 className="text-lg font-semibold tracking-tight">Translation</h2>
+      <div className="flex items-center gap-0.5">
+        <h2 className="text-lg font-semibold tracking-tight">Translation</h2>
+        <InfoTip label="About translations">
+          Not all translations are available in-app. If you don&apos;t see the translation you are looking for, choose a
+          different provider.
+        </InfoTip>
+      </div>
       <div className="relative">
         <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
