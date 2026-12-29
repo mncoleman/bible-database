@@ -26,23 +26,47 @@ import {
   useUnlinkTelegram,
 } from "@/hooks/use-telegram-identity";
 import { TelegramNotifications } from "@/components/telegram-notifications";
+import { PushNotifications } from "@/components/push-notifications";
+import { removeDevice } from "@/lib/push-device";
 import { PasswordCard } from "@/components/password-card";
 import { onShowAccount } from "@/components/account-link";
-import { ProfileForm } from "@/components/social/profile-form";
-import { useSocial } from "@/hooks/use-social";
+import { ProfileForm, Visibility } from "@/components/social/profile-form";
+import { useSocial, useSocialAction } from "@/hooks/use-social";
 import { useMe } from "@/hooks/use-me";
 
 function ProfileCard() {
   const { data } = useSocial();
+  const { run, busy } = useSocialAction();
+  // Shown right away; the list behind it catches up.
+  const [picked, setPicked] = useState<boolean | null>(null);
   if (!data) return null;
+  const hasProfile = !!data.profile.name;
+  const isPublic = picked ?? data.profile.findable;
   return (
     <Card id="profile">
-      <CardHeader>
+      <CardHeader className="flex items-center justify-between gap-3">
         <CardTitle className="text-base">Profile</CardTitle>
+        {hasProfile && (
+          <Visibility
+            isPublic={isPublic}
+            onChange={async (next) => {
+              if (busy || next === isPublic) return;
+              setPicked(next);
+              if (await run("visibility", { public: next })) toast.success(next ? "Your profile is public" : "Your profile is private");
+              setPicked(null);
+            }}
+          />
+        )}
       </CardHeader>
       <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">Only friends and people in your groups see how your reading is going.</p>
-        <ProfileForm profile={data.profile} submit="Save" onSaved={() => toast.success("Saved")} />
+        <p className="text-sm text-muted-foreground">
+          {hasProfile &&
+            (isPublic
+              ? "Your name and username are in the people list, so anyone here can add you. "
+              : "You're not in the people list. ")}
+          Only friends and people in your groups see how your reading is going.
+        </p>
+        <ProfileForm profile={data.profile} submit="Save" ownSwitch={hasProfile} onSaved={() => toast.success("Saved")} />
       </CardContent>
     </Card>
   );
@@ -64,7 +88,9 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
     lookBackDate === goals.look_back_date &&
     goalEndDate === goals.goal_end_date;
 
-  const [tab, setTab] = useState(() => (window.location.hash === "#bible-preferences" ? "reading" : "account"));
+  const [tab, setTab] = useState(
+    () => ({ "#bible-preferences": "reading", "#notifications": "notifications" })[window.location.hash] ?? "account"
+  );
 
   useEffect(() => onShowAccount(() => setTab("account")), []);
 
@@ -167,6 +193,7 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
   };
 
   const handleLogout = async (everywhere = false) => {
+    await removeDevice();
     const res = await fetch("/api/auth/logout", { method: "POST", body: JSON.stringify({ everywhere }) }).catch(() => null);
     if (!res?.ok) return void toast.error("That didn't work. Check your connection and try again.");
     // Clear cached data so it doesn't leak to the next user
@@ -183,9 +210,10 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
 
       <Tabs value={tab} onValueChange={setTab} className="w-full">
         <TabsList className="w-full sm:w-fit">
-          <TabsTrigger value="account">Account</TabsTrigger>
-          <TabsTrigger value="reading">Reading</TabsTrigger>
-          <TabsTrigger value="display">Display</TabsTrigger>
+          <TabsTrigger value="account" className="max-sm:px-1! max-[22rem]:text-xs">Account</TabsTrigger>
+          <TabsTrigger value="reading" className="max-sm:px-1! max-[22rem]:text-xs">Reading</TabsTrigger>
+          <TabsTrigger value="display" className="max-sm:px-1! max-[22rem]:text-xs">Display</TabsTrigger>
+          <TabsTrigger value="notifications" className="max-sm:px-1! max-[22rem]:text-xs">Notifications</TabsTrigger>
         </TabsList>
 
         <TabsContent value="reading" className="space-y-4 mt-4">
@@ -447,6 +475,37 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
           </Card>
         </TabsContent>
 
+        <TabsContent value="notifications" className="space-y-4 mt-4">
+          <p className="text-sm text-muted-foreground">
+            Friend requests, people joining your groups, and replies to your feedback.
+          </p>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">This device</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <PushNotifications />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Telegram</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {telegramLoading ? (
+                <p className="text-sm text-muted-foreground">Loading…</p>
+              ) : telegramIdentity ? (
+                <TelegramNotifications on={telegramIdentity.notify} />
+              ) : (
+                <>
+                  <p className="text-sm">Link your Telegram account to get them from Bible Bot.</p>
+                  <TelegramButton href="/api/auth/telegram/start?link=1&next=/settings">Link Telegram</TelegramButton>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
         <TabsContent value="account" className="space-y-4 mt-4">
           <ProfileCard />
 
@@ -515,7 +574,6 @@ export function SettingsForm({ settings }: { settings: NonNullable<ReturnType<ty
                     })()}{" "}
                     You can sign in with Telegram from the login screen.
                   </p>
-                  <TelegramNotifications on={telegramIdentity.notify} />
                   {/* Without an email, Telegram is the only way in. */}
                   {me?.email && <Button
                     variant="outline"

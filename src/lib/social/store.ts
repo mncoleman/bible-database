@@ -42,12 +42,11 @@ async function peopleById(ids: string[]): Promise<Person[]> {
     name: string;
     username: string | null;
     timezone: string | null;
-    share_chapters: boolean;
     telegram: string | null;
     look_back_date: string | null;
     config: unknown;
   }>(
-    `select u.id, s.display_name as name, s.username, s.timezone, s.share_chapters, s.look_back_date, p.config,
+    `select u.id, s.display_name as name, s.username, s.timezone, s.look_back_date, p.config,
             case when s.show_telegram then t.telegram_username end as telegram
      from users u
      join user_settings s on s.user_id = u.id
@@ -94,7 +93,7 @@ async function peopleById(ids: string[]): Promise<Person[]> {
           telegram: p.telegram,
           ...status,
           readToday: status.lastRead === toIso(today),
-          chapters: p.share_chapters ? recent(mine, today) : null,
+          chapters: recent(mine, today),
         };
       } catch (e) {
         // One person's odd data must not hide everyone else.
@@ -139,13 +138,12 @@ export async function getSocial(me: string): Promise<Social | null> {
     account_name: string | null;
     display_name: string | null;
     findable: boolean | null;
-    share_chapters: boolean | null;
     show_telegram: boolean | null;
     has_telegram: boolean;
     username: string | null;
   }>(
     `select case when not exists (select 1 from telegram_identities t
-                where t.user_id = u.id and t.telegram_username = u.name) then u.name end as account_name, s.display_name, s.username, s.findable, s.share_chapters, s.show_telegram,
+                where t.user_id = u.id and t.telegram_username = u.name) then u.name end as account_name, s.display_name, s.username, s.findable, s.show_telegram,
             exists (select 1 from telegram_identities t where t.user_id = u.id and t.telegram_username is not null) as has_telegram
      from users u left join user_settings s on s.user_id = u.id where u.id = $1`,
     [me]
@@ -186,7 +184,6 @@ export async function getSocial(me: string): Promise<Social | null> {
       suggestedName: cleanName(r.account_name),
       username: r.username,
       findable: r.findable ?? false,
-      shareChapters: r.share_chapters ?? false,
       showTelegram: (r.show_telegram ?? false) && r.has_telegram,
       hasTelegram: r.has_telegram,
     },
@@ -308,7 +305,12 @@ export function cleanName(v: unknown): string {
   return name.includes("@") || !/[\p{L}\p{N}]/u.test(name) ? "" : name;
 }
 
-export async function saveProfile(me: string, v: { name: unknown; username: unknown; findable: unknown; shareChapters: unknown; showTelegram: unknown }) {
+/** The switch on its own, for someone who already has a profile. */
+export async function setVisibility(me: string, isPublic: unknown) {
+  await db.query("update user_settings set findable = $2 where user_id = $1", [me, isPublic === true]);
+}
+
+export async function saveProfile(me: string, v: { name: unknown; username: unknown; findable: unknown; showTelegram: unknown }) {
   const name = cleanName(v.name);
   if (name.length < 2) throw new SocialError("Enter the name you want others to see, not an email address.");
   const username = typeof v.username === "string" ? v.username.trim().replace(/^@/, "").toLowerCase() : "";
@@ -319,12 +321,12 @@ export async function saveProfile(me: string, v: { name: unknown; username: unkn
   try {
     await db.query(
       // Left blank, they keep the one they have.
-      `insert into user_settings (user_id, display_name, findable, share_chapters, username, show_telegram) values ($1, $2, $3, $4, $5, $7)
+      `insert into user_settings (user_id, display_name, findable, username, show_telegram) values ($1, $2, $3, $4, $6)
        on conflict (user_id) do update set
-         display_name = excluded.display_name, findable = excluded.findable, share_chapters = excluded.share_chapters,
+         display_name = excluded.display_name, findable = excluded.findable,
          show_telegram = excluded.show_telegram,
-         username = case when $6 then excluded.username else coalesce(user_settings.username, excluded.username) end`,
-      [me, name, v.findable === true, v.shareChapters === true, username || (await freeUsername(usernameFrom(name))), !!username, showTelegram]
+         username = case when $5 then excluded.username else coalesce(user_settings.username, excluded.username) end`,
+      [me, name, v.findable === true, username || (await freeUsername(usernameFrom(name))), !!username, showTelegram]
     );
   } catch (e) {
     if ((e as { constraint?: string }).constraint === "user_settings_username_idx") {

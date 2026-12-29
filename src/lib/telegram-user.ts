@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { push } from "@/lib/push";
 import { siteOrigin } from "@/lib/site";
 import { botCall, escapeHtml } from "@/lib/telegram-bot";
 
@@ -16,9 +17,10 @@ const send = (chat: string, text: string, button?: { text: string; path: string 
     ...(button && { reply_markup: { inline_keyboard: [[{ text: button.text, url: `${siteOrigin()}${button.path}` }]] } }),
   });
 
-/** Sends a notification, if they turned them on. Runs in the background and
+/** Sends a notification, wherever they turned them on. Runs in the background and
  *  never fails the thing that caused it. `text` is plain, not HTML. */
 export function tell(userId: string, text: string, button: { text: string; path: string }) {
+  void push(userId, text, button.path).catch((e) => console.error("[push]", e instanceof Error ? e.message : e));
   void (async () => {
     const { rows } = await db.query<{ chat: string }>(
       `select t.chat_user_id as chat from telegram_identities t join user_settings s on s.user_id = t.user_id
@@ -73,16 +75,16 @@ export async function answerBotChat(from: { id: number; username?: string }, tex
     "update telegram_identities set telegram_username = $2 where chat_user_id = $1 returning user_id",
     [chat, from.username ?? null]
   );
-  const settings = { text: "Open Settings", path: "/settings" };
+  const settings = { text: "Open Settings", path: "/settings#notifications" };
   if (!rows[0]) {
-    await send(chat, "This Telegram account isn't linked to Bible Tracker yet. Link it in Settings, under Account.", settings);
+    await send(chat, "This Telegram account isn't linked to Bible Tracker yet. Link it in Settings, under Account.", { text: "Open Settings", path: "/settings" });
   } else if (command[1] === "stop") {
     await setNotify(rows[0].user_id, false);
-    await send(chat, "Notifications are off. You can turn them back on in Settings, under Account.", settings);
+    await send(chat, "Notifications are off. You can turn them back on in Settings, under Notifications.", settings);
   } else if (command[2] === "notifications") {
     await turnOnNotifications(rows[0].user_id);
   } else {
-    await send(chat, "This bot sends Bible Tracker notifications. Turn them on in Settings, under Account.", settings);
+    await send(chat, "This bot sends Bible Tracker notifications. Turn them on in Settings, under Notifications.", settings);
   }
 }
 

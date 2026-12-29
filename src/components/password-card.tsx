@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { deviceIsOn, keepDevice } from "@/lib/push-device";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -30,10 +31,12 @@ export function PasswordCard() {
     e.preventDefault();
     setBusy(true);
     try {
+      const notified = await deviceIsOn().catch(() => false);
       await api("/api/auth/password", {
         method: "POST",
         body: JSON.stringify({ current, password }),
       });
+      if (notified) void keepDevice().catch(() => {});
       setCurrent("");
       setPassword("");
       toast.success("Password saved");

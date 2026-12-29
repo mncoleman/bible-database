@@ -8,7 +8,7 @@ import { useJoinChallenge, useSocial } from "@/hooks/use-social";
 import type { Social } from "@/lib/social/types";
 
 export const WHAT_THEY_SEE =
-  "your name and username, your plan, how much you've read, whether you're on track, and the last day you read";
+  "your name and username, your plan, how much you've read, whether you're on track, and the chapters you read each day";
 
 /** Friends and Groups both need a name others will see before anything else.
  *  With `joining`, saving that name also joins the challenge group. */

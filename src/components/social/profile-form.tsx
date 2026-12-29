@@ -11,10 +11,31 @@ import { useUsernameCheck } from "@/hooks/use-username-check";
 import { USERNAME_RULE, usernameFrom } from "@/lib/social/username";
 import type { Social } from "@/lib/social/types";
 
+/** Whether they're in the people list. */
+export function Visibility({
+  isPublic,
+  onChange,
+  labelledBy,
+}: {
+  isPublic: boolean;
+  onChange: (isPublic: boolean) => void;
+  labelledBy?: string;
+}) {
+  return (
+    <Tabs value={isPublic ? "public" : "private"} onValueChange={(v) => onChange(v === "public")}>
+      <TabsList aria-labelledby={labelledBy} aria-label={labelledBy ? undefined : "Profile visibility"} className="relative z-10">
+        <TabsTrigger value="private">Private</TabsTrigger>
+        <TabsTrigger value="public">Public</TabsTrigger>
+      </TabsList>
+    </Tabs>
+  );
+}
+
 export function ProfileForm({
   profile,
   submit,
   pending = false,
+  ownSwitch = false,
   onSaving,
   onSaved,
 }: {
@@ -22,6 +43,8 @@ export function ProfileForm({
   submit: string;
   /** Whatever follows saving is still going on. */
   pending?: boolean;
+  /** The public or private switch is somewhere else on the page. */
+  ownSwitch?: boolean;
   onSaving?: () => void;
   onSaved?: () => void;
 }) {
@@ -35,7 +58,6 @@ export function ProfileForm({
   // Nothing typed yet, so move on to one that's free.
   if (!own && check.state === "taken") setUsername(check.suggestion);
   const [findable, setFindable] = useState(profile.findable);
-  const [shareChapters, setShareChapters] = useState(profile.shareChapters);
   const [showTelegram, setShowTelegram] = useState(profile.showTelegram);
 
   return (
@@ -44,7 +66,7 @@ export function ProfileForm({
       onSubmit={async (e) => {
         e.preventDefault();
         onSaving?.();
-        if (await run("profile", { name, username: own ? username : "", findable, shareChapters, showTelegram })) onSaved?.();
+        if (await run("profile", { name, username: own ? username : "", findable: ownSwitch ? profile.findable : findable, showTelegram })) onSaved?.();
       }}
     >
       <div className="grid gap-2">
@@ -116,34 +138,20 @@ export function ProfileForm({
           name apart. {USERNAME_RULE}
         </p>
       </div>
-      <div className="grid gap-2">
-        <Label id="social-visibility">Profile</Label>
-        <Tabs value={findable ? "public" : "private"} onValueChange={(v) => setFindable(v === "public")}>
-          <TabsList aria-labelledby="social-visibility" className="relative z-10">
-            <TabsTrigger value="private">Private</TabsTrigger>
-            <TabsTrigger value="public">Public</TabsTrigger>
-          </TabsList>
-        </Tabs>
-        <p className="text-xs text-muted-foreground">
-          {findable
-            ? "Your name and username are in the people list, so anyone here can add you. Only friends and groups see your reading."
-            : "You're not in the people list. Only people in your groups, or with your invite link, can add you."}
-        </p>
-      </div>
-      <div className="space-y-1">
-        <CheckRow
-          on={shareChapters}
-          onChange={setShareChapters}
-          label="Also show the chapters read each day"
-        />
-        {profile.hasTelegram && (
-          <CheckRow
-            on={showTelegram}
-            onChange={setShowTelegram}
-            label="Show your Telegram username, so people can message you there"
-          />
-        )}
-      </div>
+      {!ownSwitch && (
+        <div className="grid gap-2">
+          <Label id="social-visibility">Profile</Label>
+          <Visibility isPublic={findable} onChange={setFindable} labelledBy="social-visibility" />
+          <p className="text-xs text-muted-foreground">
+            {findable
+              ? "Your name and username are in the people list, so anyone here can add you. Only friends and groups see your reading."
+              : "You're not in the people list. Only people in your groups, or with your invite link, can add you."}
+          </p>
+        </div>
+      )}
+      {profile.hasTelegram && (
+        <CheckRow on={showTelegram} onChange={setShowTelegram} label="Show Telegram Username" />
+      )}
       <Button type="submit" disabled={busy || pending || check.state === "taken" || check.state === "checking"} className="relative z-10">
         {submit}
       </Button>

@@ -20,6 +20,7 @@ import { Box, CheckRow } from "@/components/check-row";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { CalendarDialog } from "@/components/plan/calendar-dialog";
 import { DateButton } from "@/components/plan/date-button";
 import { DayCardBody } from "@/components/plan/day-card";
 import { useBulkCreateLogEntries } from "@/hooks/use-log-entries";
@@ -350,6 +351,7 @@ function Builder({
       toast.message("Copy this link", { description: url, duration: 15000 });
     }
   };
+  const icsFile = () => download("bible-reading-plan.ics", "text/calendar", toIcs(cfg.k, plan));
   const pdf = async () => {
     try {
       download("bible-reading-plan.pdf", "application/pdf", (await toPdf(cfg, plan, read)) as BlobPart);
@@ -554,9 +556,13 @@ function Builder({
                   <Button variant="outline" size="sm" onClick={pdf}>
                     <FileDown className="h-4 w-4" /> PDF
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => download("bible-reading-plan.ics", "text/calendar", toIcs(cfg, plan))}>
-                    <CalendarPlus className="h-4 w-4" /> Calendar file
-                  </Button>
+                  {me && tracking ? (
+                    <CalendarDialog onDownload={icsFile} />
+                  ) : (
+                    <Button variant="outline" size="sm" onClick={icsFile}>
+                      <CalendarPlus className="h-4 w-4" /> Calendar file
+                    </Button>
+                  )}
                   <Button variant="outline" size="sm" onClick={() => download("bible-reading-plan.csv", "text/csv", toCsv(plan, read))}>
                     <SheetIcon className="h-4 w-4" /> Spreadsheet
                   </Button>

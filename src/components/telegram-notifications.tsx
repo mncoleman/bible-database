@@ -30,9 +30,6 @@ export function TelegramNotifications({ on }: { on: boolean }) {
         onChange={(v) => !save.isPending && save.mutate(v)}
         label="Get notifications on Telegram"
       />
-      <p className="text-sm text-muted-foreground">
-        Bible Bot messages you about friend requests, people joining your groups and replies to your feedback.
-      </p>
       {start && !on && (
         <div className="space-y-2 rounded-md border p-3">
           <p className="text-sm">One more step: open Bible Bot and press Start. That turns notifications on.</p>

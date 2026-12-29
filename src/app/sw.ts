@@ -366,4 +366,38 @@ self.addEventListener("message", (event) => {
   }
 });
 
+// --- Notifications (src/lib/push.ts) ---
+self.addEventListener("push", (event) => {
+  let data: { text?: string; path?: string } = {};
+  try {
+    data = event.data?.json() ?? {};
+  } catch {}
+  // Safari withdraws permission from a site that gets one and shows nothing.
+  event.waitUntil(
+    self.registration.showNotification("Bible Tracker", {
+      body: data.text ?? "There's something new.",
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      data: { path: data.path ?? "/today" },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(String(event.notification.data?.path ?? "/today"), self.location.origin);
+  if (url.origin !== self.location.origin) return;
+  event.waitUntil(
+    (async () => {
+      const [open] = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      if (open) {
+        await open.focus();
+        const moved = await open.navigate(url.href).catch(() => null);
+        if (moved) return;
+      }
+      await self.clients.openWindow(url.href);
+    })()
+  );
+});
+
 serwist.addEventListeners();

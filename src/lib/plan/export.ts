@@ -44,7 +44,9 @@ function fold(s: string): string {
 const esc = (s: string) => s.replace(/[\\;,]/g, "\\$&");
 const icsDate = (n: number) => toIso(n).replace(/-/g, "");
 
-export function toIcs(c: PlanConfig, plan: BuiltPlan): string {
+/** `key` tells one plan's days from another's. `live` is for an address calendar
+ *  apps keep reading, so a day keeps its id whatever plan it belongs to. */
+export function toIcs(key: string, plan: BuiltPlan, live = false): string {
   const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, "");
   const lines = [
     "BEGIN:VCALENDAR",
@@ -52,13 +54,14 @@ export function toIcs(c: PlanConfig, plan: BuiltPlan): string {
     "PRODID:-//bible.mncoleman.com//Bible Tracker//EN",
     "CALSCALE:GREGORIAN",
     "X-WR-CALNAME:Bible reading",
+    ...(live ? ["REFRESH-INTERVAL;VALUE=DURATION:PT6H", "X-PUBLISHED-TTL:PT6H"] : []),
   ];
   for (const d of plan.days) {
     const first = [...d.ch, ...d.extra][0];
     if (first === undefined) continue;
     lines.push(
       "BEGIN:VEVENT",
-      `UID:${c.k}-${toIso(d.d)}@bible.mncoleman.com`,
+      `UID:${live ? "reading" : key}-${toIso(d.d)}@bible.mncoleman.com`,
       `DTSTAMP:${stamp}`,
       `DTSTART;VALUE=DATE:${icsDate(d.d)}`,
       `DTEND;VALUE=DATE:${icsDate(d.d + 1)}`,

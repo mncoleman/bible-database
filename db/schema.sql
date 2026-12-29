@@ -47,7 +47,7 @@ create table if not exists user_settings (
   display_name text,                                         -- NULL = hasn't set up sharing
   username text constraint user_settings_username_format check (username ~ '^[a-z][a-z0-9_]{2,19}$'),
   findable boolean not null default false,
-  share_chapters boolean not null default false,
+  share_chapters boolean not null default false,             -- no longer used: chapters are always shared
   show_telegram boolean not null default false,              -- to friends and groups
   telegram_notify boolean not null default false,            -- messages from Bible Bot
   timezone text,                                             -- decides when their day starts
@@ -267,6 +267,29 @@ create table if not exists feedback (
   replied_at timestamptz
 );
 create index if not exists feedback_user_idx on feedback (user_id);
+
+-- Devices that get notifications.
+create table if not exists push_subscriptions (
+  endpoint text primary key,
+  user_id uuid not null references users(id) on delete cascade,
+  p256dh text not null,
+  auth text not null,
+  seen_at timestamptz not null default now()                 -- last time the app was open there, signed in
+);
+create index if not exists push_subscriptions_user_idx on push_subscriptions (user_id);
+-- One row, made by the app the first time it's needed. Changing it silently
+-- turns notifications off everywhere.
+create table if not exists push_keys (
+  id boolean primary key default true check (id),
+  public_key text not null,
+  private_key text not null
+);
+-- The address someone's calendar app reads their plan from.
+create table if not exists calendar_feeds (
+  user_id uuid primary key references users(id) on delete cascade,
+  token text not null unique,
+  created_at timestamptz not null default now()
+);
 
 -- updated_at maintenance
 create or replace function handle_updated_at()

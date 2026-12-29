@@ -7,8 +7,8 @@ export type Person = ReadingStatus & {
   /** Their Telegram username, if they show it. */
   telegram: string | null;
   readToday: boolean;
-  /** What they read on each of the last seven days, if they share it. */
-  chapters: { date: string; text: string }[] | null;
+  /** What they read on each of the last seven days. */
+  chapters: { date: string; text: string }[];
 };
 
 /** Someone in a list, without their progress. */
@@ -44,7 +44,6 @@ export type Social = {
     suggestedName: string;
     username: string | null;
     findable: boolean;
-    shareChapters: boolean;
     showTelegram: boolean;
     /** Has a Telegram username to show. Many people have none. */
     hasTelegram: boolean;
