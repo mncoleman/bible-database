@@ -651,15 +651,22 @@ button:not(:disabled),
 }
 
 /* ── Icons ── One short movement, started by IconMotion. */
+.ic-page { opacity: 0; }
 svg[data-play] [class^="ic-"] {
-  animation: 0.6s ease-in-out 1 both;
+  /* Written out: the build drops the time from a shorthand without a name. */
+  animation-duration: 0.6s;
+  animation-timing-function: ease-in-out;
+  animation-fill-mode: both;
   transform-box: view-box;
   transform-origin: 12px 12px;
 }
 svg[data-play] {
   & .ic-ray { animation-name: ic-ray; animation-duration: 0.3s; }
+  & .ic-pop { animation-name: ic-pop; animation-duration: 0.9s; }
   & .ic-page { animation-name: ic-page; }
-  & .ic-in { animation-name: ic-in; }
+  & .ic-cross { animation-name: ic-cross; transform-origin: 17px 10.5px; }
+  & .ic-meet-a { animation-name: ic-meet-a; }
+  & .ic-meet-b { animation-name: ic-meet-b; }
   & .ic-nod { animation-name: ic-nod; }
   & .ic-draw { animation-name: ic-draw; stroke-dasharray: 1; }
   & .ic-blink { animation-name: ic-blink; }
@@ -674,8 +681,11 @@ svg[data-play] {
   & .ic-tilt { animation-name: ic-tilt; transform-origin: 20px 20px; }
 }
 @keyframes ic-ray { from { opacity: 0; } }
-@keyframes ic-page { 0% { transform: scaleX(1); } 50% { transform: scaleX(0.1); } 100% { transform: scaleX(1); } }
-@keyframes ic-in { from { transform: translateX(-6px); } }
+@keyframes ic-pop { 0% { transform: scale(0.6); } 40% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@keyframes ic-page { 0% { transform: scaleX(1); opacity: 1; } 85% { opacity: 1; } 100% { transform: scaleX(-1); opacity: 0; } }
+@keyframes ic-cross { 0%, 40% { transform: scale(0); } 80% { transform: scale(1.25); } }
+@keyframes ic-meet-a { 35% { transform: translateX(-2px); } 65% { transform: translateX(1px) rotate(4deg); } }
+@keyframes ic-meet-b { 35% { transform: translateX(2px); } 65% { transform: translateX(-1px) rotate(-4deg); } }
 @keyframes ic-nod { 40% { transform: translateY(-2px); } 70% { transform: translateY(0.5px); } }
 @keyframes ic-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes ic-blink { 40% { opacity: 0.2; } }

@@ -21,7 +21,7 @@ function outline({ w, h, top, left, r }: Shape) {
 
 /** A glass card with a tab growing out of its top right corner. The two are
  *  drawn as one shape: see-through pieces would show where they overlap. */
-export function TabbedSurface({ tab, className, children }: { tab: React.ReactNode; className?: string; children: React.ReactNode }) {
+export function TabbedSurface({ tab, beside, className, children }: { tab: React.ReactNode; /** In the open space next to the tab. */ beside?: React.ReactNode; className?: string; children: React.ReactNode }) {
   const id = useId();
   const all = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
@@ -61,8 +61,11 @@ export function TabbedSurface({ tab, className, children }: { tab: React.ReactNo
           <path d={d} className="edge" />
         </g>
       </svg>
-      <div ref={top} className="ml-auto w-fit">
-        {tab}
+      <div className="flex items-center justify-between">
+        <div className="min-w-0 flex-1 pr-3">{beside}</div>
+        <div ref={top} className="shrink-0">
+          {tab}
+        </div>
       </div>
       <div ref={body} className={cn("tabbed-body rounded-xl rounded-tr-none", className)}>
         {children}

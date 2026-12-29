@@ -6,32 +6,42 @@ const ICONS = {
   // sun-medium, with its movement, from lucide-animated.com (MIT).
   today: (
     <>
-      <circle cx="12" cy="12" r="4" />
+      <circle className="ic-pop" cx="12" cy="12" r="4" />
       {["M12 3v1", "M12 20v1", "M3 12h1", "M20 12h1", "m18.364 5.636-.707.707", "m6.343 17.657-.707.707", "m5.636 5.636.707.707", "m17.657 17.657.707.707"].map((d, i) => (
         <path key={d} className="ic-ray" style={{ animationDelay: `${(i + 1) * 0.1}s` }} d={d} />
       ))}
     </>
   ),
+  // The page only shows while it turns.
   bible: (
     <>
       <path d="M12 7v14" />
       <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
+      <path className="ic-draw" pathLength={1} d="M5.5 8H8" />
+      <path className="ic-draw" pathLength={1} d="M5.5 12H8" />
+      <path className="ic-cross" d="M17 7.5v6M15.25 9.5h3.5" />
       <path className="ic-page" d="M12 7a4 4 0 0 1 4-4h5v15h-6a3 3 0 0 0-3 3z" />
     </>
   ),
+  // Two people side by side, their shoulders meeting.
   friends: (
     <>
-      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <g className="ic-in">
-        <path d="M16 3.128a4 4 0 0 1 0 7.744M22 21v-2a4 4 0 0 0-3-3.87" />
+      <g className="ic-meet-a">
+        <circle cx="7.25" cy="7.5" r="3.25" />
+        <path d="M2 20v-1.5a5 5 0 0 1 10 0V20" />
+      </g>
+      <g className="ic-meet-b">
+        <circle cx="16.75" cy="7.5" r="3.25" />
+        <path d="M12 18.5a5 5 0 0 1 10 0V20" />
       </g>
     </>
   ),
+  // The ring fills like progress does.
   you: (
     <>
-      <path className="ic-draw" pathLength={1} d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-      <circle className="ic-nod" cx="12" cy="7" r="4" />
+      <path className="ic-draw" pathLength={1} d="M12 2a10 10 0 0 1 0 20 10 10 0 0 1 0-20" />
+      <circle className="ic-nod" cx="12" cy="9.75" r="3.25" />
+      <path d="M6.2 20.1a6 6 0 0 1 11.6 0" />
     </>
   ),
   plan: (
@@ -161,7 +171,7 @@ export function Icon({ name, className }: { name: IconName; className?: string }
       strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={cn("h-5.5 w-5.5 shrink-0", className)}
+      className={cn("h-5.5 w-5.5 shrink-0 overflow-visible", className)}
     >
       {ICONS[name]}
     </svg>

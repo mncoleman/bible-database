@@ -38,6 +38,13 @@ const longDate = (n: number) => {
   return `${WEEKDAYS[d.w]}, ${MONTHS[d.m]} ${d.d}`;
 };
 
+const DateLine = ({ today }: { today: number }) => (
+  <p className="text-[0.9rem] leading-tight text-balance text-muted-foreground">
+    <span className="max-[359px]:hidden">{longDate(today)}</span>
+    <span className="min-[360px]:hidden">{WEEKDAYS[dateOf(today).w].slice(0, 3)}, {shortDate(today)}</span>
+  </p>
+);
+
 /** Home: what to read now, and one button. */
 export default function TodayPage() {
   const r = useReading();
@@ -45,12 +52,14 @@ export default function TodayPage() {
   const name = social?.profile.name?.split(/\s+/)[0];
   return (
     <div className="mx-auto w-full max-w-xl space-y-6">
-      <header className="mt-3 -mb-1 lg:mt-4">
+      <header className="mt-3 mb-1 lg:mt-4">
         <h1 className="min-h-9 text-3xl font-bold tracking-tight break-words">{isPending ? "" : name ? `Hey ${name}!` : "Hey!"}</h1>
-        <p className="min-h-6 text-muted-foreground">{r.today !== null && longDate(r.today)}</p>
       </header>
       {r.loading || r.today === null ? (
-        <div role="status" aria-label="Loading" className="mt-11 h-96 animate-pulse rounded-xl bg-skeleton" />
+        <div role="status" aria-label="Loading">
+          <div className="flex h-11 items-center">{r.today !== null && <DateLine today={r.today} />}</div>
+          <div className="h-96 animate-pulse rounded-xl bg-skeleton" />
+        </div>
       ) : !r.plan || r.over || r.waiting || !r.day ? (
         <NoPlan r={r} />
       ) : (
@@ -117,7 +126,7 @@ const quiet = "border border-border bg-(--glass-bg) text-foreground";
 /** The book, what to read, and the way in. */
 function Hero({ today, over, title, children }: { today: number | null; over?: string; title: string; children: React.ReactNode }) {
   return (
-    <TabbedSurface tab={<LogReading today={today} />} className="p-6">
+    <TabbedSurface beside={today !== null && <DateLine today={today} />} tab={<LogReading today={today} />} className="p-6">
       <div className="flex items-center justify-between gap-5">
         <div className="min-w-0">
           {over && <p className="mb-1 text-muted-foreground">{over}</p>}
@@ -158,7 +167,7 @@ function Reading({ r, day }: { r: R; day: PlanDay }) {
 
   return (
     <>
-      <TabbedSurface tab={<LogReading today={r.today} />} className="space-y-5 p-6">
+      <TabbedSurface beside={<DateLine today={r.today!} />} tab={<LogReading today={r.today} />} className="space-y-5 p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-xl font-bold tracking-tight">
