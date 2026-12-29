@@ -98,7 +98,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {me && !reading && (
           <div className="pointer-events-none absolute inset-x-5 top-[max(0.5rem,env(safe-area-inset-top))] z-20 mx-auto flex h-14 max-w-xl items-center justify-end lg:inset-x-auto lg:top-6 lg:right-8">
             <span className="pointer-events-auto">
-              <AccountLink me={me} />
+              <AccountLink me={me} className="lg:h-12 lg:w-12 lg:text-base" />
             </span>
           </div>
         )}

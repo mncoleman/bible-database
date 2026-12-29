@@ -20,14 +20,17 @@ function initials(name: string) {
 }
 
 /** Their Telegram picture, or their initials until it loads and without one. */
-export function AccountLink({ me }: { me: Me }) {
+export function AccountLink({ me, className }: { me: Me; className?: string }) {
   const [loaded, setLoaded] = useState(false);
   return (
     <Link
       href="/settings"
       aria-label="Account settings"
       onClick={() => window.dispatchEvent(new Event(SHOW))}
-      className="relative ml-1 flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-foreground/15 bg-foreground/10 text-xs font-medium outline-none transition-shadow after:absolute after:inset-0 after:rounded-full after:transition-colors hover:after:bg-foreground/10 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className={cn(
+        "relative ml-1 flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-foreground/15 bg-foreground/10 text-xs font-medium outline-none transition-shadow after:absolute after:inset-0 after:rounded-full after:transition-colors hover:after:bg-foreground/10 focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        className
+      )}
     >
       {initials(me.name || me.email)}
       {me.hasTelegram && (
