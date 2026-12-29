@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { wants } from "@/lib/notify-prefs";
 import type { Notice } from "@/lib/social/types";
+import type { UserSettings } from "@/lib/types";
 
 const KEY = ["social", "notices"];
 
@@ -37,7 +39,8 @@ export function useLive(on: boolean) {
       void qc.invalidateQueries({ queryKey: ["social"] });
       if (!before) return;
       const had = new Set(before.map((n) => n.id + n.at));
-      for (const n of now.filter((x) => x.isNew && !had.has(x.id + x.at)).slice(0, 3)) {
+      const prefs = qc.getQueryData<UserSettings | null>(["user-settings"])?.notify_prefs;
+      for (const n of now.filter((x) => x.isNew && wants(prefs, "app", x.kind) && !had.has(x.id + x.at)).slice(0, 3)) {
         const [text, href] = said(n);
         toast(text, { id: n.id, duration: 8000, action: { label: "Open", onClick: () => router.push(href) } });
       }

@@ -11,7 +11,7 @@ import { InfoTip } from "@/components/simple/info-tip";
 import { TranslationChoices } from "@/components/simple/translation-choices";
 import { Choice, List, Loading, Page, Row, Segmented, Sheet, rowClass } from "@/components/simple/ui";
 import { ProfileForm } from "@/components/social/profile-form";
-import { Notifications, clock } from "@/components/simple/notifications";
+import { Notifications } from "@/components/simple/notifications";
 import { TelegramButton } from "@/components/telegram-button";
 import { ConfirmButton } from "@/components/social/confirm-button";
 import { useLogEntries } from "@/hooks/use-log-entries";
@@ -88,7 +88,7 @@ export default function SettingsPage() {
         <Row
           lead={<Icon name="bell" />}
           label="Notifications"
-          value={telegram?.notify ? (telegram.reminder ? clock(telegram.reminder) : "On") : device === "on" ? "On" : "Off"}
+          value={telegram?.notify || device === "on" ? "On" : "Off"}
           onClick={() => setPart("notifications")}
         />
       </List>

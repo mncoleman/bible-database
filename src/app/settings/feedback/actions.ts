@@ -35,7 +35,7 @@ export async function replyToFeedback(id: string, text: string): Promise<Result>
   if (!r.first) return { ok: true, message: "Reply updated" };
   if (!r.user_id) return { ok: true, message: "Reply saved, but that account was deleted" };
   const announce = () =>
-    tell(r.user_id!, "Your feedback has a reply", { text: "Read the reply", path: `/settings/feedback#${id}` });
+    tell(r.user_id!, "reply", "Your feedback has a reply", { text: "Read the reply", path: `/settings/feedback#${id}` });
   if (!r.email) {
     announce();
     return { ok: true, message: "Reply sent in the app. That account has no email address." };

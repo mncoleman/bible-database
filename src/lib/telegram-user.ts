@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { wants, type NotifyKind, type NotifyPrefs } from "@/lib/notify-prefs";
 import { push } from "@/lib/push";
 import { siteOrigin } from "@/lib/site";
 import { announce } from "@/lib/live";
@@ -18,13 +19,21 @@ const send = (chat: string, text: string, button?: { text: string; path: string 
     ...(button && { reply_markup: { inline_keyboard: [[{ text: button.text, url: `${siteOrigin()}${button.path}` }]] } }),
   });
 
+/** What they chose to get. Read this way so it also works before the column is added. */
+export const notifyPrefs = async (userId: string) =>
+  (await db.query<{ prefs: NotifyPrefs | null }>("select to_jsonb(s) -> 'notify_prefs' as prefs from user_settings s where user_id = $1", [userId])).rows[0]?.prefs ?? null;
+
 /** Sends a notification: to the app if it's open, and to Telegram and their
- *  devices where they turned that on. Runs in the background and never fails the thing that caused it.
+ *  devices where they turned that on, if they want that kind there. Runs in the background and never fails the thing that caused it.
  *  `text` is plain, not HTML. */
-export function tell(userId: string, text: string, button: { text: string; path: string }) {
+export function tell(userId: string, kind: NotifyKind, text: string, button: { text: string; path: string }) {
   announce(userId);
-  void push(userId, text, button.path).catch((e) => console.error("[push]", e instanceof Error ? e.message : e));
-  void message(userId, text, button).catch((e) => console.error("[telegram notify]", e instanceof Error ? e.message : e));
+  void notifyPrefs(userId)
+    .then((prefs) => {
+      if (wants(prefs, "app", kind)) void push(userId, text, button.path).catch((e) => console.error("[push]", e instanceof Error ? e.message : e));
+      if (wants(prefs, "telegram", kind)) void message(userId, text, button).catch((e) => console.error("[telegram notify]", e instanceof Error ? e.message : e));
+    })
+    .catch((e) => console.error("[notify]", e instanceof Error ? e.message : e));
 }
 
 /** Writes to them through Bible Bot, if they turned that on. */

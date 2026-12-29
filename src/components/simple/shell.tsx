@@ -96,6 +96,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     const on = [t.href, ...t.also].some((p) => under(open, p)) && !(metrics && t.href === "/metrics" && METRICS.href === open);
     return { ...t, on, dot: t.href === "/groups" && waiting };
   });
+  const at = links.findIndex((l) => l.on);
   const dot = <span className="absolute -top-[3px] -right-[5px] block h-[10px] w-[10px] rounded-full bg-destructive ring-2 ring-card" />;
 
   return (
@@ -150,7 +151,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
           aria-label="Main"
           className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-(--glass-bg) backdrop-blur-xl after:absolute after:inset-x-0 after:top-full after:h-40 after:bg-background pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
         >
-          <div className="mx-auto flex h-17 max-w-xl px-2">
+          <div className="relative mx-auto flex h-17 max-w-xl px-2">
+            {/* Slides to the open page. */}
+            <span
+              aria-hidden
+              className={cn("absolute inset-y-1.5 left-2 w-[calc((100%-1rem)/4)] px-1.5 transition-transform duration-350 ease-[cubic-bezier(0.3,1.25,0.5,1)] motion-reduce:transition-none", at < 0 && "hidden")}
+              style={{ transform: `translateX(${at * 100}%)` }}
+            >
+              <span className="block h-full rounded-xl bg-foreground/10" />
+            </span>
             {links.map((t) => (
               <Link
                 key={t.href}
@@ -158,7 +167,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 prefetch
                 onNavigate={() => tap(t.href)}
                 aria-current={t.on ? "page" : undefined}
-                className={cn("flex flex-1 flex-col items-center justify-center gap-1 rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", t.on ? "text-foreground" : "text-muted-foreground")}
+                className={cn("relative flex flex-1 flex-col items-center justify-center gap-1 rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", t.on ? "text-foreground" : "text-muted-foreground")}
               >
                 <span className="relative">
                   <Icon name={t.icon} className="block h-6.5 w-6.5" />

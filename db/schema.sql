@@ -52,6 +52,7 @@ create table if not exists user_settings (
   telegram_notify boolean not null default false,            -- messages from Bible Bot
   reminder_time text constraint user_settings_reminder_time_format check (reminder_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'), -- NULL = no daily reminder
   reminder_sent date,                                        -- their day it last went out
+  notify_prefs jsonb,                                        -- kinds of notification turned on or off, per place
   timezone text,                                             -- decides when their day starts
   dashboard jsonb,                                           -- order and hidden cards on Today
   teo_view boolean not null default false,                   -- Teo's version instead of the simple one

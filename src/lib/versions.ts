@@ -41,6 +41,7 @@ export const FEATURES: { area: string; list: Feature[] }[] = [
       teo(22, "Metrics tab when chapters open in another app"),
       simple(23, "Helper text"),
       simple(24, "Info icon beside Translation"),
+      both(61, "Menu highlight that slides to the open page"),
     ],
   },
   {
@@ -98,6 +99,8 @@ export const FEATURES: { area: string; list: Feature[] }[] = [
       both(54, "Import and export"),
       both(55, "Plans and resources"),
       both(56, "Feedback"),
+      both(59, "Choose which notifications, for the app and Telegram"),
+      both(60, "Daily reading notification on a device"),
       neither(57, "Steps for installing the app"),
       neither(58, "Custom colors"),
     ],

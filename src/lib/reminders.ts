@@ -2,6 +2,8 @@ import "server-only";
 import { db } from "@/lib/db";
 import { buildPlan, dayRuns, minutesText, parseConfig, readChapters, runText, toIso } from "@/lib/plan/plan";
 import { loadPlans } from "@/lib/plan/store";
+import { wants, type NotifyPrefs } from "@/lib/notify-prefs";
+import { push } from "@/lib/push";
 import { message } from "@/lib/telegram-user";
 import { zonedNow } from "@/lib/workflows/messages";
 
@@ -23,18 +25,21 @@ export async function setReminder(userId: string, time: string | null) {
   );
 }
 
-type Row = { user_id: string; time: string; sent: string | null; timezone: string | null };
+type Row = { user_id: string; time: string; sent: string | null; timezone: string | null; telegram: boolean; prefs: NotifyPrefs | null };
 
 /** Sends today's reading to everyone whose time has come. */
 export async function sendReminders(now = new Date()) {
   const { rows } = await db.query<Row>(
-    `select user_id, reminder_time as time, reminder_sent as sent, timezone from user_settings
-     where reminder_time is not null and telegram_notify`
+    `select user_id, reminder_time as time, reminder_sent as sent, timezone, telegram_notify as telegram, to_jsonb(s) -> 'notify_prefs' as prefs
+     from user_settings s where reminder_time is not null`
   );
   const due = rows.flatMap((r) => {
+    const app = wants(r.prefs, "app", "reading");
+    const telegram = r.telegram && wants(r.prefs, "telegram", "reading");
+    if (!app && !telegram) return [];
     const { day, minutes } = localNow(r.timezone, now);
     const late = minutes - minutesOf(r.time);
-    return late >= 0 && late <= GRACE_MINUTES && (!r.sent || r.sent < toIso(day)) ? [{ ...r, day }] : [];
+    return late >= 0 && late <= GRACE_MINUTES && (!r.sent || r.sent < toIso(day)) ? [{ ...r, day, app, telegram }] : [];
   });
   if (!due.length) return;
   await loadPlans();
@@ -47,7 +52,13 @@ export async function sendReminders(now = new Date()) {
     if (!rowCount) continue;
     try {
       const text = await readingFor(r.user_id, r.day);
-      if (text) await message(r.user_id, text, { text: "Start reading", path: "/today" });
+      if (!text) continue;
+      // One failing doesn't stop the other.
+      const sent = await Promise.allSettled([
+        r.app && push(r.user_id, text, "/today"),
+        r.telegram && message(r.user_id, text, { text: "Start reading", path: "/today" }),
+      ]);
+      for (const s of sent) if (s.status === "rejected") console.error("[reminders]", s.reason instanceof Error ? s.reason.message : s.reason);
     } catch (e) {
       console.error("[reminders]", e instanceof Error ? e.message : e);
     }
