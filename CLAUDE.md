@@ -140,6 +140,7 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 - `/plan` works signed out (progress in localStorage, `src/lib/plan/device.ts`) and signed in.
 - A plan chosen signed out is kept (`keepPlan`). After any sign-in, `KeptPlanSync` saves it if they pressed the button for that, and otherwise only offers to, because on a shared device it may be someone else's. It never replaces a saved plan: `/plan` offers to switch. Asking for an account by email also stores it in `account_requests.plan`, and approving saves it, because that email may be opened on another device.
 - Following a plan, changes to its options save by themselves (`useAutoSavePlan`, with Undo). Joining the first one, or switching to one from a link, takes a button.
+- `reading_plans.queue` holds plans lined up after the current one (`src/lib/plan/schedule.ts`). Each takes over on its start date: the scheduler does it within half a minute, and `GET /api/plan` on the spot. Stopping a plan moves the next one up.
 - Signed in, `reading_plans` holds one small config row per user. Progress is NOT stored: it is derived from `log_entries` dated on or after the plan's start, and marking a day writes ordinary log entries.
 
 ## Friends and groups

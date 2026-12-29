@@ -1,13 +1,14 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { CalendarDialog } from "@/components/plan/calendar-dialog";
 import { DateInput } from "@/components/date-input";
 import { ConfirmButton } from "@/components/social/confirm-button";
 import { BigButton, Bar, CheckCircle, Choice, List, Loading, Page, Row, Sheet, Surface } from "@/components/simple/ui";
 import { useReading } from "@/hooks/use-reading";
-import { useAutoSavePlan, useRemoveReadingPlan, useSaveReadingPlan } from "@/hooks/use-reading-plan";
+import { useAutoSavePlan, usePlanSchedule, useRemoveReadingPlan, useSaveReadingPlan } from "@/hooks/use-reading-plan";
 import { download, toCsv, toIcs, toPdf } from "@/lib/plan/export";
 import {
   ALL_BOOKS,
@@ -63,7 +64,7 @@ const daysName = (days: number[]) =>
       ? "Weekdays"
       : days.map((d) => WEEKDAYS[d].slice(0, 3)).join(", ");
 
-type Part = "length" | "order" | "days" | "books" | "share";
+type Part = "length" | "order" | "days" | "books" | "share" | "schedule";
 
 /** The plan as a few plain choices. Each opens on its own. */
 export function SimplePlan() {
@@ -71,6 +72,10 @@ export function SimplePlan() {
   const save = useSaveReadingPlan();
   const remove = useRemoveReadingPlan();
   const autoSave = useAutoSavePlan();
+  const { queue, change: schedule, busy: scheduling } = usePlanSchedule();
+  /** A later plan picked while one is going on: now, or after it? */
+  const [later, setLater] = useState<PlanConfig | null>(null);
+  const [lined, setLined] = useState<PlanConfig | null>(null);
   const [part, setPart] = useState<Part | null>(null);
   // A shared link carries its plan after the #.
   const [shared, setShared] = useState<PlanConfig | null>(null);
@@ -128,8 +133,32 @@ export function SimplePlan() {
   const done = r.waiting ? 0 : built.all.filter((x) => r.read.has(x)).length;
   const percent = (done / Math.max(1, built.all.length)) * 100;
   const set = BOOK_SETS.find(([, b]) => same(b, cfg.books));
+  const running = cfg.start <= today && today <= cfg.end;
+  const lastEnd = Math.max(today, cfg.end, ...queue.map((c) => c.end));
+  const lineUp = (next: PlanConfig) =>
+    schedule(
+      { add: next },
+      {
+        onSuccess: () => {
+          setLater(null);
+          setPart(null);
+          toast.success(`Scheduled for ${shortDate(next.start, true)}`, {
+            id: "plan-schedule",
+            duration: 6000,
+            action: { label: "Undo", onClick: () => schedule({ remove: next.start }) },
+          });
+        },
+      }
+    );
   /** Changes to a plan they're already on save by themselves, with an Undo. */
   const change = (next: PlanConfig) => {
+    if (running && next.start > today) {
+      setPart(null);
+      return setLater(next);
+    }
+    replace(next);
+  };
+  const replace = (next: PlanConfig) => {
     const started = !next.rb && today > countsFrom(next) && r.read.size > 0;
     const ready = (started && rebalance(next, r.read, today)) || next;
     if (!buildPlan(ready).days.length) return void toast.error("There are no reading days left. Choose a later finish date.");
@@ -157,6 +186,18 @@ export function SimplePlan() {
         <Row label="Books" value={set ? set[0] : `${cfg.books.length} books`} onClick={() => setPart("books")} />
       </List>
 
+      <List title="Scheduled">
+        {queue.map((c) => (
+          <Row key={c.start} label={planTitle(c).replace(/ \(.*/, "")} note={`Starts ${shortDate(c.start, true)}, ends ${shortDate(c.end, true)}`} onClick={() => setLined(c)} />
+        ))}
+        <Row
+          label="Schedule a plan"
+          note={queue.length ? undefined : "Line up what comes after this one"}
+          trail={<Plus aria-hidden className="h-5 w-5 shrink-0 text-muted-foreground" />}
+          onClick={() => setPart("schedule")}
+        />
+      </List>
+
       {upcoming.length > 0 && (
         <List title="Coming up">
           {upcoming.map((d) => (
@@ -174,7 +215,7 @@ export function SimplePlan() {
           variant="ghost"
           className="text-destructive"
           title="Stop following this plan?"
-          text="Your reading log stays."
+          text={queue.length ? `Your reading log stays. The ${planTitle(queue[0])}, starting ${shortDate(queue[0].start, true)}, takes its place.` : "Your reading log stays."}
           confirm="Stop plan"
           onConfirm={() => remove.mutate(undefined, { onSuccess: () => toast.success("Plan removed"), onError: (e) => toast.error(e.message) })}
         >
@@ -184,6 +225,56 @@ export function SimplePlan() {
 
       <Sheet open={part === "length"} onClose={() => setPart(null)} title="Length and dates">
         <LengthChoice today={today} cfg={cfg} busy={false} read={r.read} onSave={change} />
+      </Sheet>
+      <Sheet open={part === "schedule"} onClose={() => setPart(null)} title="Schedule a plan" note="It takes over on its start date.">
+        <LengthChoice today={today} cfg={null} from={cfg} after={lastEnd} taken={[cfg.start, ...queue.map((c) => c.start)]} busy={scheduling} read={r.read} onSave={lineUp} />
+      </Sheet>
+      <Sheet
+        open={!!later}
+        onClose={() => setLater(null)}
+        title={later ? `${planTitle(later).replace(/ \(.*/, "")} from ${shortDate(later.start, true)}` : ""}
+        note={`You're still on the ${planTitle(cfg)} until ${shortDate(cfg.end)}.`}
+      >
+        <div className="grid gap-2.5">
+          <BigButton disabled={scheduling} onClick={() => later && lineUp(later)}>Schedule it</BigButton>
+          <BigButton
+            className="border border-border bg-(--glass-bg) text-foreground"
+            onClick={() => {
+              if (later) replace(later);
+              setLater(null);
+            }}
+          >
+            Replace the current plan now
+          </BigButton>
+        </div>
+      </Sheet>
+      <Sheet open={!!lined} onClose={() => setLined(null)} title={lined ? planTitle(lined).replace(/ \(.*/, "") : ""}>
+        {lined && (
+          <>
+            <p className="text-muted-foreground">
+              {shortDate(lined.start, true)} to {shortDate(lined.end, true)}
+              <br />
+              {readingStyle(lined)}
+            </p>
+            <BigButton
+              className="border border-border bg-(--glass-bg) text-foreground"
+              disabled={scheduling}
+              onClick={() =>
+                schedule(
+                  { remove: lined.start },
+                  {
+                    onSuccess: () => {
+                      setLined(null);
+                      toast.success("Taken off the schedule", { id: "plan-schedule", duration: 6000, action: { label: "Undo", onClick: () => schedule({ add: lined }) } });
+                    },
+                  }
+                )
+              }
+            >
+              Remove from schedule
+            </BigButton>
+          </>
+        )}
       </Sheet>
       {(part === "order" || part === "days" || part === "books") && (
         <EditSheet part={part} cfg={cfg} onClose={() => setPart(null)} onSave={edit} />
@@ -245,9 +336,9 @@ const ORDER_NOTES: Record<Order, string> = {
 };
 
 /** This time around and the next few, with the chosen one always among them. */
-function comingUp(plan: ChallengePlan, today: number, chosen: Cycle | null): Cycle[] {
-  const list = [currentCycle(plan, today)];
-  while (list.length < 4) list.push(nextCycle(list.at(-1)!));
+function comingUp(plan: ChallengePlan, today: number, chosen: Cycle | null, skip?: (c: Cycle) => boolean): Cycle[] {
+  const list: Cycle[] = [];
+  for (let c = currentCycle(plan, today); list.length < 4; c = nextCycle(c)) if (!skip?.(c)) list.push(c);
   if (chosen && !list.some((c) => c.key === chosen.key)) list.push(chosen);
   return list.sort((a, b) => a.start - b.start);
 }
@@ -255,12 +346,22 @@ function comingUp(plan: ChallengePlan, today: number, chosen: Cycle | null): Cyc
 function LengthChoice({
   today,
   cfg,
+  from = cfg,
+  after,
+  taken = [],
   busy,
   read,
   onSave,
 }: {
   today: number;
+  /** The plan being changed. Null for a new one, which takes a button. */
   cfg: PlanConfig | null;
+  /** Whose order, days and books a new one starts with. */
+  from?: PlanConfig | null;
+  /** Lining one up: it starts after today, by default after this day. */
+  after?: number;
+  /** Days another plan already starts. */
+  taken?: number[];
   busy: boolean;
   read: ReadonlySet<number>;
   onSave: (c: PlanConfig) => void;
@@ -268,10 +369,13 @@ function LengthChoice({
   const group = cfg && inGroupPlan(cfg) ? cycleByKey(cfg.k)! : null;
   const [picked, setPicked] = useState<string>(group?.key ?? (cfg ? "own" : ""));
   const mine = cfg && !group && cfg.end > today ? cfg : null;
-  const [begin, setBegin] = useState(toIso(mine?.start ?? today));
-  const [end, setEnd] = useState(toIso(mine?.end ?? today + 364));
-  const keep = cfg ? { order: cfg.order, days: cfg.days, psalm: cfg.psalm, proverb: cfg.proverb } : {};
-  const books = cfg?.books ?? ALL_BOOKS;
+  const [begin, setBegin] = useState(toIso(mine?.start ?? (after !== undefined ? after + 1 : today)));
+  const [end, setEnd] = useState(toIso(mine?.end ?? (after ?? today) + (after !== undefined ? 365 : 364)));
+  const keep = from ? { order: from.order, days: from.days, psalm: from.psalm, proverb: from.proverb } : {};
+  const books = from?.books ?? ALL_BOOKS;
+  const skip = after === undefined ? undefined : (c: Cycle) => c.start <= today || taken.includes(c.start);
+  /** Saving waits for a button: it asks whether to replace the current plan. */
+  const asks = (c: PlanConfig | null) => !!cfg && !!c && cfg.start <= today && today <= cfg.end && c.start > today;
   const cycle = cycleByKey(picked);
 
   // Close enough to choose by. The exact days are worked out when it's saved.
@@ -287,18 +391,19 @@ function LengthChoice({
   };
 
   /** Their own dates as a plan, or null while they don't make one. */
-  const own = (from: string, to: string): PlanConfig | null => {
-    const start = fromIso(from);
-    const finish = fromIso(to);
+  const own = (first: string, last: string): PlanConfig | null => {
+    const start = fromIso(first);
+    const finish = fromIso(last);
     if (start === null || finish === null || finish <= today || finish <= start || finish - start >= MAX_PLAN_DAYS) return null;
-    return { ...(cfg ?? defaultConfig(today)), books, start, end: finish, rb: null };
+    if (after !== undefined && (start <= today || taken.includes(start))) return null;
+    return { ...(from ?? defaultConfig(today)), books, start, end: finish, rb: null };
   };
   const dates = own(begin, end);
-  const setDates = (from: string, to: string) => {
-    setBegin(from);
-    setEnd(to);
-    const next = own(from, to);
-    if (cfg && next) onSave(next);
+  const setDates = (first: string, last: string) => {
+    setBegin(first);
+    setEnd(last);
+    const next = own(first, last);
+    if (cfg && next && !asks(next)) onSave(next);
   };
 
   const submit = () => {
@@ -312,14 +417,19 @@ function LengthChoice({
       <List title="With the group">
         {CHALLENGE_PLANS.map((p) => {
           const on = cycle?.plan.id === p.id;
-          const usual = group?.plan.id === p.id && group.end >= today ? group : cycleToJoin(p, today);
+          const usual =
+            after !== undefined
+              ? (comingUp(p, today, null, skip).find((c) => c.start > after) ?? comingUp(p, today, null, skip)[0])
+              : group?.plan.id === p.id && group.end >= today
+                ? group
+                : cycleToJoin(p, today);
           return (
             <Fragment key={p.id}>
               <Choice on={on} label={p.name} note={perDay(usual.start, usual.end, true)} onClick={() => !on && pick(usual)} />
               {on && (
                 <li className="bg-foreground/4">
                   <ul aria-label={`${p.name} dates`} className="divide-y divide-border pl-5">
-                    {comingUp(p, today, cycle).map((c) => (
+                    {comingUp(p, today, cycle, skip).map((c) => (
                       <Choice
                         key={c.key}
                         on={c.key === picked}
@@ -347,13 +457,18 @@ function LengthChoice({
               <label htmlFor="finish" className="text-sm text-muted-foreground">Finish</label>
               <DateInput id="finish" value={end} min={toIso(today + 1)} onChange={(v) => setDates(begin, v)} />
             </div>
-            {!dates && <p className="text-sm text-destructive sm:col-span-2" role="alert">Choose a finish after the start, up to three years out.</p>}
+            {!dates && (
+              <p className="text-sm text-destructive sm:col-span-2" role="alert">
+                Choose a finish after the start, up to three years out.
+                {after !== undefined && " The start has to be after today, and on a day no other plan starts."}
+              </p>
+            )}
           </li>
         )}
       </List>
-      {!cfg && picked && (
+      {((!cfg && picked) || (picked === "own" && asks(dates))) && (
         <SaveBar>
-          <BigButton disabled={busy} onClick={submit}>{busy ? "Saving…" : "Start this plan"}</BigButton>
+          <BigButton disabled={busy} onClick={submit}>{busy ? "Saving…" : cfg ? "Continue" : after !== undefined ? "Schedule this plan" : "Start this plan"}</BigButton>
         </SaveBar>
       )}
     </div>

@@ -12,7 +12,7 @@ import { AnimatedBibleLogo } from "@/components/bible/animated-bible-logo";
 import { BigButton, List, Row, Shortcuts, Surface, bigButton } from "@/components/simple/ui";
 import { useChapterUrl } from "@/hooks/use-chapter-url";
 import { useReading } from "@/hooks/use-reading";
-import { useSaveReadingPlan } from "@/hooks/use-reading-plan";
+import { usePlanSchedule, useSaveReadingPlan } from "@/hooks/use-reading-plan";
 import { useCreateLogEntry } from "@/hooks/use-log-entries";
 import { useJoinChallenge, useSocial } from "@/hooks/use-social";
 import type { Social } from "@/lib/social/types";
@@ -211,6 +211,7 @@ function Reading({ r, day }: { r: R; day: PlanDay }) {
 
 /** Without a plan running: a way to one, and where they were. */
 function NoPlan({ r }: { r: R }) {
+  const { queue } = usePlanSchedule();
   const url = useChapterUrl();
   const last = Math.max(-1, ...r.read);
   const at = CHAPTERS.findIndex((_, x) => x > last && !r.read.has(x));
@@ -219,15 +220,15 @@ function NoPlan({ r }: { r: R }) {
     <>
       <Hero
         over={r.waiting && r.day ? dayText(r.day) : undefined}
-        title={r.waiting ? `Your plan starts ${shortDate(r.plan!.start)}` : r.over ? "You finished your plan dates" : "What would you like to read?"}
+        title={r.waiting ? `Your plan starts ${shortDate(r.plan!.start)}` : r.over && queue[0] ? `Your next plan starts ${shortDate(queue[0].start)}` : r.over ? "You finished your plan dates" : "What would you like to read?"}
       >
-        {r.waiting && next >= 0 ? (
+        {(r.waiting || queue[0]) && next >= 0 ? (
           <ChapterLink url={url(next)} className={bigButton}>Read {runText({ a: next, z: next })}</ChapterLink>
         ) : (
           <Link href="/plan" className={bigButton}>Choose a plan</Link>
         )}
       </Hero>
-      {!r.waiting && next >= 0 && (
+      {!r.waiting && !queue[0] && next >= 0 && (
         <List>
           <Row label={`Just read ${runText({ a: next, z: next })}`} href={url(next)} external={!url(next).startsWith("/")} />
         </List>

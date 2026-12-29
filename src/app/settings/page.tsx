@@ -112,8 +112,8 @@ export default function SettingsPage() {
     <Page title="Settings" back={back}>
       <List>
         <Row lead={<Icon name="you" />} label="Profile" value={social?.profile.name ?? undefined} onClick={() => setPart("profile")} />
-        <Row lead={<Icon name="language" />} label="Translation" value={ours ? getTranslation(prefs.translation)?.short : prefs.version} onClick={() => setPart("translation")} />
         <Row lead={<Icon name="bible" />} label="Read in" value={ours ? "This app" : bibleAppLabels[prefs.app]} onClick={() => setPart("app")} />
+        <Row lead={<Icon name="language" />} label="Translation" value={ours ? getTranslation(prefs.translation)?.short : prefs.version} onClick={() => setPart("translation")} />
         <Row
           lead={<Icon name="bell" />}
           label="Notifications"

@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
+import { AccountLink } from "@/components/account-link";
 import { AnimatedBibleLogo } from "@/components/bible/animated-bible-logo";
 import { Icon, type IconName } from "@/components/simple/icons";
 import { Nav, PUBLIC, ahead, useTappedPath } from "@/components/nav";
@@ -93,7 +94,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
         ))}
       </nav>
 
-      <main className={cn("px-5 pt-[max(0.5rem,env(safe-area-inset-top))] lg:ml-60 lg:px-10 lg:pt-8", pathname.startsWith("/settings/") && "pt-5", reading ? "pb-32" : "pb-28 lg:pb-16")}>
+      <main className={cn("relative px-5 pt-[max(0.5rem,env(safe-area-inset-top))] lg:ml-60 lg:px-10 lg:pt-8", pathname.startsWith("/settings/") && "pt-5", reading ? "pb-32" : "pb-28 lg:pb-16")}>
+        {/* On every page but a chapter, which has its own bar. */}
+        {me && !reading && (
+          <div className="pointer-events-none absolute inset-x-5 top-[max(0.5rem,env(safe-area-inset-top))] z-20 mx-auto flex h-14 max-w-xl items-center justify-end lg:inset-x-auto lg:top-6 lg:right-8">
+            <span className="pointer-events-auto">
+              <AccountLink me={me} />
+            </span>
+          </div>
+        )}
         {home && (
           <Link href="/today" className="mx-auto flex h-14 w-full max-w-xl items-center gap-2 font-semibold tracking-tight lg:hidden">
             <AnimatedBibleLogo className="h-8 w-8 shrink-0" />
