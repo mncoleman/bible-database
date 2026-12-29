@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { DayChapters } from "@/components/plan/day-card";
+import { ChapterChecklist } from "@/components/simple/chapter-checklist";
 import { ChapterLink } from "@/components/simple/chapter-link";
 import { bigButton } from "@/components/simple/classes";
 import { DaySheet } from "@/components/simple/day-sheet";
@@ -66,6 +67,7 @@ export function TeoHome() {
     goal: <GoalMeter r={r} entries={entries} counts={!dashboard.noCounts} />,
     completion: <CompletionMeter entries={entries} from={settings?.look_back_date ?? null} counts={!dashboard.noCounts} />,
     plan: <Reading r={r} />,
+    checklist: <ChapterChecklist r={r} />,
     status: <Status r={r} entries={entries} />,
     groups: social?.groups.length ? <Groups groups={social.groups} /> : null,
     friends: social?.friends.length ? <Friends friends={social.friends} /> : null,
@@ -77,6 +79,7 @@ export function TeoHome() {
   const empty: Partial<Record<CardId, boolean>> = {
     groups: !social?.groups.length,
     friends: !social?.friends.length,
+    checklist: !r.chapters.length,
     status: !statusOf(r, entries),
     suggestions: !suggestion(entries, settings?.look_back_date ?? null),
     readings: !entries.some((e) => e.date === toIso(today)),

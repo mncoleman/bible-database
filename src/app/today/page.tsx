@@ -7,10 +7,11 @@ import { ChapterLink } from "@/components/simple/chapter-link";
 import { bigButton } from "@/components/simple/classes";
 import { TeoHome } from "@/components/teo/home";
 import { Greeting, longDate } from "@/components/simple/greeting";
+import { ChapterChecklist } from "@/components/simple/chapter-checklist";
 import { LogReading } from "@/components/simple/log-form";
 import { ReadingSource } from "@/components/simple/reading-source";
 import { TabbedSurface } from "@/components/simple/tabbed-surface";
-import { CheckCircle, List, Row, Shortcuts, Surface } from "@/components/simple/ui";
+import { List, Row, Shortcuts, Surface } from "@/components/simple/ui";
 import { useChapterUrl } from "@/hooks/use-chapter-url";
 import { useReading } from "@/hooks/use-reading";
 import { useCatchUp } from "@/hooks/use-catch-up";
@@ -135,28 +136,7 @@ function Reading({ r, day }: { r: R; day: PlanDay }) {
 
       {r.chapters.length > 0 && (
         <Surface className="overflow-hidden">
-          <ul className="divide-y divide-border">
-            {r.chapters.map((x) => {
-              const name = runText({ a: x, z: x });
-              const on = r.read.has(x);
-              return (
-                <li key={x}>
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={on}
-                    aria-label={`${name} read`}
-                    onClick={() => r.toggleChapter(x)}
-                    className="flex min-h-16 w-full items-center gap-4 px-5 text-left outline-none focus-visible:bg-muted active:bg-muted"
-                  >
-                    <CheckCircle on={on} />
-                    <span className="min-w-0 flex-1 text-lg font-medium">{name}</span>
-                    <span className={cn("shrink-0 text-sm text-muted-foreground", name.length > 12 ? "max-[430px]:hidden" : "max-[360px]:hidden")}>{on ? "Read" : "Tap when read"}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <ChapterChecklist r={r} />
         </Surface>
       )}
 

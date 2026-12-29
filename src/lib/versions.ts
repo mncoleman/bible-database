@@ -18,7 +18,7 @@ export const FEATURES: { area: string; list: Feature[] }[] = [
       both(4, "Read ahead when the day is done"),
       both(5, "Catch up when behind"),
       both(6, "Shortcuts: plan, reminders, invite"),
-      simple(7, "Chapter checklist, tap to check off"),
+      both(7, "Chapter checklist, tap to check off"),
       simple(8, "Day's reading as a headline"),
       teo(9, "Chapter boxes, tap to open, hold or swipe to mark"),
       teo(10, "Select, drag across boxes to mark many"),

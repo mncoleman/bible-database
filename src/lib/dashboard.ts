@@ -2,6 +2,7 @@ export const CARDS = [
   { id: "goal", name: "Daily" },
   { id: "completion", name: "Bible" },
   { id: "plan", name: "Today's reading" },
+  { id: "checklist", name: "Chapter checklist" },
   { id: "status", name: "Plan status" },
   { id: "groups", name: "Groups" },
   { id: "friends", name: "Friends" },
