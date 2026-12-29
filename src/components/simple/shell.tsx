@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { Brand, Icon, type IconName } from "@/components/simple/icons";
-import { Nav, PUBLIC } from "@/components/nav";
+import { Nav, PUBLIC, ahead, useTappedPath } from "@/components/nav";
 import { useMe } from "@/hooks/use-me";
 import { useLive } from "@/hooks/use-live";
 import { useNotices } from "@/hooks/use-social";
@@ -12,16 +12,28 @@ import { cn } from "@/lib/utils";
 
 const TABS: { href: string; label: string; icon: IconName; also: string[] }[] = [
   { href: "/today", label: "Today", icon: "today", also: [] },
-  { href: "/books", label: "Bible", icon: "bible", also: ["/read"] },
+  { href: "/books", label: "Bible", icon: "bible", also: ["/read", "/checklist"] },
   { href: "/groups", label: "Friends", icon: "friends", also: ["/friends", "/invite"] },
-  { href: "/metrics", label: "You", icon: "you", also: ["/plan", "/settings", "/resources", "/challenge"] },
+  { href: "/metrics", label: "You", icon: "you", also: ["/plan", "/settings", "/resources", "/challenge", "/calendar"] },
 ];
+
+/** Pages without a way back of their own. */
+const BACK: Record<string, { href: string; label: string }> = {
+  "/resources": { href: "/settings", label: "Settings" },
+  "/challenge": { href: "/settings", label: "Settings" },
+  "/settings/reading": { href: "/settings", label: "Settings" },
+  "/calendar": { href: "/metrics", label: "You" },
+  "/metrics/charts": { href: "/metrics", label: "You" },
+  "/checklist": { href: "/books", label: "Bible" },
+  "/plan/days": { href: "/plan", label: "Reading plan" },
+};
 
 const under = (pathname: string, p: string) => pathname === p || pathname.startsWith(`${p}/`);
 
 /** Four places, always in the same spot: a bar on phones, a sidebar on computers. */
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { path: shown, tap } = useTappedPath();
   const { data: me } = useMe();
   const onPublicPage = pathname === "/" || PUBLIC.some((p) => under(pathname, p));
   const signedIn = me === undefined ? !onPublicPage : !!me;
@@ -44,7 +56,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }
 
   const links = TABS.map((t) => {
-    const on = [t.href, ...t.also].some((p) => under(pathname, p));
+    const on = [t.href, ...t.also].some((p) => under(shown, p));
     return { ...t, on, dot: t.href === "/groups" && waiting };
   });
   const dot = <span className="absolute -top-[3px] -right-[5px] block h-[10px] w-[10px] rounded-full bg-destructive ring-2 ring-card" />;
@@ -60,6 +72,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link
             key={t.href}
             href={t.href}
+            prefetch={ahead(t.href)}
+            onNavigate={() => tap(t.href)}
             aria-current={t.on ? "page" : undefined}
             className={cn("flex h-12 items-center gap-3 rounded-xl px-3 outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50", t.on ? "bg-muted font-semibold" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")}
           >
@@ -79,10 +93,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
             Bible Tracker
           </Link>
         )}
-        {(pathname === "/resources" || pathname === "/challenge") && (
-          <Link href="/settings" className="-ml-1.5 mb-1 inline-flex h-11 items-center gap-0.5 pr-3">
+        {BACK[pathname] && (
+          <Link href={BACK[pathname].href} className="-ml-1.5 mb-1 inline-flex h-11 items-center gap-0.5 pr-3">
             <ChevronLeft className="h-5 w-5" />
-            Settings
+            {BACK[pathname].label}
           </Link>
         )}
         {children}
@@ -98,6 +112,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <Link
                 key={t.href}
                 href={t.href}
+                prefetch={ahead(t.href)}
+                onNavigate={() => tap(t.href)}
                 aria-current={t.on ? "page" : undefined}
                 className={cn("flex flex-1 flex-col items-center justify-center gap-1 rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", t.on ? "text-foreground" : "text-muted-foreground")}
               >

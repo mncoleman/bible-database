@@ -24,6 +24,7 @@ export async function GET(request: Request) {
 const HOUR = 3600_000;
 const LIMITS = new Map<string, [max: number, ms: number]>(Object.entries({
   search: [60, HOUR],
+  people: [600, HOUR],
   request: [20, 24 * HOUR],
   "friend-link": [30, 24 * HOUR],
   preview: [60, HOUR],
@@ -53,7 +54,7 @@ export async function POST(request: Request) {
     const { rows } = await db.query("select 1 from users where id = $1", [me]);
     if (!rows[0]) return json({ error: "unauthenticated" }, 401);
     if (action === "profile") {
-      await store.saveProfile(me, { name: body.name, username: body.username, findable: body.findable, shareChapters: body.shareChapters, showTelegram: body.showTelegram });
+      await store.saveProfile(me, { name: body.name, username: body.username, findable: body.findable, showTelegram: body.showTelegram });
       return json({ ok: true });
     }
     if (action === "check-username") return json(await store.checkUsername(me, body.username));
@@ -68,6 +69,11 @@ export async function POST(request: Request) {
     switch (action) {
       case "search":
         return json(await store.search(me, body.q));
+      case "visibility":
+        await store.setVisibility(me, body.public);
+        break;
+      case "people":
+        return json(await store.people(me, body.q, body.skip));
       case "request":
         await store.requestFriend(me, id("user"));
         break;

@@ -10,7 +10,7 @@ import { Avatar, BigButton, List, Loading, Page, Ring, Row, Sheet, Surface, Text
 import { LinkBox } from "@/components/social/link-box";
 import { ProfileForm } from "@/components/social/profile-form";
 import { Input } from "@/components/ui/input";
-import { socialCall, useJoinChallenge, useMarkSeen, useNotices, useSocial, useSocialAction } from "@/hooks/use-social";
+import { useJoinChallenge, useMarkSeen, useNotices, usePeople, useSocial, useSocialAction } from "@/hooks/use-social";
 import { inviteUrl } from "@/lib/social/invite";
 import type { Named, Social } from "@/lib/social/types";
 
@@ -85,7 +85,7 @@ function Friends() {
         )}
       </List>
       <PersonSheet person={data.friends.find((p) => p.id === person) ?? null} link="friend" you={false} onClose={() => setPerson(null)} />
-      <AddSheet open={adding} onClose={() => setAdding(false)} sent={data.sent} />
+      <AddSheet open={adding} onClose={() => setAdding(false)} />
     </Page>
   );
 }
@@ -123,17 +123,19 @@ function Request({ person: r }: { person: Named }) {
 
 function JoinRow({ name }: { name: string }) {
   const { join, busy } = useJoinChallenge();
-  return <Row label={name} note="Join to see each other's progress" disabled={busy} onClick={() => join(name)} />;
+  return <Row label={name} note="Finish joining the group" disabled={busy} onClick={() => join(name)} />;
 }
 
 function SetUp({ data, joining }: { data: Social; joining: boolean }) {
   const { join, busy } = useJoinChallenge();
   const group = joining ? data.challenge : null;
   return (
-    <Page title="Friends">
+    <Page title="Set up your profile">
       <Surface className="space-y-5 p-6">
         <p>
-          Friends and people in your groups see your name, your plan and how your reading is going. Nobody else does.
+          {group && `You'll join ${group.name} when you save. `}
+          Friends and people in your groups see your name, your plan, how your reading is going and the chapters you
+          read each day. Nobody else does.
         </p>
         <ProfileForm
           profile={data.profile}
@@ -148,7 +150,7 @@ function SetUp({ data, joining }: { data: Social; joining: boolean }) {
 
 type Step = "menu" | "link" | "find" | "group";
 
-function AddSheet({ open, onClose, sent }: { open: boolean; onClose: () => void; sent: Named[] }) {
+function AddSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { run, busy } = useSocialAction();
   const router = useRouter();
   const [step, setStep] = useState<Step>("menu");
@@ -164,7 +166,7 @@ function AddSheet({ open, onClose, sent }: { open: boolean; onClose: () => void;
     <Sheet
       open={open}
       onClose={close}
-      title={{ menu: "Add", link: "Invite a friend", find: "Find someone", group: "Start a group" }[step]}
+      title={{ menu: "Add", link: "Invite a friend", find: "Find people", group: "Start a group" }[step]}
       note={step === "link" ? "This link adds one person and works for 14 days." : undefined}
     >
       {step === "menu" && (
@@ -180,12 +182,12 @@ function AddSheet({ open, onClose, sent }: { open: boolean; onClose: () => void;
               setStep("link");
             }}
           />
-          <Row lead={<Search className={icon} />} label="Find someone" onClick={() => setStep("find")} />
+          <Row lead={<Search className={icon} />} label="Find people" onClick={() => setStep("find")} />
           <Row lead={<UsersRound className={icon} />} label="Start a group" onClick={() => setStep("group")} />
         </List>
       )}
       {step === "link" && <LinkBox url={link} text="Read the Bible with me" />}
-      {step === "find" && <Find sent={sent} />}
+      {step === "find" && <Find />}
       {step === "group" && (
         <form
           className="space-y-5"
@@ -203,53 +205,48 @@ function AddSheet({ open, onClose, sent }: { open: boolean; onClose: () => void;
   );
 }
 
-function Find({ sent }: { sent: Named[] }) {
+/** Everyone with a public profile, to look through or search. */
+function Find() {
   const { run, busy } = useSocialAction();
+  const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
-  const [found, setFound] = useState<Named[] | null>(null);
-  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setQ(typed.trim()), 250);
+    return () => clearTimeout(t);
+  }, [typed]);
+  const { data, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = usePeople(q);
+  const people = data?.pages.flatMap((p) => p.people);
   return (
     <>
-      <form
-        className="space-y-5"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setSearching(true);
-          try {
-            setFound(await socialCall<Named[]>("search", { q }));
-          } catch (err) {
-            toast.error(err instanceof Error ? err.message : "The search didn't work");
-          } finally {
-            setSearching(false);
-          }
-        }}
-      >
-        <Input type="search" aria-label="Name or username" placeholder="Name or username" className="h-13 bg-card px-4 text-base" value={q} onChange={(e) => setQ(e.target.value)} required minLength={3} maxLength={40} />
-        <BigButton type="submit" disabled={searching}>Search</BigButton>
-      </form>
-      <div aria-live="polite">
-        {found?.length === 0 && <p className="text-center text-muted-foreground">Nobody found. An invite link always works.</p>}
-        {!!found?.length && (
+      <Input type="search" aria-label="Name or username" placeholder="Name or username" className="h-13 bg-card px-4 text-base" value={typed} onChange={(e) => setTyped(e.target.value)} maxLength={40} />
+      <div aria-live="polite" className="space-y-5">
+        {people?.length ? (
           <List>
-            {found.map((p) => {
-              const asked = sent.some((s) => s.id === p.id);
-              return (
-                <Row
-                  key={p.id}
-                  lead={<Avatar name={p.name} />}
-                  label={p.name}
-                  note={p.username && `@${p.username}`}
-                  value={asked ? "Sent" : "Add"}
-                  trail={null}
-                  disabled={busy || asked}
-                  onClick={async () => {
-                    if (await run("request", { user: p.id })) toast.success("Request sent");
-                  }}
-                />
-              );
-            })}
+            {people.map((p) => (
+              <Row
+                key={p.id}
+                lead={<Avatar name={p.name} />}
+                label={p.name}
+                note={p.username && `@${p.username}`}
+                value={p.link ? { friend: "Friend", sent: "Sent", received: "Accept" }[p.link] : "Add"}
+                trail={null}
+                disabled={busy || p.link === "friend" || p.link === "sent"}
+                onClick={async () => {
+                  const asked = p.link === "received";
+                  const done = asked ? await run("answer", { user: p.id, accept: true }) : await run("request", { user: p.id });
+                  if (done) toast.success(asked ? `You and ${p.name} are now friends` : "Request sent");
+                }}
+              />
+            ))}
           </List>
+        ) : error ? (
+          <BigButton onClick={() => refetch()}>That didn&apos;t load. Try again</BigButton>
+        ) : (
+          <p className="text-center text-muted-foreground">
+            {!people ? "Loading…" : q ? "No public profile matches that. An invite link always works." : "No public profiles yet."}
+          </p>
         )}
+        {hasNextPage && <BigButton disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>Show more</BigButton>}
       </div>
     </>
   );

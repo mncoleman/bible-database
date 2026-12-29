@@ -15,7 +15,8 @@ import { ConfirmButton } from "@/components/social/confirm-button";
 import { useLogEntries } from "@/hooks/use-log-entries";
 import { useMe } from "@/hooks/use-me";
 import { useEditReadingPreferences } from "@/hooks/use-reading-preferences";
-import { useSocial } from "@/hooks/use-social";
+import { useSocial, useSocialAction } from "@/hooks/use-social";
+import { removeDevice } from "@/lib/push-device";
 import { useTelegramIdentity, useUnlinkTelegram } from "@/hooks/use-telegram-identity";
 import { useUserSettings } from "@/hooks/use-user-settings";
 import Bible from "@/lib/bible/bible";
@@ -26,12 +27,42 @@ import { getTranslation, TRANSLATIONS } from "@/lib/read/translations";
 type Part = "profile" | "translation" | "app" | "notifications" | "telegram" | "password";
 
 async function signOut(everywhere: boolean) {
+  await removeDevice();
   const res = await fetch("/api/auth/logout", { method: "POST", body: JSON.stringify({ everywhere }) }).catch(() => null);
   if (!res?.ok) return void toast.error("That didn't work. Check your connection and try again.");
   // Clear cached data so it doesn't leak to the next user.
   if ("serviceWorker" in navigator) navigator.serviceWorker.controller?.postMessage({ type: "CLEAR_AUTH_CACHE" });
   // A full load, so nothing from this account stays in memory.
   window.location.href = "/";
+}
+
+/** Private or public, saved with one tap. */
+function PublicSwitch({ isPublic }: { isPublic: boolean }) {
+  const { run, busy } = useSocialAction();
+  const [picked, setPicked] = useState<boolean | null>(null);
+  const now = picked ?? isPublic;
+  return (
+    <div className="space-y-2">
+      <Segmented
+        label="Profile visibility"
+        value={now ? "public" : "private"}
+        options={[
+          { value: "private", label: "Private" },
+          { value: "public", label: "Public" },
+        ]}
+        onChange={async (v) => {
+          const next = v === "public";
+          if (busy || next === now) return;
+          setPicked(next);
+          if (await run("visibility", { public: next })) toast.success(next ? "Your profile is public" : "Your profile is private");
+          setPicked(null);
+        }}
+      />
+      <p className="px-1 text-sm text-muted-foreground">
+        {now ? "You're in the people list, so anyone here can add you." : "You're not in the people list."}
+      </p>
+    </div>
+  );
 }
 
 export default function SettingsPage() {
@@ -81,7 +112,7 @@ export default function SettingsPage() {
         <Row
           lead={<Icon name="bell" />}
           label="Notifications"
-          value={telegram?.notify ? (telegram.reminder ? clock(telegram.reminder) : "On") : "Off"}
+          value={telegram?.notify && telegram.reminder ? clock(telegram.reminder) : undefined}
           onClick={() => setPart("notifications")}
         />
       </List>
@@ -99,6 +130,10 @@ export default function SettingsPage() {
           onChange={setTheme}
         />
       </section>
+
+      <List>
+        <Row lead={<Icon name="settings" />} label="Goal, dates and colors" href="/settings/reading" />
+      </List>
 
       <List title="Account">
         <Row lead={<Icon name="telegram" />} label="Telegram" value={telegram ? "Linked" : "Not linked"} onClick={() => setPart("telegram")} />
@@ -136,7 +171,8 @@ export default function SettingsPage() {
       </List>
 
       <Sheet open={part === "profile"} onClose={close} title="Profile">
-        {social && <ProfileForm profile={social.profile} submit="Save" onSaved={() => { toast.success("Saved"); close(); }} />}
+        {social?.profile.name && <PublicSwitch isPublic={social.profile.findable} />}
+        {social && <ProfileForm profile={social.profile} submit="Save" ownSwitch={!!social.profile.name} onSaved={() => { toast.success("Saved"); close(); }} />}
       </Sheet>
       <Sheet open={part === "translation"} onClose={close} title="Translation">
         <List>

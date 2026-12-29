@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { ReaderBar } from "@/components/read/reader-bar";
+import { PreferencesLink } from "@/components/read/preferences-link";
 import { ReferencesToggle } from "@/components/read/references-toggle";
 import { RelatedPassages } from "@/components/read/related-passages";
 import { TranslationPicker } from "@/components/read/translation-picker";
@@ -112,12 +113,15 @@ export async function Chapter({ params, searchParams }: ChapterProps) {
             <ChevronLeft className="h-5 w-5 shrink-0" />
             <span className="truncate">{book.name}</span>
           </Link>
-          <TranslationPicker
-            current={{ id: t.id, short: t.short, name: t.name }}
-            here={TRANSLATIONS.filter((x) => hasBook(x, book)).map(({ id, short, name }) => ({ id, short, name }))}
-            gateway={gatewayLinks(book, chapter)}
-            inDialog={false}
-          />
+          <div className="flex shrink-0 items-center gap-2">
+            <PreferencesLink />
+            <TranslationPicker
+              current={{ id: t.id, short: t.short, name: t.name }}
+              here={TRANSLATIONS.filter((x) => hasBook(x, book)).map(({ id, short, name }) => ({ id, short, name }))}
+              gateway={gatewayLinks(book, chapter)}
+              inDialog={false}
+            />
+          </div>
         </div>
         <h1 className="pt-2 text-3xl font-bold tracking-tight">{label}</h1>
         {!own && (

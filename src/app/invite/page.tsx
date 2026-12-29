@@ -105,7 +105,7 @@ function SignedIn({ invite }: { invite: string }) {
             ? group
               ? "You're already in this group."
               : "You're already friends."
-            : `${group ? `This group has ${count(seen.members, "member")}. You'll all` : "You'll"} see each other's plan, how much you've read, whether you're on track, and the last day you read. You can stop at any time.`}
+            : `${group ? `This group has ${count(seen.members, "member")}. You'll all` : "You'll"} see each other's plan, how much you've read, whether you're on track, and the chapters you read each day. You can stop at any time.`}
         </p>
         {seen.already ? (
           <Button asChild className="relative z-10">

@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useMe } from "@/hooks/use-me";
-import type { GroupDetail, Notice, Social } from "@/lib/social/types";
+import type { GroupDetail, Notice, PeoplePage, Social } from "@/lib/social/types";
 
 const KEY = "social";
 
@@ -52,6 +52,18 @@ export function useGroup(id: string) {
 
 export const socialCall = <T,>(action: string, body: Record<string, unknown> = {}) =>
   api<T>("/api/social", { method: "POST", body: JSON.stringify({ action, ...body }) });
+
+/** Everyone who chose to be listed. `q` narrows it by name or username. */
+export function usePeople(q: string) {
+  return useInfiniteQuery({
+    queryKey: [KEY, "people", q],
+    queryFn: ({ pageParam }) => socialCall<PeoplePage>("people", { q, skip: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: (last) => last.next,
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  });
+}
 
 /** Runs an action, says so if it fails, and refreshes everything social. */
 export function useSocialAction() {

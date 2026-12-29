@@ -1,15 +1,20 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { LogEntryForm } from "@/components/forms/log-entry-form";
 import { ChapterLink } from "@/components/simple/chapter-link";
 import { Book } from "@/components/simple/icons";
 import { Night, nightButton } from "@/components/simple/night";
-import { CheckCircle, List, Row, Shortcuts, Surface } from "@/components/simple/ui";
+import { BigButton, CheckCircle, List, Row, Shortcuts, Surface } from "@/components/simple/ui";
 import { useChapterUrl } from "@/hooks/use-chapter-url";
 import { useReading } from "@/hooks/use-reading";
 import { useSaveReadingPlan } from "@/hooks/use-reading-plan";
-import { useSocial } from "@/hooks/use-social";
+import { useCreateLogEntry } from "@/hooks/use-log-entries";
+import { useJoinChallenge, useSocial } from "@/hooks/use-social";
+import type { Social } from "@/lib/social/types";
 import {
   CHAPTERS,
   MONTHS,
@@ -22,6 +27,7 @@ import {
   rebalance,
   runText,
   shortDate,
+  toIso,
   type PlanDay,
 } from "@/lib/plan/plan";
 
@@ -48,6 +54,8 @@ export default function TodayPage() {
       ) : (
         <Reading r={r} day={r.day} />
       )}
+      {social?.challenge && <JoinGroup social={social} />}
+      <OtherReading today={r.today} />
       <Shortcuts
         items={[
           { href: "/plan", label: "My plan", icon: "plan" },
@@ -60,6 +68,42 @@ export default function TodayPage() {
 }
 
 type R = ReturnType<typeof useReading>;
+
+function JoinGroup({ social }: { social: Social }) {
+  const { join, busy } = useJoinChallenge();
+  const router = useRouter();
+  const name = social.challenge!.name;
+  return (
+    <Surface className="space-y-4 p-6">
+      <h2 className="text-lg font-semibold">{name}</h2>
+      <BigButton disabled={busy} onClick={() => (social.profile.name ? void join(name) : router.push("/groups?join=challenge"))}>
+        Finish joining the group
+      </BigButton>
+    </Surface>
+  );
+}
+
+/** Anything read outside the plan, down to a few verses. */
+function OtherReading({ today }: { today: number | null }) {
+  const [open, setOpen] = useState(false);
+  const create = useCreateLogEntry();
+  if (today === null) return null;
+  return (
+    <List>
+      <Row label="Log other reading" onClick={() => setOpen(true)} />
+      <LogEntryForm
+        key={String(open)}
+        open={open}
+        onOpenChange={setOpen}
+        initialValues={{ date: toIso(today), start_verse_id: 0, end_verse_id: 0 }}
+        onSubmit={(entry) => {
+          create.mutate(entry, { onSuccess: () => toast.success("Reading logged"), onError: (e) => toast.error(e.message) });
+          setOpen(false);
+        }}
+      />
+    </List>
+  );
+}
 
 /** The book, what to read, and the way in. */
 function Hero({ over, title, children }: { over?: string; title: string; children: React.ReactNode }) {

@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useReadingPlan } from "@/hooks/use-reading-plan";
 import { useToday } from "@/hooks/use-today";
 import {
   CHALLENGE_PLANS,
@@ -14,9 +16,11 @@ import {
   count,
   currentCycle,
   cycle,
+  cycleByKey,
   cycleToJoin,
   dateOf,
   dayNumber,
+  inGroupPlan,
   minutesText,
   nextCycle,
   shortDate,
@@ -82,11 +86,15 @@ const BIBLE_WORDS = CHAPTERS.reduce((n, c) => n + c.w, 0);
 /** The group's plans to pick from. Each one opens in the builder, set up. */
 export function PlanOptions() {
   const today = useToday();
+  const { data: mine } = useReadingPlan();
   return (
     <Card className="overflow-hidden py-0">
       <ul className="divide-y divide-foreground/10">
         {CHALLENGE_PLANS.map((p) => {
-          const c = today === null ? null : cycleToJoin(p, today);
+          const next = today === null ? null : cycleToJoin(p, today);
+          const joined = mine && inGroupPlan(mine) && mine.end >= (today ?? 0) ? cycleByKey(mine.k) : null;
+          const isIn = joined?.plan.id === p.id;
+          const c = isIn ? joined : next;
           return (
             <li key={p.id}>
               <Link
@@ -94,7 +102,10 @@ export function PlanOptions() {
                 className="group flex items-center gap-4 px-4 py-3 outline-none transition-colors hover:bg-foreground/5 focus-visible:bg-foreground/10"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block font-medium">{p.name}</span>
+                  <span className="flex flex-wrap items-center gap-2 font-medium">
+                    {p.name}
+                    {isIn && <Badge>You&apos;re in this plan</Badge>}
+                  </span>
                   <span className="block text-sm text-muted-foreground">
                     About {minutesText(BIBLE_WORDS / (p.months * 30.4))} a day
                   </span>

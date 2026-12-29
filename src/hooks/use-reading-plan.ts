@@ -1,8 +1,12 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect } from "react";
+import { toast } from "sonner";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useProbablySignedIn } from "@/hooks/use-me";
+import type { UserSettings } from "@/lib/types";
+import { planGoals } from "@/lib/plan/pace";
 import type { PlanConfig } from "@/lib/plan/plan";
 
 const KEY = ["reading-plan"];
@@ -20,8 +24,10 @@ export function useReadingPlan() {
 export function useSaveReadingPlan() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { config: PlanConfig; setGoal?: boolean }) =>
-      api<{ config: PlanConfig }>("/api/plan", { method: "PUT", body: JSON.stringify(body) }),
+    mutationFn: async (body: { config: PlanConfig; setGoal?: boolean }) => {
+      await settle(qc);
+      return api<{ config: PlanConfig }>("/api/plan", { method: "PUT", body: JSON.stringify(body) });
+    },
     onSuccess: ({ config }, { setGoal }) => {
       qc.setQueryData(KEY, config);
       if (setGoal) qc.invalidateQueries({ queryKey: ["user-settings"] });
@@ -29,10 +35,102 @@ export function useSaveReadingPlan() {
   });
 }
 
+const PAUSE_MS = 700;
+
+// Shared by every page that uses it, so coming back to one can't start a second
+// line of saves.
+/** One at a time, so an earlier save can't land after a later one. */
+let queue: Promise<void> = Promise.resolve();
+/** Where this round of changes started, and what's waiting to be sent. */
+let round: { before: PlanConfig; next: PlanConfig; timer: ReturnType<typeof setTimeout> } | null = null;
+
+/** Whether Settings still has the dates and goal this plan gave it. If not,
+ *  they set their own, and those stay. */
+function goalsFollow(qc: QueryClient, plan: PlanConfig) {
+  const settings = qc.getQueryData<UserSettings | null>(["user-settings"]);
+  const g = planGoals(plan);
+  return (
+    !!settings &&
+    settings.goal_end_date === g.goal_end_date &&
+    settings.look_back_date === g.look_back_date &&
+    settings.daily_verse_count_goal === g.daily_verse_count_goal
+  );
+}
+
+function send(qc: QueryClient, before: PlanConfig, next: PlanConfig, undoable: boolean) {
+  const undo = () => {
+    if (round) clearTimeout(round.timer);
+    round = null;
+    qc.setQueryData(KEY, before);
+    send(qc, next, before, false);
+  };
+  queue = queue.then(async () => {
+    const setGoal = goalsFollow(qc, before);
+    try {
+      await api("/api/plan", { method: "PUT", body: JSON.stringify({ config: next, setGoal }), keepalive: true });
+      if (setGoal) await qc.invalidateQueries({ queryKey: ["user-settings"] });
+      toast.success(undoable ? "Plan saved" : "Change undone", {
+        id: "plan-saved",
+        duration: undoable ? 6000 : 2500,
+        action: undoable ? { label: "Undo", onClick: undo } : undefined,
+      });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Your plan could not be saved.", { id: "plan-saved", duration: 8000 });
+      // Back to what the account really has.
+      if (!round) await qc.invalidateQueries({ queryKey: KEY });
+    }
+  });
+}
+
+function flush(qc: QueryClient) {
+  const r = round;
+  if (!r) return;
+  clearTimeout(r.timer);
+  round = null;
+  if (JSON.stringify(r.before) !== JSON.stringify(r.next)) send(qc, r.before, r.next, true);
+}
+
+/** Sends what's waiting. Anything else that writes the plan waits for this, or
+ *  an older change could land on top of it. */
+function settle(qc: QueryClient) {
+  flush(qc);
+  return queue;
+}
+
+/** Saves changes to the plan someone already follows, shortly after the last
+ *  one, with an Undo. The page shows them at once. */
+export function useAutoSavePlan() {
+  const qc = useQueryClient();
+
+  // Leaving the page mustn't lose the last change.
+  useEffect(() => {
+    const hidden = () => document.visibilityState === "hidden" && flush(qc);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      flush(qc);
+    };
+  }, [qc]);
+
+  return useCallback(
+    (current: PlanConfig, next: PlanConfig) => {
+      const before = round?.before ?? current;
+      if (round) clearTimeout(round.timer);
+      void qc.cancelQueries({ queryKey: KEY });
+      qc.setQueryData(KEY, next);
+      round = { before, next, timer: setTimeout(() => flush(qc), PAUSE_MS) };
+    },
+    [qc]
+  );
+}
+
 export function useRemoveReadingPlan() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => api("/api/plan", { method: "DELETE" }),
+    mutationFn: async () => {
+      await settle(qc);
+      return api("/api/plan", { method: "DELETE" });
+    },
     onSuccess: () => qc.setQueryData(KEY, null),
   });
 }

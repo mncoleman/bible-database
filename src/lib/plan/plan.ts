@@ -270,6 +270,17 @@ export function planTitle(c: PlanConfig) {
   return `Own plan (${set ? set[0] : count(c.books.length, "book")})`;
 }
 
+/** How someone reads it: "Chronological order, 6 days a week". */
+export const readingStyle = (c: PlanConfig) =>
+  [
+    ORDERS[c.order],
+    c.days.length < 7 && `${count(c.days.length, "day")} a week`,
+    c.psalm && "a psalm each day",
+    c.proverb && "a proverb each day",
+  ]
+    .filter(Boolean)
+    .join(", ");
+
 /** Checks untrusted input (request bodies, storage) and returns a clean
  *  config with nothing extra in it, or null. */
 export function parseConfig(v: unknown): PlanConfig | null {

@@ -102,6 +102,9 @@ function Books() {
             // In the address, so coming back from a book lands on the same list.
             onChange={(v) => router.replace(v === "new" ? "/books?t=new" : "/books", { scroll: false })}
           />
+          <List>
+            <Row label="Checklist" note="Tick off many chapters at once" href="/checklist" />
+          </List>
           {loading ? (
             <Loading />
           ) : (

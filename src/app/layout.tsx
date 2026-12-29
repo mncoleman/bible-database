@@ -6,6 +6,7 @@ import { LoadError } from "@/components/load-error";
 import { KeptPlanSync } from "@/components/plan/kept-plan";
 import { AccountSync } from "@/components/account-sync";
 import { MiniAppSignIn } from "@/components/mini-app-sign-in";
+import { CustomColorProvider } from "@/components/custom-color-provider";
 import { Shell } from "@/components/simple/shell";
 import { Toaster } from "@/components/ui/sonner";
 import { PlansProvider } from "@/components/plans-provider";
@@ -71,6 +72,7 @@ export default async function RootLayout({
         >
           <QueryProvider>
             <PlansProvider plans={plans}>
+            <CustomColorProvider />
             <Shell>
               <LoadError />
               {children}

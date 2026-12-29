@@ -35,6 +35,8 @@ export async function getSessionUser(): Promise<SessionUser | null> {
  *  if they should stay signed in. */
 export async function endSessions(userId: string) {
   await db.query("update users set sessions_valid_from = now() where id = $1", [userId]);
+  // A device that was signed out must stop showing this person's notifications.
+  await db.query("delete from push_subscriptions where user_id = $1", [userId]);
 }
 
 /** Like getSessionUser but throws a 401-worthy error when unauthenticated. */

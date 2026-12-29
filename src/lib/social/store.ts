@@ -9,7 +9,7 @@ import { loadPlans } from "@/lib/plan/store";
 import { cleanText } from "@/lib/public-forms";
 import { rateLimit } from "@/lib/rate-limit";
 import { tally } from "@/lib/social/tally";
-import type { GroupDetail, GroupSummary, InvitePreview, Named, Notice, Person, Social } from "@/lib/social/types";
+import type { GroupDetail, GroupSummary, InvitePreview, Listed, Named, Notice, PeoplePage, Person, Social } from "@/lib/social/types";
 import { USERNAME, USERNAME_RULE, usernameFrom } from "@/lib/social/username";
 import { keepUsernamesFresh, refreshTelegramUsername, tell } from "@/lib/telegram-user";
 
@@ -42,12 +42,11 @@ async function peopleById(ids: string[]): Promise<Person[]> {
     name: string;
     username: string | null;
     timezone: string | null;
-    share_chapters: boolean;
     telegram: string | null;
     look_back_date: string | null;
     config: unknown;
   }>(
-    `select u.id, s.display_name as name, s.username, s.timezone, s.share_chapters, s.look_back_date, p.config,
+    `select u.id, s.display_name as name, s.username, s.timezone, s.look_back_date, p.config,
             case when s.show_telegram then t.telegram_username end as telegram
      from users u
      join user_settings s on s.user_id = u.id
@@ -94,7 +93,7 @@ async function peopleById(ids: string[]): Promise<Person[]> {
           telegram: p.telegram,
           ...status,
           readToday: status.lastRead === toIso(today),
-          chapters: p.share_chapters ? recent(mine, today) : null,
+          chapters: recent(mine, today),
         };
       } catch (e) {
         // One person's odd data must not hide everyone else.
@@ -139,13 +138,12 @@ export async function getSocial(me: string): Promise<Social | null> {
     account_name: string | null;
     display_name: string | null;
     findable: boolean | null;
-    share_chapters: boolean | null;
     show_telegram: boolean | null;
     has_telegram: boolean;
     username: string | null;
   }>(
     `select case when not exists (select 1 from telegram_identities t
-                where t.user_id = u.id and t.telegram_username = u.name) then u.name end as account_name, s.display_name, s.username, s.findable, s.share_chapters, s.show_telegram,
+                where t.user_id = u.id and t.telegram_username = u.name) then u.name end as account_name, s.display_name, s.username, s.findable, s.show_telegram,
             exists (select 1 from telegram_identities t where t.user_id = u.id and t.telegram_username is not null) as has_telegram
      from users u left join user_settings s on s.user_id = u.id where u.id = $1`,
     [me]
@@ -186,7 +184,6 @@ export async function getSocial(me: string): Promise<Social | null> {
       suggestedName: cleanName(r.account_name),
       username: r.username,
       findable: r.findable ?? false,
-      shareChapters: r.share_chapters ?? false,
       showTelegram: (r.show_telegram ?? false) && r.has_telegram,
       hasTelegram: r.has_telegram,
     },
@@ -308,7 +305,12 @@ export function cleanName(v: unknown): string {
   return name.includes("@") || !/[\p{L}\p{N}]/u.test(name) ? "" : name;
 }
 
-export async function saveProfile(me: string, v: { name: unknown; username: unknown; findable: unknown; shareChapters: unknown; showTelegram: unknown }) {
+/** The switch on its own, for someone who already has a profile. */
+export async function setVisibility(me: string, isPublic: unknown) {
+  await db.query("update user_settings set findable = $2 where user_id = $1", [me, isPublic === true]);
+}
+
+export async function saveProfile(me: string, v: { name: unknown; username: unknown; findable: unknown; showTelegram: unknown }) {
   const name = cleanName(v.name);
   if (name.length < 2) throw new SocialError("Enter the name you want others to see, not an email address.");
   const username = typeof v.username === "string" ? v.username.trim().replace(/^@/, "").toLowerCase() : "";
@@ -319,12 +321,12 @@ export async function saveProfile(me: string, v: { name: unknown; username: unkn
   try {
     await db.query(
       // Left blank, they keep the one they have.
-      `insert into user_settings (user_id, display_name, findable, share_chapters, username, show_telegram) values ($1, $2, $3, $4, $5, $7)
+      `insert into user_settings (user_id, display_name, findable, username, show_telegram) values ($1, $2, $3, $4, $6)
        on conflict (user_id) do update set
-         display_name = excluded.display_name, findable = excluded.findable, share_chapters = excluded.share_chapters,
+         display_name = excluded.display_name, findable = excluded.findable,
          show_telegram = excluded.show_telegram,
-         username = case when $6 then excluded.username else coalesce(user_settings.username, excluded.username) end`,
-      [me, name, v.findable === true, v.shareChapters === true, username || (await freeUsername(usernameFrom(name))), !!username, showTelegram]
+         username = case when $5 then excluded.username else coalesce(user_settings.username, excluded.username) end`,
+      [me, name, v.findable === true, username || (await freeUsername(usernameFrom(name))), !!username, showTelegram]
     );
   } catch (e) {
     if ((e as { constraint?: string }).constraint === "user_settings_username_idx") {
@@ -380,6 +382,29 @@ export async function search(me: string, q: unknown): Promise<Named[]> {
     [me, `%${text.replace(/[\\%_]/g, "\\$&")}%`]
   );
   return rows;
+}
+
+const PAGE = 50;
+
+/** Everyone who chose to be listed, a page at a time, narrowed by what's typed.
+ *  Only what tells people apart: progress needs a friendship or a group. */
+export async function people(me: string, q: unknown, skip: unknown): Promise<PeoplePage> {
+  const text = cleanText(typeof q === "string" ? q.normalize("NFKC") : "", 40).replace(/^@/, "");
+  const offset = Number.isInteger(skip) ? Math.min(Math.max(skip as number, 0), 100_000) : 0;
+  const { rows } = await db.query<Listed>(
+    // A declined request still looks sent to whoever asked, and like nothing to
+    // whoever declined it.
+    `select u.id, s.display_name as name, s.username,
+            case when f.status = 'accepted' then 'friend' when f.requested_by = $1 then 'sent'
+                 when f.status = 'pending' then 'received' end as link
+     from user_settings s join users u on u.id = s.user_id
+     left join friendships f on f.user_a = least(u.id, $1::uuid) and f.user_b = greatest(u.id, $1::uuid)
+     where s.findable and s.display_name is not null and u.id <> $1
+       and (s.display_name ilike $2 or s.username ilike $2)
+     order by lower(s.display_name), u.id limit ${PAGE + 1} offset $3`,
+    [me, `%${text.replace(/[\\%_]/g, "\\$&")}%`, offset]
+  );
+  return { people: rows.slice(0, PAGE), next: rows.length > PAGE ? offset + PAGE : null };
 }
 
 export async function requestFriend(me: string, other: string) {

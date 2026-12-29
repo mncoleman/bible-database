@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { CheckCircle, List, Row, bigButton } from "@/components/simple/ui";
 import { TelegramButton } from "@/components/telegram-button";
 import { Input } from "@/components/ui/input";
+import { usePush } from "@/hooks/use-push";
 import { api } from "@/lib/api";
 import type { TelegramIdentity } from "@/lib/types";
 
@@ -15,6 +16,31 @@ export const clock = (time: string) =>
   new Date(`2000-01-01T${time}`).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 type Change = { notify: boolean } | { reminder: string | null };
+
+/** Notifications from the app itself, on this phone or computer. */
+function ThisDevice() {
+  const { state, ready, busy, turn } = usePush();
+  const can = state === "on" || state === "off";
+  return (
+    <List title="This device">
+      <Row
+        label={busy ? "One moment…" : "Notifications"}
+        note={
+          {
+            on: "Friends, groups and replies",
+            off: "Friends, groups and replies",
+            blocked: "Blocked. Allow them in this device's settings, then reload.",
+            install: "On an iPhone, first add Bible Tracker to the Home Screen: in Safari, tap Share, then Add to Home Screen.",
+            unsupported: "This browser can't show notifications. Try Safari or Chrome.",
+          }[state ?? "off"]
+        }
+        pressed={can ? state === "on" : undefined}
+        onClick={can ? () => ready && !busy && turn(state !== "on") : undefined}
+        trail={can ? <CheckCircle on={state === "on"} /> : null}
+      />
+    </List>
+  );
+}
 
 /** Messages from Bible Bot, and when the day's reading arrives. */
 export function Notifications({ telegram }: { telegram: TelegramIdentity | null }) {
@@ -33,10 +59,18 @@ export function Notifications({ telegram }: { telegram: TelegramIdentity | null 
     onError: (e) => toast.error(e.message),
   });
 
-  if (!telegram) return <TelegramButton href="/api/auth/telegram/start?link=1&next=/settings">Link Telegram</TelegramButton>;
+  if (!telegram) {
+    return (
+      <>
+        <ThisDevice />
+        <TelegramButton href="/api/auth/telegram/start?link=1&next=/settings">Link Telegram</TelegramButton>
+      </>
+    );
+  }
   return (
     <>
-      <List>
+      <ThisDevice />
+      <List title="Telegram">
         <Row
           label="Telegram messages"
           note="Friends, groups and replies"

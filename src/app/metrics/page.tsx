@@ -54,6 +54,8 @@ export default function YouPage() {
 
       <List>
         <Row lead={<Icon name="plan" />} label="Reading plan" value={r.plan ? planTitle(r.plan).replace(/ \(.*/, "") : "None"} href="/plan" />
+        <Row lead={<Icon name="today" />} label="Calendar" href="/calendar" />
+        <Row lead={<Icon name="library" />} label="Charts and pace" href="/metrics/charts" />
         <Row lead={<Icon name="settings" />} label="Settings" href="/settings" />
         {reply && <Row lead={<Icon name="reply" />} label="Your feedback has a reply" href={`/settings/feedback#${reply.name}`} />}
       </List>

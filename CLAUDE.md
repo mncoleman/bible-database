@@ -139,6 +139,7 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 
 - `/plan` works signed out (progress in localStorage, `src/lib/plan/device.ts`) and signed in.
 - A plan chosen signed out is kept (`keepPlan`). After any sign-in, `KeptPlanSync` saves it if they pressed the button for that, and otherwise only offers to, because on a shared device it may be someone else's. It never replaces a saved plan: `/plan` offers to switch. Asking for an account by email also stores it in `account_requests.plan`, and approving saves it, because that email may be opened on another device.
+- Following a plan, changes to its options save by themselves (`useAutoSavePlan`, with Undo). Joining the first one, or switching to one from a link, takes a button.
 - Signed in, `reading_plans` holds one small config row per user. Progress is NOT stored: it is derived from `log_entries` dated on or after the plan's start, and marking a day writes ordinary log entries.
 
 ## Friends and groups
@@ -146,7 +147,7 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 `/friends`, `/groups`, `/groups/[id]`, `/invite#f.<token>` or `#g.<token>`, and cards on Today. No messaging, by design.
 
 - `src/lib/social/store.ts` is the only code that reads one person's data for another. It returns people only through an accepted friendship or a shared group, and must never select an email. A Telegram username is only returned with `show_telegram`; the profile (`PersonDialog`) links it to `t.me`, which is how people message each other.
-- Everyone shares name, plan, percent, on track or not, and last day read. Chapters only with `share_chapters`; search only finds `findable` people. Nothing is shared before someone sets `display_name`.
+- Everyone shares name, plan, percent, on track or not, and the chapters read each day (`share_chapters` is no longer used); the people list on Friends shows only `findable` people, by name and username. Nothing is shared before someone sets `display_name`.
 - One profile per account (name, username, what's shown), set once wherever it's first needed and edited in Settings. Joining never depends on Telegram: many people there have no username.
 - `username` is unique and only for telling people apart; everything is keyed by `users.id`, so it can change. Never fill it from an email or Telegram username.
 - Any account can join the challenge group. A friend request needs the other person to be `findable` or in a group with you.
@@ -160,6 +161,8 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 - **Telegram notifications** (`telegram_notify`, `src/lib/telegram-user.ts`): `tell()` sends what the app shows. Bots can't write first, so turning them on needs Start pressed in Bible Bot; the webhook then gets `/start notifications`. The webhook must be registered with `allowed_updates: ["callback_query","message"]`.
 - **In the group's plan** (`inGroupPlan`) means the whole Bible within the group's dates. Order, reading days and an early finish are each person's choice. They're behind only if they're behind both their own schedule and the group's (`standingOf`), and reading counts from the group's start (`countsFrom`).
 - `telegram_identities.telegram_id` is the sign-in id, different for every app. Bots only know `chat_user_id`; use that to ask about the group chat.
+- **Notifications on a device** (`src/lib/push.ts`, `/api/push`, `use-push.ts`): `tell()` sends to Telegram and to every device in `push_subscriptions`. The keys are made once and kept in `push_keys`; replacing them turns every device off. iPhones only allow this from the Home Screen app. Signing out removes the device, and only addresses of the known push services are accepted.
+- **Synced calendar** (`/api/calendar/<token>.ics`): public by its private address in `calendar_feeds`, and holds only the reading plan.
 - The bell in the header (`getNotices`) is worked out from friendships and memberships; only `notifications_seen_at` is stored.
 - **Chapter buttons** (`ChapterButton`) open on a tap and toggle on a swipe, for Today, Plan and Calendar. Unmarking one chapter of a longer entry saves the rest first, then deletes the original. iPhones have no vibration for web pages, so `src/lib/drag-haptic.ts` lays one invisible Safari switch over all of them; read its notes before changing touch handling, and test on a real iPhone, because simulators don't show the problems.
 - On a plan, a day's goal is the verses in that day's reading (`useDayGoals`). `daily_verse_count_goal` is the average, used without a plan and on Metrics.
@@ -167,7 +170,7 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 
 ## Navigation
 
-`SECTIONS` in `src/lib/nav-order.ts` is the signed-in menu: Read, Plan, Metrics, Groups, Settings. Each opens on its first page, and its pages are tabs under the header. Add a page there and it shows up in the menu, the tabs and the slide order. Signed-out visitors get Resources, Status (`/challenge`) and Plan.
+`SECTIONS` in `src/lib/nav-order.ts` is the signed-in menu: Read, Plan, Metrics, Groups, Settings. Each opens on its first page, and its pages are tabs under the header. Add a page there and it shows up in the menu, the tabs and the slide order. The menu highlights a page as soon as it is tapped and fetches the pages ahead (`nav.tsx`), so a menu page must not carry data in its server render: load it with a hook, or keep the page under `/settings/`, which is never fetched ahead. Signed-out visitors get Resources, Status (`/challenge`) and Plan.
 
 ## Workflows
 

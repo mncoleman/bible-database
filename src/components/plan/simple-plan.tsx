@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { CalendarDialog } from "@/components/plan/calendar-dialog";
 import { DateInput } from "@/components/date-input";
 import { ConfirmButton } from "@/components/social/confirm-button";
 import { BigButton, Bar, CheckCircle, Choice, List, Loading, Page, Row, Sheet, Surface } from "@/components/simple/ui";
 import { useReading } from "@/hooks/use-reading";
-import { useRemoveReadingPlan, useSaveReadingPlan } from "@/hooks/use-reading-plan";
+import { useAutoSavePlan, useRemoveReadingPlan, useSaveReadingPlan } from "@/hooks/use-reading-plan";
 import { download, toCsv, toIcs, toPdf } from "@/lib/plan/export";
 import {
   ALL_BOOKS,
@@ -19,6 +20,7 @@ import {
   ORDERS,
   WEEKDAYS,
   WORDS_PER_MINUTE,
+  buildPlan,
   countsFrom,
   cycleByKey,
   cycleToJoin,
@@ -31,6 +33,7 @@ import {
   inGroupPlan,
   minutesText,
   planTitle,
+  readingStyle,
   rebalance,
   shortDate,
   toHash,
@@ -62,6 +65,7 @@ export function SimplePlan() {
   const r = useReading();
   const save = useSaveReadingPlan();
   const remove = useRemoveReadingPlan();
+  const autoSave = useAutoSavePlan();
   const [part, setPart] = useState<Part | null>(null);
   // A shared link carries its plan after the #.
   const [shared, setShared] = useState<PlanConfig | null>(null);
@@ -119,14 +123,23 @@ export function SimplePlan() {
   const done = r.waiting ? 0 : built.all.filter((x) => r.read.has(x)).length;
   const percent = (done / Math.max(1, built.all.length)) * 100;
   const set = BOOK_SETS.find(([, b]) => same(b, cfg.books));
-  const edit = (patch: Partial<PlanConfig>) => store({ ...cfg, rb: null, ...patch });
+  /** Changes to a plan they're already on save by themselves, with an Undo. */
+  const change = (next: PlanConfig) => {
+    const started = !next.rb && today > countsFrom(next) && r.read.size > 0;
+    const ready = (started && rebalance(next, r.read, today)) || next;
+    if (!buildPlan(ready).days.length) return void toast.error("There are no reading days left. Choose a later finish date.");
+    autoSave(cfg, ready);
+  };
+  const edit = (patch: Partial<PlanConfig>) => change({ ...cfg, rb: null, ...patch });
 
   return (
     <Page title="Reading plan" back={back}>
       <Surface className="space-y-4 p-6">
         <div>
           <h2 className="text-2xl font-bold tracking-tight">{planTitle(cfg).replace(/ \(.*/, "")}</h2>
-          <p className="mt-1 text-muted-foreground">{r.waiting ? `${shortDate(cfg.start)} to ${shortDate(cfg.end, true)}` : `Ends ${shortDate(cfg.end, true)}`}</p>
+          {inGroupPlan(cfg) && cfg.end >= today && <p className="mt-1 font-medium text-success-text">You&apos;re in this plan</p>}
+          <p className="mt-1 text-muted-foreground">{readingStyle(cfg)}</p>
+          <p className="text-muted-foreground">{r.waiting ? `${shortDate(cfg.start)} to ${shortDate(cfg.end, true)}` : `Ends ${shortDate(cfg.end, true)}`}</p>
         </div>
         <Bar percent={percent} label="Plan progress" />
         <p className="text-sm text-muted-foreground">{Math.floor(percent)}% read</p>
@@ -144,6 +157,7 @@ export function SimplePlan() {
           {upcoming.map((d) => (
             <Row key={d.d} label={dayText(d) || "Catch-up day"} note={`${d.d === today ? "Today" : `${WEEKDAYS[dateOf(d.d).w].slice(0, 3)}, ${shortDate(d.d)}`}${d.words ? ` · ${minutesText(d.words)}` : ""}`} />
           ))}
+          <Row label="See every day" href="/plan/days" />
         </List>
       )}
 
@@ -164,10 +178,10 @@ export function SimplePlan() {
       </div>
 
       <Sheet open={part === "length"} onClose={() => setPart(null)} title="Length">
-        <LengthChoice today={today} cfg={cfg} busy={save.isPending} read={r.read} onSave={store} />
+        <LengthChoice today={today} cfg={cfg} busy={false} read={r.read} onSave={change} />
       </Sheet>
       {(part === "order" || part === "days" || part === "books") && (
-        <EditSheet part={part} cfg={cfg} busy={save.isPending} onClose={() => setPart(null)} onSave={edit} />
+        <EditSheet part={part} cfg={cfg} onClose={() => setPart(null)} onSave={edit} />
       )}
       <Sheet open={part === "share"} onClose={() => setPart(null)} title="Share or save">
         <List>
@@ -184,7 +198,9 @@ export function SimplePlan() {
               }
             }}
           />
-          <Row label="Add to calendar" trail={null} onClick={() => download("bible-reading-plan.ics", "text/calendar", toIcs(cfg, built))} />
+          <li className="px-5 py-3.5">
+            <CalendarDialog onDownload={() => download("bible-reading-plan.ics", "text/calendar", toIcs(cfg.k, built))} />
+          </li>
           <Row
             label="PDF"
             trail={null}
@@ -206,8 +222,8 @@ export function SimplePlan() {
 
 /** Short enough to sit on one line. */
 const ORDER_NAMES: Record<Order, string> = {
-  bible: "Bible order",
-  chrono: "In time order",
+  bible: "Straight through",
+  chrono: "Chronological",
   nt: "New first",
   both: "Old and New",
   three: "Three a day",
@@ -250,14 +266,17 @@ function LengthChoice({
     return `${Math.max(1, Math.round(words / (finish - Math.max(start, today) + 1) / WORDS_PER_MINUTE))} min a day`;
   };
   const finish = fromIso(end);
-  const changed = picked !== (group?.key ?? "own") || (picked === "own" && finish !== cfg?.end);
   const valid = finish !== null && finish > today && finish - today < MAX_PLAN_DAYS;
+
+  const own = (day: number): PlanConfig => {
+    const start = cfg && !group && cfg.start <= today && day - cfg.start < MAX_PLAN_DAYS ? cfg.start : today;
+    return { ...(cfg ?? defaultConfig(today)), books, start, end: day, rb: null };
+  };
 
   const submit = () => {
     if (picked === "own") {
       if (!valid) return void toast.error("Choose a later finish date, up to three years out.");
-      const start = cfg && !group && cfg.start <= today && finish! - cfg.start < MAX_PLAN_DAYS ? cfg.start : today;
-      return onSave({ ...(cfg ?? defaultConfig(today)), books, start, end: finish!, rb: null });
+      return onSave(own(finish!));
     }
     onSave({ ...freshConfig(cycleByKey(picked)!), ...keep });
   };
@@ -271,7 +290,10 @@ function LengthChoice({
             on={picked === c.key}
             label={c.plan.name}
             note={`${c.start > today ? `Starts ${shortDate(c.start)}` : `Ends ${shortDate(c.end)}`} · ${perDay(c.start, c.end, true)}`}
-            onClick={() => setPicked(c.key)}
+            onClick={() => {
+              setPicked(c.key);
+              if (cfg && c.key !== group?.key) onSave({ ...freshConfig(c), ...keep });
+            }}
           />
         ))}
       </List>
@@ -280,13 +302,22 @@ function LengthChoice({
         {picked === "own" && (
           <li className="px-4 py-4">
             <label htmlFor="finish" className="sr-only">Finish date</label>
-            <DateInput id="finish" value={end} min={toIso(today + 1)} onChange={setEnd} />
+            <DateInput
+              id="finish"
+              value={end}
+              min={toIso(today + 1)}
+              onChange={(v) => {
+                setEnd(v);
+                const day = fromIso(v);
+                if (cfg && day !== null && day > today && day - today < MAX_PLAN_DAYS) onSave(own(day));
+              }}
+            />
           </li>
         )}
       </List>
-      {(cfg ? changed : picked) && (
+      {!cfg && picked && (
         <SaveBar>
-          <BigButton disabled={busy} onClick={submit}>{busy ? "Saving…" : cfg ? "Save changes" : "Start this plan"}</BigButton>
+          <BigButton disabled={busy} onClick={submit}>{busy ? "Saving…" : "Start this plan"}</BigButton>
         </SaveBar>
       )}
     </div>
@@ -295,29 +326,29 @@ function LengthChoice({
 
 type Draft = Pick<PlanConfig, "order" | "days" | "books" | "psalm" | "proverb">;
 
-/** Picks are only a draft. Save shows up once something is different. */
+/** Each pick is saved as it's made. */
 function EditSheet({
   part,
   cfg,
-  busy,
   onClose,
   onSave,
 }: {
   part: "order" | "days" | "books";
   cfg: PlanConfig;
-  busy: boolean;
   onClose: () => void;
   onSave: (d: Draft) => void;
 }) {
-  const saved: Draft = { order: cfg.order, days: cfg.days, books: cfg.books, psalm: cfg.psalm, proverb: cfg.proverb };
-  const [d, setD] = useState(saved);
-  const set = (patch: Partial<Draft>) => setD({ ...d, ...patch });
+  const d: Draft = { order: cfg.order, days: cfg.days, books: cfg.books, psalm: cfg.psalm, proverb: cfg.proverb };
+  const set = (patch: Partial<Draft>) => {
+    if (patch.days && !patch.days.length) return void toast.message("Keep at least one day.");
+    onSave({ ...d, ...patch });
+  };
   return (
     <Sheet open onClose={onClose} title={{ order: "Order", days: "Days", books: "Books" }[part]}>
       {part === "order" && (
         <List>
           {(Object.keys(ORDERS) as Order[]).map((o) => (
-            <Choice key={o} on={d.order === o} label={ORDER_NAMES[o]} note={ORDER_NOTES[o]} onClick={() => set({ order: o })} />
+            <Choice key={o} on={d.order === o} label={ORDERS[o]} note={ORDER_NOTES[o]} onClick={() => set({ order: o })} />
           ))}
         </List>
       )}
@@ -346,11 +377,6 @@ function EditSheet({
             <Row label="A proverb" pressed={d.proverb} trail={<CheckCircle on={d.proverb} />} onClick={() => set({ proverb: !d.proverb })} />
           </List>
         </>
-      )}
-      {!same(d, saved) && (
-        <SaveBar>
-          <BigButton disabled={!d.days.length || busy} onClick={() => onSave(d)}>{busy ? "Saving…" : "Save changes"}</BigButton>
-        </SaveBar>
       )}
     </Sheet>
   );
