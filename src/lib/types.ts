@@ -56,5 +56,7 @@ export type TelegramIdentity = {
   photo_url: string | null;
   /** Notifications from Bible Bot. */
   notify: boolean;
+  /** When the daily reading arrives, "HH:MM" in their time. Null for never. */
+  reminder: string | null;
   created_at: string;
 };

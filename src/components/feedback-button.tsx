@@ -19,7 +19,8 @@ import {
 import { api } from "@/lib/api";
 import { FEEDBACK_KINDS, FEEDBACK_MAX, PICKABLE_KINDS, type FeedbackKind } from "@/lib/feedback-kinds";
 
-export function FeedbackButton() {
+/** With a trigger, that opens it. Without one, the usual icon button does. */
+export function FeedbackButton({ trigger }: { trigger?: React.ReactNode }) {
   const page = usePathname();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<FeedbackKind>("general");
@@ -44,9 +45,11 @@ export function FeedbackButton() {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Send feedback">
-          <MessageSquarePlus className="h-4 w-4" />
-        </Button>
+        {trigger ?? (
+          <Button variant="ghost" size="icon" aria-label="Send feedback">
+            <MessageSquarePlus className="h-4 w-4" />
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

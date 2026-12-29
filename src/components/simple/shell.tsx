@@ -1,0 +1,117 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ChevronLeft } from "lucide-react";
+import { Brand, Icon, type IconName } from "@/components/simple/icons";
+import { Nav, PUBLIC } from "@/components/nav";
+import { useMe } from "@/hooks/use-me";
+import { useLive } from "@/hooks/use-live";
+import { useNotices } from "@/hooks/use-social";
+import { cn } from "@/lib/utils";
+
+const TABS: { href: string; label: string; icon: IconName; also: string[] }[] = [
+  { href: "/today", label: "Today", icon: "today", also: [] },
+  { href: "/books", label: "Bible", icon: "bible", also: ["/read"] },
+  { href: "/groups", label: "Friends", icon: "friends", also: ["/friends", "/invite"] },
+  { href: "/metrics", label: "You", icon: "you", also: ["/plan", "/settings", "/resources", "/challenge"] },
+];
+
+const under = (pathname: string, p: string) => pathname === p || pathname.startsWith(`${p}/`);
+
+/** Four places, always in the same spot: a bar on phones, a sidebar on computers. */
+export function Shell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const { data: me } = useMe();
+  const onPublicPage = pathname === "/" || PUBLIC.some((p) => under(pathname, p));
+  const signedIn = me === undefined ? !onPublicPage : !!me;
+  const { data: notices = [] } = useNotices();
+  useLive(!!me);
+  const waiting = notices.some((n) => n.kind === "request");
+  // A chapter has its own bar.
+  const reading = /^\/read\/./.test(pathname);
+
+  // The four main screens carry the name; the ones inside them have a way back.
+  const home = TABS.some((t) => t.href === pathname);
+
+  if (!signedIn) {
+    return (
+      <>
+        <Nav />
+        <main className="container mx-auto max-w-screen-xl px-4 py-6 pb-20 lg:pb-6">{children}</main>
+      </>
+    );
+  }
+
+  const links = TABS.map((t) => {
+    const on = [t.href, ...t.also].some((p) => under(pathname, p));
+    return { ...t, on, dot: t.href === "/groups" && waiting };
+  });
+  const dot = <span className="absolute -top-[3px] -right-[5px] block h-[10px] w-[10px] rounded-full bg-destructive ring-2 ring-card" />;
+
+  return (
+    <>
+      <nav aria-label="Main" className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col gap-1 border-r border-border bg-card px-4 py-7 lg:flex print:hidden">
+        <Link href="/today" className="mb-6 flex items-center gap-2.5 px-3 text-lg font-semibold tracking-tight">
+          <Brand className="h-9 w-9" />
+          Bible Tracker
+        </Link>
+        {links.map((t) => (
+          <Link
+            key={t.href}
+            href={t.href}
+            aria-current={t.on ? "page" : undefined}
+            className={cn("flex h-12 items-center gap-3 rounded-xl px-3 outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50", t.on ? "bg-muted font-semibold" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")}
+          >
+            <span className="relative">
+              <Icon name={t.icon} quiet={!t.on} className="block h-6 w-6" />
+              {t.dot && dot}
+            </span>
+            {t.label}
+          </Link>
+        ))}
+      </nav>
+
+      <main className={cn("px-5 pt-[max(0.5rem,env(safe-area-inset-top))] lg:ml-60 lg:px-10 lg:pt-8", pathname.startsWith("/settings/") && "pt-5", reading ? "pb-32" : "pb-28 lg:pb-16")}>
+        {home && (
+          <Link href="/today" className="mx-auto flex h-14 w-full max-w-xl items-center gap-2 font-semibold tracking-tight lg:hidden">
+            <Brand />
+            Bible Tracker
+          </Link>
+        )}
+        {(pathname === "/resources" || pathname === "/challenge") && (
+          <Link href="/settings" className="-ml-1.5 mb-1 inline-flex h-11 items-center gap-0.5 pr-3">
+            <ChevronLeft className="h-5 w-5" />
+            Settings
+          </Link>
+        )}
+        {children}
+      </main>
+
+      {!reading && (
+        <nav
+          aria-label="Main"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
+        >
+          <div className="mx-auto flex h-17 max-w-xl px-2">
+            {links.map((t) => (
+              <Link
+                key={t.href}
+                href={t.href}
+                aria-current={t.on ? "page" : undefined}
+                className={cn("flex flex-1 flex-col items-center justify-center gap-1 rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", t.on ? "text-foreground" : "text-muted-foreground")}
+              >
+                <span className="relative">
+                  <Icon name={t.icon} quiet={!t.on} className="block h-7 w-7" />
+                  {t.dot && dot}
+                </span>
+                <span className={cn("text-xs leading-none", t.on && "font-semibold")}>{t.label}</span>
+                {t.dot && <span className="sr-only">, friend request waiting</span>}
+              </Link>
+            ))}
+          </div>
+        </nav>
+      )}
+    </>
+  );
+}

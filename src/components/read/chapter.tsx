@@ -1,16 +1,17 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, ChevronRight, } from "lucide-react";
-import { PreferencesLink } from "@/components/read/preferences-link";
+import { ChevronLeft } from "lucide-react";
+import { ReaderBar } from "@/components/read/reader-bar";
 import { ReferencesToggle } from "@/components/read/references-toggle";
 import { RelatedPassages } from "@/components/read/related-passages";
 import { TranslationPicker } from "@/components/read/translation-picker";
 import { VerseTarget } from "@/components/read/verse-target";
+import { BOOK_START } from "@/lib/plan/plan";
 import { getSessionUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
 import { DEVICE_COOKIE } from "@/lib/read/preferences";
-import { formatRef, getBook, neighbors, readHref, type Ref } from "@/lib/read/books";
+import { formatRef, getBook } from "@/lib/read/books";
 import { loadChapter, loadCrossReferences } from "@/lib/read/text";
 import {
   gatewayLinks,
@@ -69,21 +70,6 @@ function Credits({ t }: { t: Translation }) {
   );
 }
 
-function Step({ to, dir, inDialog }: { to: Ref | null; dir: "prev" | "next"; inDialog: boolean }) {
-  if (!to) return <span />;
-  return (
-    <a
-      href={readHref(to)}
-      data-full-page={inDialog ? undefined : ""}
-      className="inline-flex items-center gap-1 py-2 text-sm text-muted-foreground hover:text-foreground"
-    >
-      {dir === "prev" && <ChevronLeft className="h-4 w-4" />}
-      {formatRef(to)}
-      {dir === "next" && <ChevronRight className="h-4 w-4" />}
-    </a>
-  );
-}
-
 /** What a signed-in reader saved, unless this device keeps its own. */
 async function accountTranslation(deviceOnly: boolean) {
   const user = deviceOnly ? null : await getSessionUser();
@@ -95,12 +81,12 @@ async function accountTranslation(deviceOnly: boolean) {
   return getTranslation(rows[0]?.t ?? undefined);
 }
 
-/** One chapter, as a page or inside the reader window. */
-export async function Chapter({ params, searchParams, inDialog = false }: ChapterProps & { inDialog?: boolean }) {
+/** One chapter: the text, and a bar to finish it. */
+export async function Chapter({ params, searchParams }: ChapterProps) {
   const { book, chapter, label } = await resolveChapter(params);
   const { t: asked } = await searchParams;
   const jar = await cookies();
-  const referencesHidden = jar.get(REFERENCES_COOKIE)?.value === "hidden";
+  const referencesHidden = jar.get(REFERENCES_COOKIE)?.value !== "shown";
   const chosen =
     getTranslation(typeof asked === "string" ? asked.toLowerCase() : undefined) ??
     (await accountTranslation(jar.has(DEVICE_COOKIE))) ??
@@ -111,33 +97,29 @@ export async function Chapter({ params, searchParams, inDialog = false }: Chapte
   const t = own ? chosen : KJV;
   const verses = own ?? (await loadChapter(KJV, book, chapter)) ?? [];
   const related = await loadCrossReferences(book);
-  const { prev, next } = neighbors(book, chapter);
 
   return (
     <article
       data-references={referencesHidden ? "hidden" : "shown"}
-      className="group/reader mx-auto max-w-3xl space-y-8 data-[references=hidden]:[&_[data-reference]]:hidden"
+      className="group/reader mx-auto max-w-2xl space-y-8 data-[references=hidden]:[&_[data-reference]]:hidden"
     >
-      <header className="space-y-3 border-b pb-6">
-        {!inDialog && (
-          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-            <Link href="/read" className="hover:text-foreground">Bible</Link>
-            <span aria-hidden>/</span>
-            <Link href={`/read#${book.id}`} className="hover:text-foreground">{book.name}</Link>
-          </nav>
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-3xl font-bold tracking-tight">{label}</h1>
-          <div className="flex items-center gap-1">
-            <ReferencesToggle initiallyHidden={referencesHidden} />
-            <TranslationPicker
-              current={{ id: t.id, short: t.short, name: t.name }}
-              here={TRANSLATIONS.filter((x) => hasBook(x, book)).map(({ id, short, name }) => ({ id, short, name }))}
-              gateway={gatewayLinks(book, chapter)}
-              inDialog={inDialog}
-            />
-          </div>
+      <header className="space-y-3">
+        <div className="sticky top-0 z-30 -mx-5 -mt-2 flex h-14 lg:mt-0 items-center justify-between gap-3 bg-background px-3 lg:mx-0 lg:px-0">
+          <Link
+            href={`/books/${book.index + 1}`}
+            className="inline-flex h-11 min-w-0 items-center gap-0.5 pr-3 text-primary"
+          >
+            <ChevronLeft className="h-5 w-5 shrink-0" />
+            <span className="truncate">{book.name}</span>
+          </Link>
+          <TranslationPicker
+            current={{ id: t.id, short: t.short, name: t.name }}
+            here={TRANSLATIONS.filter((x) => hasBook(x, book)).map(({ id, short, name }) => ({ id, short, name }))}
+            gateway={gatewayLinks(book, chapter)}
+            inDialog={false}
+          />
         </div>
+        <h1 className="pt-2 text-3xl font-bold tracking-tight">{label}</h1>
         {!own && (
           <p className="text-sm text-muted-foreground">
             The {chosen.name} doesn&apos;t have this chapter, so this is the King James Version.
@@ -151,18 +133,17 @@ export async function Chapter({ params, searchParams, inDialog = false }: Chapte
         <VerseTarget book={book.id} chapter={chapter} label={label} count={verses.length} />
       </header>
 
-      <div className="space-y-5 group-data-[references=hidden]/reader:space-y-1">
+      <div className="space-y-5 text-[1.125rem] group-data-[references=hidden]/reader:space-y-0 group-data-[references=hidden]/reader:leading-[1.8]">
         {verses.map((text, i) => (
           <div
             key={i}
-            // The page underneath may show the same verse, and ids must be unique.
-            id={inDialog ? undefined : `v${i + 1}`}
+            id={`v${i + 1}`}
             data-verse={i + 1}
-            className="-mx-3 scroll-mt-20 rounded-lg px-3 py-1 data-selected:bg-sky-500/15 target:bg-sky-500/15"
+            className="scroll-mt-20 rounded-md py-1 group-data-[references=hidden]/reader:inline data-selected:bg-primary/15 target:bg-primary/15"
           >
-            <p className="leading-relaxed">
+            <p className="leading-[1.8] group-data-[references=hidden]/reader:inline">
               <sup className="mr-1.5 text-xs font-semibold text-muted-foreground">{i + 1}</sup>
-              {text ?? <em className="text-muted-foreground">Not a separate verse in this translation.</em>}
+              {text ?? <em className="text-muted-foreground">Not a separate verse in this translation.</em>}{" "}
             </p>
             <div data-reference="">
               <a
@@ -179,12 +160,11 @@ export async function Chapter({ params, searchParams, inDialog = false }: Chapte
         ))}
       </div>
 
-      <nav aria-label="Chapters" className="flex items-center justify-between border-t pt-4">
-        <Step to={prev} dir="prev" inDialog={inDialog} />
-        <Step to={next} dir="next" inDialog={inDialog} />
-      </nav>
+      <div className="-ml-4">
+        <ReferencesToggle initiallyHidden={referencesHidden} />
+      </div>
       <Credits t={t} />
-      {!inDialog && <PreferencesLink />}
+      <ReaderBar at={BOOK_START[book.index] + chapter - 1} />
     </article>
   );
 }

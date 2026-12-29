@@ -6,13 +6,8 @@ import { LoadError } from "@/components/load-error";
 import { KeptPlanSync } from "@/components/plan/kept-plan";
 import { AccountSync } from "@/components/account-sync";
 import { MiniAppSignIn } from "@/components/mini-app-sign-in";
-import { Guide } from "@/components/guide";
-import { Nav } from "@/components/nav";
+import { Shell } from "@/components/simple/shell";
 import { Toaster } from "@/components/ui/sonner";
-import { CustomColorProvider } from "@/components/custom-color-provider";
-import { BeamsBackground } from "@/components/beams-background";
-import { ReaderLinks } from "@/components/read/reader-links";
-import { PageTransition } from "@/components/page-transition";
 import { PlansProvider } from "@/components/plans-provider";
 import { loadPlans } from "@/lib/plan/store";
 
@@ -47,11 +42,12 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+    { media: "(prefers-color-scheme: light)", color: "#f4f5f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e1116" },
   ],
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 // The plans can change at any time, so no page is built ahead with old ones.
@@ -59,11 +55,7 @@ export const dynamic = "force-dynamic";
 
 export default async function RootLayout({
   children,
-  modal,
-}: Readonly<{
-  children: React.ReactNode;
-  modal: React.ReactNode;
-}>) {
+}: Readonly<{ children: React.ReactNode }>) {
   const plans = await loadPlans().catch((e: Error) => {
     console.error("[plans] load failed", e.message);
     return null;
@@ -79,20 +71,14 @@ export default async function RootLayout({
         >
           <QueryProvider>
             <PlansProvider plans={plans}>
-            <CustomColorProvider />
-            <BeamsBackground />
-            <Nav />
-            <main className="container max-w-screen-xl mx-auto px-4 py-6 pb-20 lg:pb-6">
+            <Shell>
               <LoadError />
-              <PageTransition>{children}</PageTransition>
-            </main>
-            <ReaderLinks />
-            {modal}
+              {children}
+            </Shell>
             <MiniAppSignIn />
             <AccountSync />
             <KeptPlanSync />
-            <Guide />
-            <Toaster duration={2000} />
+            <Toaster duration={2000} position="top-center" />
             </PlansProvider>
           </QueryProvider>
         </ThemeProvider>

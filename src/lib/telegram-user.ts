@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { siteOrigin } from "@/lib/site";
+import { announce } from "@/lib/live";
 import { botCall, escapeHtml } from "@/lib/telegram-bot";
 
 /** Bible Bot can only write to people who pressed Start and haven't blocked it. */
@@ -16,24 +17,29 @@ const send = (chat: string, text: string, button?: { text: string; path: string 
     ...(button && { reply_markup: { inline_keyboard: [[{ text: button.text, url: `${siteOrigin()}${button.path}` }]] } }),
   });
 
-/** Sends a notification, if they turned them on. Runs in the background and
- *  never fails the thing that caused it. `text` is plain, not HTML. */
+/** Sends a notification: to the app if it's open, and to Telegram if they turned
+ *  that on. Runs in the background and never fails the thing that caused it.
+ *  `text` is plain, not HTML. */
 export function tell(userId: string, text: string, button: { text: string; path: string }) {
-  void (async () => {
-    const { rows } = await db.query<{ chat: string }>(
-      `select t.chat_user_id as chat from telegram_identities t join user_settings s on s.user_id = t.user_id
-       where t.user_id = $1 and s.telegram_notify and t.chat_user_id is not null`,
-      [userId]
-    );
-    if (!rows[0]) return;
-    try {
-      await send(rows[0].chat, escapeHtml(text), button);
-    } catch (e) {
-      if (!cantWrite(e)) throw e;
-      // They blocked the bot, so the switch in Settings should say off.
-      await db.query("update user_settings set telegram_notify = false where user_id = $1", [userId]);
-    }
-  })().catch((e) => console.error("[telegram notify]", e instanceof Error ? e.message : e));
+  announce(userId);
+  void message(userId, text, button).catch((e) => console.error("[telegram notify]", e instanceof Error ? e.message : e));
+}
+
+/** Writes to them through Bible Bot, if they turned that on. */
+export async function message(userId: string, text: string, button: { text: string; path: string }) {
+  const { rows } = await db.query<{ chat: string }>(
+    `select t.chat_user_id as chat from telegram_identities t join user_settings s on s.user_id = t.user_id
+     where t.user_id = $1 and s.telegram_notify and t.chat_user_id is not null`,
+    [userId]
+  );
+  if (!rows[0]) return;
+  try {
+    await send(rows[0].chat, escapeHtml(text), button);
+  } catch (e) {
+    if (!cantWrite(e)) throw e;
+    // They blocked the bot, so the switch in Settings should say off.
+    await db.query("update user_settings set telegram_notify = false where user_id = $1", [userId]);
+  }
 }
 
 let botName: string | null = null;
@@ -73,16 +79,16 @@ export async function answerBotChat(from: { id: number; username?: string }, tex
     "update telegram_identities set telegram_username = $2 where chat_user_id = $1 returning user_id",
     [chat, from.username ?? null]
   );
-  const settings = { text: "Open Settings", path: "/settings" };
+  const settings = { text: "Open Settings", path: "/settings#notifications" };
   if (!rows[0]) {
-    await send(chat, "This Telegram account isn't linked to Bible Tracker yet. Link it in Settings, under Account.", settings);
+    await send(chat, "This Telegram account isn't linked to Bible Tracker yet. Link it in Settings, under Notifications.", settings);
   } else if (command[1] === "stop") {
     await setNotify(rows[0].user_id, false);
-    await send(chat, "Notifications are off. You can turn them back on in Settings, under Account.", settings);
+    await send(chat, "Notifications are off. You can turn them back on in Settings, under Notifications.", settings);
   } else if (command[2] === "notifications") {
     await turnOnNotifications(rows[0].user_id);
   } else {
-    await send(chat, "This bot sends Bible Tracker notifications. Turn them on in Settings, under Account.", settings);
+    await send(chat, "This bot sends Bible Tracker notifications. Turn them on in Settings, under Notifications.", settings);
   }
 }
 

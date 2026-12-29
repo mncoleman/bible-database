@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
 import { dateOf, fromIso, toIso } from "@/lib/plan/plan";
 import { loadPlans } from "@/lib/plan/store";
+import { sendReminders } from "@/lib/reminders";
 import {
   botCall,
   escapeHtml,
@@ -212,6 +213,11 @@ export function startScheduler() {
       await tick();
     } catch (e) {
       console.error("[workflow] tick failed", e instanceof Error ? e.message : e);
+    }
+    try {
+      await sendReminders();
+    } catch (e) {
+      console.error("[reminders]", e instanceof Error ? e.message : e);
     } finally {
       busy = false;
     }

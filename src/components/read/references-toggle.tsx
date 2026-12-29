@@ -9,7 +9,7 @@ const subscribe = (fn: () => void) => {
   window.addEventListener(CHANGED, fn);
   return () => window.removeEventListener(CHANGED, fn);
 };
-const isHidden = () => document.cookie.split("; ").includes(`${REFERENCES_COOKIE}=hidden`);
+const isHidden = () => !document.cookie.split("; ").includes(`${REFERENCES_COOKIE}=shown`);
 
 /** Shows or hides everything marked data-reference in the chapter. */
 export function ReferencesToggle({ initiallyHidden }: { initiallyHidden: boolean }) {
@@ -29,7 +29,7 @@ export function ReferencesToggle({ initiallyHidden }: { initiallyHidden: boolean
         window.dispatchEvent(new Event(CHANGED));
       }}
     >
-      {hidden ? "Show references" : "Hide references"}
+      {hidden ? "Show related passages" : "Hide related passages"}
     </Button>
   );
 }

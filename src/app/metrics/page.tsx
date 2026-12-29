@@ -1,478 +1,189 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import {
-  addDays,
-  differenceInCalendarDays,
-  format,
-  parseISO,
-  eachDayOfInterval,
-  startOfWeek,
-  subDays,
-} from "date-fns";
-import {
-  AreaChart,
-  Area,
-  LineChart,
-  Line,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ReferenceLine,
-  ResponsiveContainer,
-} from "recharts";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useLogEntries, useFilteredLogEntries } from "@/hooks/use-log-entries";
-import { useDateVerseCounts, useDateChapterCounts } from "@/hooks/use-date-verse-counts";
-import { useUserSettings } from "@/hooks/use-user-settings";
-import { useTodayString } from "@/hooks/use-today";
-import { count } from "@/lib/plan/plan";
-import { ProgressBar } from "@/components/bible/progress-bar";
-import { SegmentBar } from "@/components/bible/segment-bar";
-import Bible, { type VerseRange } from "@/lib/bible/bible";
+import { useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-react";
+import { Icon } from "@/components/simple/icons";
+import { toast } from "sonner";
+import { LogEntryForm } from "@/components/forms/log-entry-form";
+import { BigButton, List, Loading, Page, Row, Sheet, Surface } from "@/components/simple/ui";
+import { Night } from "@/components/simple/night";
+import { useCreateLogEntry, useDeleteLogEntry, useLogEntries, useUpdateLogEntry } from "@/hooks/use-log-entries";
+import { useReading } from "@/hooks/use-reading";
+import { useNotices } from "@/hooks/use-social";
+import Bible from "@/lib/bible/bible";
+import { CHAPTERS, MONTHS, WEEKDAYS, count, dateOf, dayNumber, planTitle, shortDate, toIso } from "@/lib/plan/plan";
+import type { LogEntry } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
-type YAxisUnit = "verses" | "chapters";
+/** Days in a row up to today. Today only counts once something is logged. */
+function streakOf(days: ReadonlySet<string>, today: number) {
+  let n = 0;
+  for (let d = days.has(toIso(today)) ? today : today - 1; days.has(toIso(d)); d--) n++;
+  return n;
+}
 
-function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
+export default function YouPage() {
+  const r = useReading();
+  const { data: entries } = useLogEntries();
+  const { data: notices = [] } = useNotices();
+  const reply = notices.find((n) => n.kind === "reply" && n.isNew);
+  const days = useMemo(() => new Set(entries?.map((e) => e.date)), [entries]);
+  const [open, setOpen] = useState<number | null>(null);
+
+  if (r.loading || r.today === null) return <Page title="You"><Loading /></Page>;
+  const percent = (r.read.size / CHAPTERS.length) * 100;
+  const streak = streakOf(days, r.today);
+
   return (
-    <Card className="justify-center gap-0 py-4">
-      <CardContent className="px-4">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="text-2xl font-semibold tabular-nums">{value}</p>
-        {note && <p className="text-xs text-muted-foreground">{note}</p>}
-      </CardContent>
-    </Card>
+    <Page title="You">
+      <Night className="flex items-center gap-6 p-6">
+        <BigRing percent={percent} />
+        <dl className="min-w-0 space-y-4">
+          <div className="flex flex-col-reverse">
+            <dt className="text-sm text-white/75">Streak</dt>
+            <dd className="whitespace-nowrap text-2xl font-bold tabular-nums">{count(streak, "day")}</dd>
+          </div>
+          <div className="flex flex-col-reverse">
+            <dt className="text-sm text-white/75">{r.plan ? "Plan ends" : "Chapters read"}</dt>
+            <dd className="whitespace-nowrap text-2xl font-bold tabular-nums">{r.plan ? shortDate(r.plan.end) : r.read.size.toLocaleString()}</dd>
+          </div>
+        </dl>
+      </Night>
+
+      <Month today={r.today} days={days} onOpen={setOpen} />
+
+      <List>
+        <Row lead={<Icon name="plan" />} label="Reading plan" value={r.plan ? planTitle(r.plan).replace(/ \(.*/, "") : "None"} href="/plan" />
+        <Row lead={<Icon name="settings" />} label="Settings" href="/settings" />
+        {reply && <Row lead={<Icon name="reply" />} label="Your feedback has a reply" href={`/settings/feedback#${reply.name}`} />}
+      </List>
+
+      {open !== null && <Day at={open} today={r.today} entries={entries ?? []} onClose={() => setOpen(null)} />}
+    </Page>
   );
 }
 
-function ChartCard({
-  title,
-  note,
-  empty,
-  children,
-}: {
-  title: string;
-  note: string;
-  empty: boolean;
-  children: React.ReactElement;
-}) {
+/** How much of the whole Bible they've read. */
+function BigRing({ percent }: { percent: number }) {
+  const around = 2 * Math.PI * 52;
   return (
-    <Card className="min-w-0">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-base">{title}</CardTitle>
-        <p className="text-xs text-muted-foreground">{note}</p>
-      </CardHeader>
-      <CardContent>
-        {empty ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">No reading data yet.</p>
-        ) : (
-          <ResponsiveContainer width="100%" height={240}>
-            {children}
-          </ResponsiveContainer>
+    <div className="relative h-36 w-36 shrink-0" role="img" aria-label={`${Math.floor(percent)}% of the Bible read`}>
+      <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
+        <circle cx="60" cy="60" r="52" fill="none" strokeWidth="10" stroke="white" strokeOpacity=".16" />
+        {percent > 0 && (
+          <circle cx="60" cy="60" r="52" fill="none" strokeWidth="10" strokeLinecap="round" stroke="#fdfbf6" strokeDasharray={`${(Math.max(percent, 1) / 100) * around} ${around}`} />
         )}
-      </CardContent>
-    </Card>
+      </svg>
+      <span className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-3xl leading-none font-bold tabular-nums">{percent > 0 && percent < 1 ? "<1" : Math.floor(percent)}%</span>
+        <span className="mt-1.5 text-xs text-white/75">of the Bible</span>
+      </span>
+    </div>
   );
 }
 
-export default function MetricsPage() {
-  const { data: settings, isPending: settingsPending } = useUserSettings();
-  const { data: allEntries = [], isLoading } = useLogEntries();
-  const { data: filteredEntries = [] } = useFilteredLogEntries(settings?.look_back_date);
-  const today = useTodayString();
-
-  const lookBackDate = settings?.look_back_date || null;
-  const [viewMode, setViewMode] = useState<"lookback" | "all">("lookback");
-  const [yAxisUnit, setYAxisUnit] = useState<YAxisUnit>("verses");
-
-  const entries = viewMode === "lookback" && lookBackDate ? filteredEntries : allEntries;
-  const verseCounts = useDateVerseCounts(entries);
-  const chapterCounts = useDateChapterCounts(entries);
-  const activeCounts = yAxisUnit === "verses" ? verseCounts : chapterCounts;
-  const unitLabel = yAxisUnit === "verses" ? "verses" : "chapters";
-
-  const dailyGoal = settings?.daily_verse_count_goal ?? 86;
-
-  // Sorted dates with reading
-  const sortedDates = useMemo(
-    () => Object.keys(activeCounts).sort(),
-    [activeCounts]
-  );
-
-  const dateRange = useMemo(() => {
-    if (sortedDates.length === 0) return [];
-    const start = parseISO(sortedDates[0]);
-    const end = parseISO(today);
-    return eachDayOfInterval({ start, end }).map((d) => format(d, "yyyy-MM-dd"));
-  }, [sortedDates, today]);
-
-  // 1. Daily data
-  const dailyData = useMemo(
-    () =>
-      dateRange.map((date) => ({
-        date,
-        label: format(parseISO(date), "MMM d"),
-        count: activeCounts[date] || 0,
-      })),
-    [dateRange, activeCounts]
-  );
-
-  // 2. Cumulative data
-  const cumulativeData = useMemo(() => {
-    return dailyData.reduce<Array<{ date: string; label: string; count: number; cumulative: number }>>(
-      (acc, d) => {
-        const prev = acc.length > 0 ? acc[acc.length - 1].cumulative : 0;
-        acc.push({ ...d, cumulative: prev + d.count });
-        return acc;
-      },
-      []
-    );
-  }, [dailyData]);
-
-  // 3. Weekly averages
-  const weeklyData = useMemo(() => {
-    if (dateRange.length === 0) return [];
-    const weeks: Record<string, { total: number; days: number }> = {};
-    for (const date of dateRange) {
-      const d = parseISO(date);
-      const weekStart = format(startOfWeek(d, { weekStartsOn: 0 }), "yyyy-MM-dd");
-      if (!weeks[weekStart]) weeks[weekStart] = { total: 0, days: 0 };
-      weeks[weekStart].total += activeCounts[date] || 0;
-      weeks[weekStart].days += 1;
-    }
-    return Object.entries(weeks).map(([week, { total, days }]) => ({
-      week: format(parseISO(week), "MMM d"),
-      average: Math.round(total / days),
-    }));
-  }, [dateRange, activeCounts]);
-
-  // 4. Monthly summaries
-  const monthlyData = useMemo(() => {
-    if (dateRange.length === 0) return [];
-    const months: Record<string, number> = {};
-    for (const date of dateRange) {
-      const monthKey = format(parseISO(date), "MMM yyyy");
-      months[monthKey] = (months[monthKey] || 0) + (activeCounts[date] || 0);
-    }
-    return Object.entries(months).map(([month, total]) => ({ month, total }));
-  }, [dateRange, activeCounts]);
-
-  // 5. Reading stats
-  const readingStats = useMemo(() => {
-    if (dateRange.length === 0)
-      return { currentStreak: 0, longestStreak: 0, daysWithReading: 0, totalDays: 0, consistency: 0 };
-
-    let currentStreak = 0;
-    let longestStreak = 0;
-    let streak = 0;
-    let daysWithReading = 0;
-
-    for (let i = dateRange.length - 1; i >= 0; i--) {
-      const hasReading = (activeCounts[dateRange[i]] || 0) > 0;
-      if (hasReading) daysWithReading++;
-    }
-
-    // Calculate streaks going forward
-    for (const date of dateRange) {
-      if ((activeCounts[date] || 0) > 0) {
-        streak++;
-        longestStreak = Math.max(longestStreak, streak);
-      } else {
-        streak = 0;
-      }
-    }
-
-    // Current streak: count backwards from today
-    // Today only counts once something is logged; until then it isn't broken.
-    const last = dateRange.length - 1;
-    for (let i = activeCounts[dateRange[last]] ? last : last - 1; i >= 0; i--) {
-      if ((activeCounts[dateRange[i]] || 0) > 0) {
-        currentStreak++;
-      } else {
-        break;
-      }
-    }
-
-    const totalDays = dateRange.length;
-    const consistency = totalDays > 0 ? Math.round((daysWithReading / totalDays) * 100) : 0;
-
-    return { currentStreak, longestStreak, daysWithReading, totalDays, consistency };
-  }, [dateRange, activeCounts]);
-
-  const ranges: VerseRange[] = useMemo(
-    () => entries.map((e) => ({ startVerseId: e.start_verse_id, endVerseId: e.end_verse_id })),
-    [entries]
-  );
-
-  const completion = useMemo(() => {
-    const books = Bible.getBooks().map((b) => ({
-      newTestament: b.newTestament,
-      total: Bible.getBookVerseCount(b.bibleOrder),
-      read: Bible.countUniqueBookRangeVerses(b.bibleOrder, ranges),
-    }));
-    const sum = (list: typeof books) => ({
-      read: list.reduce((n, b) => n + b.read, 0),
-      total: list.reduce((n, b) => n + b.total, 0),
-    });
-    return {
-      all: sum(books),
-      old: sum(books.filter((b) => !b.newTestament)),
-      new: sum(books.filter((b) => b.newTestament)),
-      booksDone: books.filter((b) => b.read >= b.total).length,
-      segments: Bible.generateBibleSegments(ranges),
-    };
-  }, [ranges]);
-  const left = completion.all.total - completion.all.read;
-
-  // Every window includes today.
-  const versesSince = (from: string) =>
-    Object.entries(verseCounts).reduce((n, [d, v]) => (d >= from && d <= today ? n + v : n), 0);
-  const daysAgo = (n: number) => format(subDays(parseISO(today), n), "yyyy-MM-dd");
-  const daysSinceStart = lookBackDate
-    ? differenceInCalendarDays(parseISO(today), parseISO(lookBackDate)) + 1
-    : 0;
-  const pace = [
-    ...(lookBackDate && daysSinceStart > 0
-      ? [{ label: `Since ${format(parseISO(lookBackDate), "MMM d")}`, from: lookBackDate, days: daysSinceStart }]
-      : []),
-    { label: "Last 30 days", from: daysAgo(29), days: 30 },
-    { label: "Last 7 days", from: daysAgo(6), days: 7 },
-    { label: "Today", from: today, days: 1 },
-  ].map(({ label, from, days }) => {
-    const perDay = Math.round(versesSince(from) / days);
-    const toGo = perDay > 0 ? Math.ceil(left / perDay) : null;
-    return {
-      label,
-      perDay,
-      toGo,
-      finish: toGo === null ? null : format(addDays(parseISO(today), toGo), "MMM d, yyyy"),
-    };
-  });
-
-  const chartKey = `${viewMode}-${yAxisUnit}`;
-  const chartColor = "hsl(var(--primary))";
-  const mutedColor = "hsl(var(--muted-foreground))";
-  const goalColor = "hsl(var(--chart-1))";
-
-  if (isLoading || settingsPending) {
-    return (
-      <div>
-        <h1 className="text-2xl font-bold mb-6">Metrics</h1>
-        <p className="text-muted-foreground text-sm">Loading...</p>
-      </div>
-    );
-  }
-
+function Month({ today, days, onOpen }: { today: number; days: ReadonlySet<string>; onOpen: (d: number) => void }) {
+  const [back, setBack] = useState(0);
+  const now = dateOf(today);
+  const first = dayNumber(now.y, now.m - back, 1);
+  const { y, m, w } = dateOf(first);
+  const length = dayNumber(y, m + 1, 1) - first;
+  const arrow = "flex h-11 w-11 items-center justify-center rounded-full text-primary outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-25";
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Metrics</h1>
-        <div className="flex flex-wrap gap-3">
-          {lookBackDate && (
-            <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as "lookback" | "all")}>
-              <TabsList>
-                <TabsTrigger value="lookback">
-                  Since {format(parseISO(lookBackDate), "MMM d, yyyy")}
-                </TabsTrigger>
-                <TabsTrigger value="all">
-                  All time
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-          )}
+    <Surface className="px-4 pt-4 pb-5">
+      <div className="mb-2 flex items-center justify-between">
+        <h2 className="pl-2 font-semibold">{MONTHS[m]} {y}</h2>
+        <div className="flex">
+          <button type="button" aria-label="Previous month" className={arrow} onClick={() => setBack(back + 1)}><ChevronLeft className="h-5 w-5" /></button>
+          <button type="button" aria-label="Next month" className={arrow} disabled={!back} onClick={() => setBack(back - 1)}><ChevronRight className="h-5 w-5" /></button>
         </div>
       </div>
-
-      <Card data-guide="progress">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base">Bible completion</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="grid gap-x-8 gap-y-4 lg:grid-cols-3">
-            <ProgressBar label="Overall" current={completion.all.read} total={completion.all.total} />
-            <ProgressBar label="Old Testament" current={completion.old.read} total={completion.old.total} />
-            <ProgressBar label="New Testament" current={completion.new.read} total={completion.new.total} />
-          </div>
-          <div className="space-y-2">
-            <div className="flex justify-between text-sm text-muted-foreground">
-              <span>Genesis</span>
-              <span>Revelation</span>
-            </div>
-            <SegmentBar segments={completion.segments} height="h-4" />
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-          <Stat label="Current streak" value={count(readingStats.currentStreak, "day")} />
-          <Stat label="Longest streak" value={count(readingStats.longestStreak, "day")} />
-          <Stat
-            label="Days read"
-            value={`${readingStats.consistency}%`}
-            note={`${readingStats.daysWithReading} of ${readingStats.totalDays} days`}
-          />
-          <Stat label="Books finished" value={`${completion.booksDone} of 66`} />
-          <Stat label="Verses left" value={left.toLocaleString()} />
-          <Stat
-            label="Verses logged"
-            value={Object.values(verseCounts).reduce((n, v) => n + v, 0).toLocaleString()}
-            note={`${entries.length.toLocaleString()} ${entries.length === 1 ? "entry" : "entries"}, rereading included`}
-          />
-        </div>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Pace</CardTitle>
-            <p className="text-xs text-muted-foreground">When you&apos;d finish the Bible at each rate</p>
-          </CardHeader>
-          <CardContent>
-            <table className="w-full text-xs tabular-nums sm:text-sm">
-              <thead>
-                <tr className="text-left text-xs text-muted-foreground">
-                  <th className="pb-2 font-normal" />
-                  <th className="pb-2 text-right font-normal">Verses a day</th>
-                  <th className="pb-2 text-right font-normal">Days to go</th>
-                  <th className="pb-2 text-right font-normal">Finish</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {pace.map((p) => (
-                  <tr key={p.label}>
-                    <th scope="row" className="py-2 text-left font-normal whitespace-nowrap text-muted-foreground">{p.label}</th>
-                    <td className="py-2 text-right font-medium">{p.perDay.toLocaleString()}</td>
-                    <td className="py-2 text-right font-medium">{p.toGo?.toLocaleString() ?? "—"}</td>
-                    <td className="py-2 pl-3 text-right font-medium whitespace-nowrap">{p.finish ?? "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-7 justify-items-center gap-y-1.5">
+        {WEEKDAYS.map((d) => <span key={d} aria-hidden className="pb-1 text-xs text-muted-foreground">{d[0]}</span>)}
+        {Array.from({ length }, (_, i) => {
+          const d = first + i;
+          const on = days.has(toIso(d));
+          return (
+            <button
+              key={d}
+              type="button"
+              style={i ? undefined : { gridColumnStart: w + 1 }}
+              disabled={d > today}
+              onClick={() => onOpen(d)}
+              aria-label={`${shortDate(d)}${on ? ", read" : ""}`}
+              className={cn(
+                "flex h-9 w-9 items-center justify-center rounded-full text-sm tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:text-muted-foreground/50",
+                on ? "bg-primary font-semibold text-primary-foreground" : "enabled:hover:bg-muted",
+                d === today && !on && "ring-2 ring-inset ring-primary font-semibold"
+              )}
+            >
+              {i + 1}
+            </button>
+          );
+        })}
       </div>
+    </Surface>
+  );
+}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-        <h2 className="text-lg font-semibold">Reading over time</h2>
-        <Tabs value={yAxisUnit} onValueChange={(v) => setYAxisUnit(v as YAxisUnit)}>
-          <TabsList>
-            <TabsTrigger value="verses">
-              Verses
-            </TabsTrigger>
-            <TabsTrigger value="chapters">
-              Chapters
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard title="Each day" note={yAxisUnit === "verses" ? `The dashed line is the daily goal, ${dailyGoal} verses` : "Chapters read each day"} empty={dateRange.length === 0}>
-          <AreaChart key={chartKey} data={dailyData}>
-                <CartesianGrid strokeDasharray="3 3" stroke={mutedColor} opacity={0.2} />
-                <XAxis
-                  dataKey="label"
-                  tick={{ fontSize: 11, fill: mutedColor }}
-                  tickLine={false}
-                  interval="preserveStartEnd"
+/** What was read on one day, and a way to add or fix it. */
+function Day({ at, today, entries, onClose }: { at: number; today: number; entries: LogEntry[]; onClose: () => void }) {
+  const create = useCreateLogEntry();
+  const update = useUpdateLogEntry();
+  const remove = useDeleteLogEntry();
+  const [form, setForm] = useState<LogEntry | "new" | null>(null);
+  const date = toIso(at);
+  const list = entries.filter((e) => e.date === date).sort((a, b) => a.start_verse_id - b.start_verse_id);
+  const failed = { onError: (e: Error) => toast.error(e.message) };
+  const icon = "flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40";
+  return (
+    <>
+      <Sheet open={!form} onClose={onClose} title={at === today ? "Today" : shortDate(at, true)}>
+        {list.length ? (
+          <List>
+            {list.map((e) => {
+              const name = Bible.displayVerseRange(e.start_verse_id, e.end_verse_id);
+              const saving = e.id.startsWith("temp-");
+              return (
+                <Row
+                  key={e.id}
+                  label={name}
+                  trail={
+                    <span className="flex shrink-0">
+                      <button type="button" className={icon} disabled={saving} aria-label={`Change ${name}`} onClick={() => setForm(e)}><Pencil className="h-4 w-4" /></button>
+                      <button type="button" className={icon} disabled={saving} aria-label={`Delete ${name}`} onClick={() => {
+                        remove.mutate(e.id, {
+                          ...failed,
+                          onSuccess: () => toast.success(`${name} removed`, {
+                            duration: 6000,
+                            action: { label: "Undo", onClick: () => create.mutate({ date: e.date, start_verse_id: e.start_verse_id, end_verse_id: e.end_verse_id }, failed) },
+                          }),
+                        });
+                      }}><Trash2 className="h-4 w-4" /></button>
+                    </span>
+                  }
                 />
-                <YAxis tick={{ fontSize: 11, fill: mutedColor }} tickLine={false} width={40} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "hsl(var(--card))",
-                    border: "1px solid hsl(var(--border))",
-                    borderRadius: "6px",
-                    fontSize: 12,
-                  }}
-                />
-                {yAxisUnit === "verses" && (
-                  <ReferenceLine y={dailyGoal} stroke={goalColor} strokeDasharray="4 4" label="" />
-                )}
-                <Area
-                  type="monotone"
-                  dataKey="count"
-                  stroke={chartColor}
-                  fill={chartColor}
-                  fillOpacity={0.1}
-                  strokeWidth={1.5}
-                />
-              </AreaChart>
-        </ChartCard>
-        <ChartCard title="Running total" note={`All ${unitLabel} read so far`} empty={dateRange.length === 0}>
-          <LineChart key={chartKey} data={cumulativeData}>
-                <CartesianGrid strokeDasharray="3 3" stroke={mutedColor} opacity={0.2} />
-                <XAxis
-                  dataKey="label"
-                  tick={{ fontSize: 11, fill: mutedColor }}
-                  tickLine={false}
-                  interval="preserveStartEnd"
-                />
-                <YAxis tick={{ fontSize: 11, fill: mutedColor }} tickLine={false} width={50} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "hsl(var(--card))",
-                    border: "1px solid hsl(var(--border))",
-                    borderRadius: "6px",
-                    fontSize: 12,
-                  }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="cumulative"
-                  stroke={chartColor}
-                  strokeWidth={2}
-                  dot={false}
-                />
-              </LineChart>
-        </ChartCard>
-        <ChartCard title="Weekly average" note={`Average ${unitLabel} a day, by week`} empty={dateRange.length === 0}>
-          <BarChart key={chartKey} data={weeklyData}>
-                <CartesianGrid strokeDasharray="3 3" stroke={mutedColor} opacity={0.2} />
-                <XAxis
-                  dataKey="week"
-                  tick={{ fontSize: 11, fill: mutedColor }}
-                  tickLine={false}
-                  interval="preserveStartEnd"
-                />
-                <YAxis tick={{ fontSize: 11, fill: mutedColor }} tickLine={false} width={40} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "hsl(var(--card))",
-                    border: "1px solid hsl(var(--border))",
-                    borderRadius: "6px",
-                    fontSize: 12,
-                  }}
-                />
-                {yAxisUnit === "verses" && (
-                  <ReferenceLine y={dailyGoal} stroke={goalColor} strokeDasharray="4 4" />
-                )}
-                <Bar dataKey="average" fill={chartColor} radius={[3, 3, 0, 0]} />
-              </BarChart>
-        </ChartCard>
-        <ChartCard title="Each month" note={`Total ${unitLabel} a month`} empty={dateRange.length === 0}>
-          <BarChart key={chartKey} data={monthlyData}>
-                <CartesianGrid strokeDasharray="3 3" stroke={mutedColor} opacity={0.2} />
-                <XAxis
-                  dataKey="month"
-                  tick={{ fontSize: 11, fill: mutedColor }}
-                  tickLine={false}
-                  interval="preserveStartEnd"
-                />
-                <YAxis tick={{ fontSize: 11, fill: mutedColor }} tickLine={false} width={50} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "hsl(var(--card))",
-                    border: "1px solid hsl(var(--border))",
-                    borderRadius: "6px",
-                    fontSize: 12,
-                  }}
-                />
-                <Bar dataKey="total" fill={chartColor} radius={[3, 3, 0, 0]} />
-              </BarChart>
-        </ChartCard>
-      </div>
-    </div>
+              );
+            })}
+          </List>
+        ) : (
+          <p className="px-1 text-muted-foreground">Nothing logged.</p>
+        )}
+        <BigButton onClick={() => setForm("new")}>Add reading</BigButton>
+      </Sheet>
+      <LogEntryForm
+        key={form === "new" ? "new" : form?.id}
+        open={!!form}
+        onOpenChange={(o) => !o && setForm(null)}
+        editing={form !== "new" && !!form}
+        hideDate
+        initialValues={form === "new" || !form ? { date, start_verse_id: 0, end_verse_id: 0 } : form}
+        onSubmit={(entry) => {
+          if (form && form !== "new") update.mutate({ id: form.id, ...entry }, failed);
+          else create.mutate(entry, failed);
+          setForm(null);
+        }}
+      />
+    </>
   );
 }

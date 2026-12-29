@@ -1,156 +1,59 @@
 "use client";
 
-import { use, useRef } from "react";
+import { use, useState } from "react";
 import { notFound } from "next/navigation";
-import Link from "next/link";
-import { ArrowLeft, BookOpen, Check, ExternalLink, Plus } from "lucide-react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { SegmentBar } from "@/components/bible/segment-bar";
-import { ProgressBar } from "@/components/bible/progress-bar";
-import { useCreateLogEntry, useDeleteLogEntry, useFilteredLogEntries, useLogEntriesByDate } from "@/hooks/use-log-entries";
-import { useReadingPreferences } from "@/hooks/use-reading-preferences";
-import { useTodayString } from "@/hooks/use-today";
-import { useUserSettings } from "@/hooks/use-user-settings";
-import Bible from "@/lib/bible/bible";
-import type { VerseRange } from "@/lib/bible/bible";
-import { getAppReadingUrl, readingLink } from "@/lib/bible/bible-apps";
+import { ChapterLink } from "@/components/simple/chapter-link";
+import { Loading, Page, TextButton } from "@/components/simple/ui";
+import { useChapterUrl } from "@/hooks/use-chapter-url";
+import { useReading } from "@/hooks/use-reading";
+import { BOOK_START, CHAPTERS, bookName } from "@/lib/plan/plan";
+import { cn } from "@/lib/utils";
 
-export default function BookDetailPage({
-  params,
-}: {
-  params: Promise<{ bookIndex: string }>;
-}) {
-  const { bookIndex: bookIndexStr } = use(params);
-  const bookIndex = parseInt(bookIndexStr);
-  if (isNaN(bookIndex) || bookIndex < 1 || bookIndex > 66) notFound();
-  const { data: settings, isPending: settingsPending } = useUserSettings();
-  const { data: entries = [], isLoading } = useFilteredLogEntries(settings?.look_back_date);
-  const today = useTodayString();
-  const { data: todayEntries = [] } = useLogEntriesByDate(today);
-  const reading = useReadingPreferences();
-  const createEntry = useCreateLogEntry();
-  const deleteEntry = useDeleteLogEntry();
-  // Chapters being saved, so a double tap doesn't log one twice.
-  const saving = useRef(new Set<number>());
-  const save = (chapter: number, change: () => Promise<unknown>) => {
-    if (saving.current.has(chapter)) return;
-    saving.current.add(chapter);
-    change()
-      .catch((error: Error) => toast.error(error.message))
-      .finally(() => saving.current.delete(chapter));
-  };
-
-  const ranges: VerseRange[] = entries.map((e) => ({
-    startVerseId: e.start_verse_id,
-    endVerseId: e.end_verse_id,
-  }));
-
-  const bookName = Bible.getBookName(bookIndex);
-  const chapterCount = Bible.getBookChapterCount(bookIndex);
-  const totalBookVerses = Bible.getBookVerseCount(bookIndex);
-  const readBookVerses = Bible.countUniqueBookRangeVerses(bookIndex, ranges);
-
-  if (isLoading || settingsPending) {
-    return (
-      <div>
-        <h1 className="mb-6 text-2xl font-bold">{bookName}</h1>
-        <p className="text-sm text-muted-foreground">Loading…</p>
-      </div>
-    );
-  }
+export default function BookPage({ params }: { params: Promise<{ bookIndex: string }> }) {
+  const raw = use(params).bookIndex;
+  const b = Number(raw) - 1;
+  if (!/^\d{1,2}$/.test(raw) || b < 0 || b > 65) notFound();
+  const { read, toggleChapter, loading } = useReading();
+  const url = useChapterUrl();
+  const [marking, setMarking] = useState(false);
+  const chapters = Array.from({ length: (BOOK_START[b + 1] ?? CHAPTERS.length) - BOOK_START[b] }, (_, i) => BOOK_START[b] + i);
+  const done = chapters.filter((x) => read.has(x)).length;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Button asChild variant="ghost" size="icon">
-          <Link href="/books" aria-label="All books">
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-        </Button>
-        <h1 className="text-2xl font-bold">{bookName}</h1>
-      </div>
-
-      <ProgressBar
-        label="Book Progress"
-        current={readBookVerses}
-        total={totalBookVerses}
-      />
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {Array.from({ length: chapterCount }, (_, i) => i + 1).map(
-          (chapterIndex) => {
-            const segments = Bible.generateBookChapterSegments(
-              bookIndex,
-              chapterIndex,
-              ranges
+    <Page
+      title={bookName(b)}
+      back={{ href: b >= 39 ? "/books?t=new" : "/books", label: "Bible" }}
+      note={loading ? "\u00a0" : marking ? "Tap the chapters you've read" : `${done} of ${chapters.length} read`}
+      action={<TextButton aria-pressed={marking} onClick={() => setMarking(!marking)}>{marking ? "Done" : "Mark read"}</TextButton>}
+    >
+      {loading ? (
+        <Loading />
+      ) : (
+        <ul className="grid grid-cols-5 gap-2.5 sm:grid-cols-8">
+          {chapters.map((x) => {
+            const on = read.has(x);
+            const look = cn(
+              "flex aspect-square w-full items-center justify-center rounded-xl text-lg font-semibold tabular-nums outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              on ? "bg-primary text-primary-foreground" : "bg-card shadow-(--card-shadow) active:bg-muted",
+              marking && !on && "ring-2 ring-inset ring-primary/35"
             );
-            const chapterVerseCount = Bible.getChapterVerseCount(
-              bookIndex,
-              chapterIndex
-            );
-            const readVerses = Bible.countUniqueBookChapterRangeVerses(
-              bookIndex,
-              chapterIndex,
-              ranges
-            );
-            const pct =
-              chapterVerseCount > 0
-                ? ((readVerses / chapterVerseCount) * 100).toFixed(0)
-                : "0";
-            const start = Bible.makeVerseId(bookIndex, chapterIndex, 1);
-            const end = Bible.makeVerseId(bookIndex, chapterIndex, chapterVerseCount);
-            // Only today's own entry for exactly this chapter can be undone here.
-            const own = todayEntries.find((e) => e.start_verse_id === start && e.end_verse_id === end);
-            const logged = !!own || todayEntries.some((e) => e.start_verse_id <= start && e.end_verse_id >= end);
-            const url = getAppReadingUrl(reading.app, reading.version, bookIndex, chapterIndex);
-
+            const label = `${bookName(b)} ${CHAPTERS[x].c}${on ? ", read" : ""}`;
             return (
-              <Card key={chapterIndex} className="gap-3 p-3">
-                <div className="flex justify-between items-center">
-                  <span className="font-medium text-sm">
-                    Chapter {chapterIndex}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {readVerses}/{chapterVerseCount} ({pct}%)
-                  </span>
-                </div>
-                <SegmentBar segments={segments} />
-                <div className="flex gap-2">
-                  <Button asChild variant="outline" size="sm">
-                    <a {...readingLink(url)} aria-label={`Open ${bookName} ${chapterIndex}`}>
-                      {url.startsWith("/") ? <BookOpen /> : <ExternalLink />}
-                      Open
-                    </a>
-                  </Button>
-                  <Button
-                    variant={logged ? "secondary" : "outline"}
-                    size="sm"
-                    aria-pressed={logged}
-                    aria-label={`Log ${bookName} ${chapterIndex} for today`}
-                    title={own ? "Logged today. Click to undo." : logged ? "Logged today with other chapters" : undefined}
-                    onClick={() => {
-                      if (own) save(chapterIndex, () => deleteEntry.mutateAsync(own.id));
-                      else if (logged)
-                        toast.message("This was logged today with other chapters.", {
-                          description: "You can change it on the Calendar page.",
-                        });
-                      else
-                        save(chapterIndex, () =>
-                          createEntry.mutateAsync({ date: today, start_verse_id: start, end_verse_id: end })
-                        );
-                    }}
-                  >
-                    {logged ? <Check /> : <Plus />}
-                    {logged ? "Logged today" : "Log"}
-                  </Button>
-                </div>
-              </Card>
+              <li key={x}>
+                {marking ? (
+                  <button type="button" aria-pressed={on} aria-label={label} onClick={() => toggleChapter(x)} className={look}>
+                    {CHAPTERS[x].c}
+                  </button>
+                ) : (
+                  <ChapterLink url={url(x)} aria-label={label} className={look}>
+                    {CHAPTERS[x].c}
+                  </ChapterLink>
+                )}
+              </li>
             );
-          }
-        )}
-      </div>
-    </div>
+          })}
+        </ul>
+      )}
+    </Page>
   );
 }

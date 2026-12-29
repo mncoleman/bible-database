@@ -1,424 +1,198 @@
 "use client";
 
-import { Fragment, useState, useEffect, useMemo, useRef, useCallback } from "react";
-import { parseISO, format } from "date-fns";
-import { Plus } from "lucide-react";
-import { DashboardEditor } from "@/components/dashboard-editor";
-import { FriendsCard, GroupsCard } from "@/components/social/today-cards";
-import { dashboardRows, parseDashboard, type CardId } from "@/lib/dashboard";
-import { PlanTodayCard } from "@/components/plan/plan-today-card";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { LogEntryForm } from "@/components/forms/log-entry-form";
-import { LogEntryCard } from "@/components/bible/log-entry-card";
-import { ReadingSuggestions } from "@/components/bible/reading-suggestions";
-import {
-  useFilteredLogEntries,
-  useLogEntries,
-  useLogEntriesByDate,
-  useCreateLogEntry,
-  useUpdateLogEntry,
-  useDeleteLogEntry,
-} from "@/hooks/use-log-entries";
-import { useDayGoals } from "@/hooks/use-day-goals";
-import { useReadingPreferences } from "@/hooks/use-reading-preferences";
-import { useSocial } from "@/hooks/use-social";
-import { useUserSettings } from "@/hooks/use-user-settings";
-import Bible from "@/lib/bible/bible";
-import type { LogEntry } from "@/lib/types";
-import { useTodayString } from "@/hooks/use-today";
-import { useReadingPlan } from "@/hooks/use-reading-plan";
-import { paceFor } from "@/lib/plan/pace";
-import { count, planTitle } from "@/lib/plan/plan";
-import { cn } from "@/lib/utils";
+import Link from "next/link";
 import { toast } from "sonner";
-import { type BibleApp, type BibleVersion } from "@/lib/bible/bible-apps";
+import { ChapterLink } from "@/components/simple/chapter-link";
+import { Book } from "@/components/simple/icons";
+import { Night, nightButton } from "@/components/simple/night";
+import { CheckCircle, List, Row, Shortcuts, Surface } from "@/components/simple/ui";
+import { useChapterUrl } from "@/hooks/use-chapter-url";
+import { useReading } from "@/hooks/use-reading";
+import { useSaveReadingPlan } from "@/hooks/use-reading-plan";
+import { useSocial } from "@/hooks/use-social";
+import {
+  CHAPTERS,
+  MONTHS,
+  WEEKDAYS,
+  count,
+  dateOf,
+  dayRuns,
+  dayText,
+  minutesText,
+  rebalance,
+  runText,
+  shortDate,
+  type PlanDay,
+} from "@/lib/plan/plan";
 
-const versesText = (n: number) => `${n.toLocaleString()} ${n === 1 ? "verse" : "verses"}`;
-
-const longDate = (iso: string) => format(parseISO(iso), "MMM d, yyyy");
-
-const TONES = {
-  good: "text-green-700 dark:text-green-400",
-  bad: "text-red-700 dark:text-red-400",
+const longDate = (n: number) => {
+  const d = dateOf(n);
+  return `${WEEKDAYS[d.w]}, ${MONTHS[d.m]} ${d.d}`;
 };
 
-function PlanRow({ label, value, tone }: { label: string; value: string; tone?: keyof typeof TONES }) {
+/** Home: what to read now, and one button. */
+export default function TodayPage() {
+  const r = useReading();
+  const { data: social, isPending } = useSocial();
+  const name = social?.profile.name?.split(/\s+/)[0];
   return (
-    <div className="flex items-baseline justify-between gap-4 py-2.5 last:pb-0">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className={cn("text-right font-medium tabular-nums", tone && TONES[tone])}>{value}</dd>
+    <div className="mx-auto w-full max-w-xl space-y-6">
+      <header className="mt-3 lg:mt-4">
+        <h1 className="min-h-9 text-3xl font-bold tracking-tight">{isPending ? "" : name ? `Hey ${name}!` : "Hey!"}</h1>
+        <p className="min-h-6 text-muted-foreground">{r.today !== null && longDate(r.today)}</p>
+      </header>
+      {r.loading || r.today === null ? (
+        <div role="status" aria-label="Loading" className="h-96 animate-pulse rounded-[20px] bg-skeleton" />
+      ) : !r.plan || r.over || r.waiting || !r.day ? (
+        <NoPlan r={r} />
+      ) : (
+        <Reading r={r} day={r.day} />
+      )}
+      <Shortcuts
+        items={[
+          { href: "/plan", label: "My plan", icon: "plan" },
+          { href: "/settings#notifications", label: "Reminders", icon: "bell" },
+          { href: "/groups#add", label: "Invite", icon: "invite" },
+        ]}
+      />
     </div>
   );
 }
 
-export default function TodayPage() {
-  const today = useTodayString();
-  const { data: todayEntries = [], isLoading } = useLogEntriesByDate(today);
-  const { data: settings, isPending: settingsPending } = useUserSettings();
-  const reading = useReadingPreferences();
-  const { isLoading: socialLoading } = useSocial();
-  const { data: plan, isPending: planPending } = useReadingPlan();
-  const { data: allEntries = [] } = useFilteredLogEntries(settings?.look_back_date);
-  const { data: everyEntry } = useLogEntries();
-  const createEntry = useCreateLogEntry();
-  const updateEntry = useUpdateLogEntry();
-  const deleteEntry = useDeleteLogEntry();
+type R = ReturnType<typeof useReading>;
 
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingEntry, setEditingEntry] = useState<LogEntry | null>(null);
-  const [prefillValues, setPrefillValues] = useState<{
-    date: string;
-    start_verse_id: number;
-    end_verse_id: number;
-  } | undefined>(undefined);
-
-  const goals = useDayGoals();
-  const dailyGoal = goals.current(today);
-  const todayVerseCount = todayEntries.reduce(
-    (sum, entry) =>
-      sum + Bible.countRangeVerses(entry.start_verse_id, entry.end_verse_id),
-    0
+/** The book, what to read, and the way in. */
+function Hero({ over, title, children }: { over?: string; title: string; children: React.ReactNode }) {
+  return (
+    <Night className="p-6">
+      <div className="flex items-center justify-between gap-5">
+        <div className="min-w-0">
+          {over && <p className="mb-1 text-white/75">{over}</p>}
+          <h2 className="text-[1.75rem] leading-[1.12] font-bold tracking-tight text-balance break-words">{title}</h2>
+        </div>
+        <Book className="-mr-1 h-22 w-22" />
+      </div>
+      <div className="mt-6">{children}</div>
+    </Night>
   );
-  const dailyProgress = Math.min((todayVerseCount / dailyGoal) * 100, 100);
+}
 
-  const ranges = useMemo(
-    () => allEntries.map((e) => ({
-      startVerseId: e.start_verse_id,
-      endVerseId: e.end_verse_id,
-    })),
-    [allEntries]
-  );
-  const totalReadVerses = Bible.countUniqueRangeVerses(ranges);
-  const totalVerses = Bible.getTotalVerseCount();
-  const overallProgress = (totalReadVerses / totalVerses) * 100;
+function Reading({ r, day }: { r: R; day: PlanDay }) {
+  const url = useChapterUrl();
+  const save = useSaveReadingPlan();
+  const first = r.chapters.find((x) => !r.read.has(x));
+  const started = r.chapters.some((x) => r.read.has(x));
+  const left = r.chapters.filter((x) => !r.read.has(x)).reduce((n, x) => n + CHAPTERS[x].w, 0);
+  const title = dayRuns(day).map(runText).join(", ") || "Catch-up day";
+  const minutes = minutesText(left) || "Under a minute";
 
-  const pace = useMemo(
-    () =>
-      paceFor({
-        plan: plan ?? null,
-        // A plan has its own start date.
-        entries: (plan ? everyEntry : allEntries) ?? [],
-        start: settings?.look_back_date ?? null,
-        end: settings?.goal_end_date ?? null,
-        dailyGoal: goals.usual,
-        today,
-      }),
-    [plan, everyEntry, allEntries, settings?.look_back_date, settings?.goal_end_date, goals.usual, today]
-  );
-
-  const [animatedDaily, setAnimatedDaily] = useState(0);
-  const [animatedOverall, setAnimatedOverall] = useState(0);
-
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      setAnimatedDaily(dailyProgress);
-      setAnimatedOverall(overallProgress);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [dailyProgress, overallProgress]);
-
-  const handleCreate = (entry: {
-    date: string;
-    start_verse_id: number;
-    end_verse_id: number;
-  }) => {
-    setFormOpen(false);
-    createEntry.mutate(entry, {
-      onError: (error) => {
-        toast.error(error.message);
-      },
-    });
-  };
-
-  const handleUpdate = (entry: {
-    date: string;
-    start_verse_id: number;
-    end_verse_id: number;
-  }) => {
-    if (!editingEntry) return;
-    setEditingEntry(null);
-    updateEntry.mutate(
-      { id: editingEntry.id, ...entry },
+  const catchUp = () => {
+    const next = r.plan && rebalance(r.plan, r.read, r.today!);
+    if (!next) return void toast.error("There are no reading days left. Choose a later finish date.");
+    const before = r.plan!;
+    save.mutate(
+      { config: next },
       {
-        onError: (error) => {
-          toast.error(error.message);
-        },
+        onSuccess: () =>
+          toast.success("Your plan is caught up", {
+            duration: 6000,
+            action: { label: "Undo", onClick: () => save.mutate({ config: before }) },
+          }),
+        onError: (e) => toast.error(e.message),
       }
     );
   };
 
-  const handleLogSuggestion = (startVerseId: number, endVerseId: number) => {
-    setPrefillValues({
-      date: today,
-      start_verse_id: startVerseId,
-      end_verse_id: endVerseId,
-    });
-    setFormOpen(true);
-  };
-
-  const handleDelete = (id: string) => {
-    deleteEntry.mutate(id, {
-      onError: (error) => toast.error(error.message),
-    });
-  };
-
-  const dashboard = parseDashboard(settings?.dashboard);
-  const cards: Record<CardId, React.ReactNode> = {
-    plan: <PlanTodayCard />,
-    goal: (
-      <div className="space-y-2">
-        <div className="flex flex-wrap justify-between gap-x-1 text-sm *:whitespace-nowrap">
-          <span className="text-muted-foreground">Daily Goal</span>
-          <span>
-            {todayVerseCount} / {dailyGoal} verses ({dailyProgress.toFixed(0)}%)
-          </span>
-        </div>
-        <Progress value={animatedDaily} aria-label="Daily goal" />
-      </div>
-    ),
-    completion: (
-      <div className="space-y-2">
-        <div className="flex flex-wrap justify-between gap-x-1 text-sm *:whitespace-nowrap">
-          <span className="text-muted-foreground">Bible Completion</span>
-          <span>
-            {totalReadVerses.toLocaleString()} / {totalVerses.toLocaleString()}{" "}
-            ({overallProgress.toFixed(1)}%)
-          </span>
-        </div>
-        <Progress value={animatedOverall} aria-label="Bible completion" />
-      </div>
-    ),
-    friends: <FriendsCard />,
-    groups: <GroupsCard />,
-    readings: (
-      <div className="space-y-3">
-        <h2 className="text-lg font-semibold">Today&apos;s Readings</h2>
-        {isLoading ? (
-          <p className="text-muted-foreground text-sm">Loading...</p>
-        ) : todayEntries.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            No readings logged today. Tap &quot;Log Reading&quot; to get started.
-          </p>
-        ) : todayEntries.length === 1 ? (
-          <LogEntryCard
-            entry={todayEntries[0]}
-            onEdit={(e) => setEditingEntry(e)}
-            onDelete={handleDelete}
-            bibleApp={reading.app}
-            bibleVersion={reading.version}
-          />
-        ) : (
-          <TodayCarousel
-            entries={todayEntries}
-            onEdit={(e) => setEditingEntry(e)}
-            onDelete={handleDelete}
-            bibleApp={reading.app}
-            bibleVersion={reading.version}
-          />
-        )}
-      </div>
-    ),
-    suggestions: (
-      <ReadingSuggestions
-        entries={allEntries}
-        bibleApp={reading.app}
-        bibleVersion={reading.version}
-        onLog={handleLogSuggestion}
-      />
-    ),
-    status: pace && (
-      <Card className="gap-2">
-        <CardHeader>
-          <CardTitle className="text-base">Plan Status</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <dl className="divide-y text-sm">
-            {plan && <PlanRow label="Plan" value={planTitle(plan)} />}
-            {pace.start && <PlanRow label="Start" value={longDate(pace.start)} />}
-            <PlanRow label="Finish" value={longDate(pace.end)} />
-            <PlanRow label="Days left" value={pace.daysLeft.toLocaleString()} />
-            {!plan && <PlanRow label="Daily goal" value={versesText(goals.usual)} />}
-            <PlanRow label="Needed per day" value={versesText(pace.neededPerDay)} />
-            {pace.behind > 0 ? (
-              <PlanRow label="Behind by" value={count(pace.behind, pace.unit)} tone="bad" />
-            ) : pace.behind < 0 ? (
-              <PlanRow label="Ahead by" value={count(-pace.behind, pace.unit)} tone="good" />
-            ) : (
-              <PlanRow label="Status" value="On track" tone="good" />
-            )}
-          </dl>
-        </CardContent>
-      </Card>
-    ),
-  };
-
-  // Waits for all of these, so nothing shows and then jumps.
-  const loading = isLoading || settingsPending || planPending || socialLoading;
-
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Today</h1>
-        <div className="flex gap-2">
-          {settings && <DashboardEditor dashboard={dashboard} />}
-          <Button data-guide="log" onClick={() => setFormOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            Log Reading
-          </Button>
-        </div>
-      </div>
+    <>
+      <Hero
+        over={first === undefined ? (r.done ? title : undefined) : `${day.d === r.today ? "" : `${longDate(day.d)} · `}${minutes}${started ? " left" : ""}`}
+        title={r.done && first === undefined ? "All done for today" : title}
+      >
+        {first !== undefined ? (
+          <ChapterLink url={url(first)} className={nightButton}>
+            {started ? "Keep reading" : "Start reading"}
+          </ChapterLink>
+        ) : (
+          r.next?.ch.length ? (
+            <ChapterLink url={url(r.next.ch[0])} className={`${nightButton} bg-white/14 text-white hover:bg-white/20 active:bg-white/25`}>
+              Read ahead
+            </ChapterLink>
+          ) : null
+        )}
+      </Hero>
 
-      {loading && <p className="text-sm text-muted-foreground">Loading…</p>}
-      {!loading &&
-        dashboardRows(dashboard).map((row) => (
-          // One column when there are no groups to show beside the bars.
-          <div key={row[0][0]} className="grid gap-6 empty:hidden lg:has-[>:nth-child(2)]:grid-cols-2">
-            {row.map((block) =>
-              block[0] === "goal" || block[0] === "completion" ? (
-                <Card key={block[0]}>
-                  <CardContent className="flex flex-1 flex-col justify-center gap-6">
-                    {block.map((id) => (
-                      <Fragment key={id}>{cards[id]}</Fragment>
-                    ))}
-                  </CardContent>
-                </Card>
-              ) : (
-                <Fragment key={block[0]}>{cards[block[0]]}</Fragment>
-              )
-            )}
-          </div>
-        ))}
+      {r.chapters.length > 0 && (
+        <Surface className="overflow-hidden">
+          <ul className="divide-y divide-border">
+            {r.chapters.map((x) => {
+              const name = runText({ a: x, z: x });
+              const on = r.read.has(x);
+              return (
+                <li key={x}>
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={on}
+                    aria-label={`${name} read`}
+                    onClick={() => r.toggleChapter(x)}
+                    className="flex min-h-16 w-full items-center gap-4 px-5 text-left outline-none focus-visible:bg-muted active:bg-muted"
+                  >
+                    <CheckCircle on={on} />
+                    <span className="min-w-0 flex-1 text-lg font-medium">{name}</span>
+                    <span className="shrink-0 text-sm text-muted-foreground max-[360px]:hidden">{on ? "Read" : "Tap when read"}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Surface>
+      )}
 
-      <LogEntryForm
-        open={formOpen}
-        onOpenChange={(open) => {
-          setFormOpen(open);
-          if (!open) setPrefillValues(undefined);
-        }}
-        onSubmit={handleCreate}
-        initialValues={prefillValues}
-        hideDate={!!prefillValues}
-        isLoading={createEntry.isPending}
-      />
-
-      <LogEntryForm
-        open={!!editingEntry}
-        onOpenChange={(open) => !open && setEditingEntry(null)}
-        onSubmit={handleUpdate}
-        editing
-        initialValues={
-          editingEntry
-            ? {
-                date: editingEntry.date,
-                start_verse_id: editingEntry.start_verse_id,
-                end_verse_id: editingEntry.end_verse_id,
-              }
-            : undefined
-        }
-        hideDate
-        isLoading={updateEntry.isPending}
-      />
-    </div>
+      {r.behind > 0 && (
+        <List>
+          <Row
+            label={<span className="whitespace-nowrap">{count(r.behind, "chapter")} behind</span>}
+            trail={
+              <button
+                type="button"
+                onClick={catchUp}
+                disabled={save.isPending}
+                className="h-11 shrink-0 whitespace-nowrap rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 active:opacity-80 disabled:opacity-50"
+              >
+                Catch me up
+              </button>
+            }
+          />
+        </List>
+      )}
+    </>
   );
 }
 
-function TodayCarousel({
-  entries,
-  onEdit,
-  onDelete,
-  bibleApp,
-  bibleVersion,
-}: {
-  entries: LogEntry[];
-  onEdit: (entry: LogEntry) => void;
-  onDelete: (id: string) => void;
-  bibleApp: BibleApp;
-  bibleVersion: BibleVersion;
-}) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
-
-  const handleScroll = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el || !el.firstElementChild) return;
-    // If scrolled to the bottom (within 2px tolerance), activate the last dot
-    const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
-    if (atBottom) {
-      setActiveIndex(entries.length - 1);
-      return;
-    }
-    const itemHeight = el.firstElementChild.getBoundingClientRect().height;
-    if (itemHeight === 0) return;
-    const index = Math.round(el.scrollTop / itemHeight);
-    setActiveIndex(Math.min(index, entries.length - 1));
-  }, [entries.length]);
-
-  const scrollTo = useCallback((index: number) => {
-    const el = scrollRef.current;
-    if (!el || !el.firstElementChild) return;
-    const itemHeight = el.firstElementChild.getBoundingClientRect().height;
-    el.scrollTo({ top: index * itemHeight, behavior: "smooth" });
-  }, []);
-
-  // Measure the first card to set the container height
-  const [cardHeight, setCardHeight] = useState<number | null>(null);
-  const measuredRef = useCallback((node: HTMLDivElement | null) => {
-    if (node) {
-      const ro = new ResizeObserver((observedEntries) => {
-        const h = observedEntries[0]?.borderBoxSize?.[0]?.blockSize
-          ?? observedEntries[0]?.contentRect.height;
-        if (h && h > 0) setCardHeight(h);
-      });
-      ro.observe(node);
-      return () => ro.disconnect();
-    }
-  }, []);
-
+/** Without a plan running: a way to one, and where they were. */
+function NoPlan({ r }: { r: R }) {
+  const url = useChapterUrl();
+  const last = Math.max(-1, ...r.read);
+  const at = CHAPTERS.findIndex((_, x) => x > last && !r.read.has(x));
+  const next = at < 0 ? CHAPTERS.findIndex((_, x) => !r.read.has(x)) : at;
   return (
-    <div className="flex gap-2 items-center">
-      <div
-        ref={scrollRef}
-        onScroll={handleScroll}
-        className="flex-1 overflow-y-auto snap-y snap-proximity rounded-xl [&_[data-slot=card]]:rounded-none [&_[data-slot=card]]:border-0 [&>div+div]:border-t [&>div+div]:border-border"
-        style={{
-          height: cardHeight ? `${cardHeight * 2}px` : "11rem",
-          overscrollBehavior: "contain",
-          scrollbarWidth: "none",
-          WebkitOverflowScrolling: "touch",
-        }}
+    <>
+      <Hero
+        over={r.waiting && r.day ? dayText(r.day) : undefined}
+        title={r.waiting ? `Your plan starts ${shortDate(r.plan!.start)}` : r.over ? "You finished your plan dates" : "What would you like to read?"}
       >
-        {entries.map((entry, i) => (
-          <div
-            key={entry.id}
-            ref={i === 0 ? measuredRef : undefined}
-            className="snap-start"
-          >
-            <LogEntryCard
-              entry={entry}
-              onEdit={onEdit}
-              onDelete={onDelete}
-              bibleApp={bibleApp}
-              bibleVersion={bibleVersion}
-            />
-          </div>
-        ))}
-      </div>
-      <div className="flex flex-col items-center gap-1.5">
-        {entries.map((entry, i) => (
-          <button
-            key={entry.id}
-            onClick={() => scrollTo(i)}
-            className={`w-1.5 rounded-full transition-all ${
-              i === activeIndex
-                ? "h-4 bg-primary"
-                : "h-1.5 bg-muted-foreground/30"
-            }`}
-            aria-label={`Go to reading ${i + 1}`}
-          />
-        ))}
-      </div>
-    </div>
+        {r.waiting && next >= 0 ? (
+          <ChapterLink url={url(next)} className={nightButton}>Read {runText({ a: next, z: next })}</ChapterLink>
+        ) : (
+          <Link href="/plan" className={nightButton}>Choose a plan</Link>
+        )}
+      </Hero>
+      {!r.waiting && next >= 0 && (
+        <List>
+          <Row label={`Just read ${runText({ a: next, z: next })}`} href={url(next)} external={!url(next).startsWith("/")} />
+        </List>
+      )}
+    </>
   );
 }

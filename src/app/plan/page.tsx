@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PlanBuilder } from "@/components/plan/plan-builder";
+import { PlanPage as Plan } from "@/components/plan/plan-page";
 
 export const metadata: Metadata = {
   title: "Reading plan",
@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function PlanPage() {
-  return <PlanBuilder />;
+  return <Plan />;
 }

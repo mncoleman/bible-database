@@ -63,14 +63,12 @@ export function KeptPlanSync() {
   const router = useRouter();
   const qc = useQueryClient();
   const { data: settings } = useUserSettings();
-  const toured = settings?.guide_done === true;
   const tried = useRef(false);
 
   useEffect(() => {
     if (!me || settings === undefined || tried.current) return;
     const kept = keptPlan();
-    // The first-time tour covers the page, so a question waits until it's done.
-    if (!kept || (!kept.asked && !toured)) return;
+    if (!kept) return;
     tried.current = true;
     // Taken first, so two open tabs can't both save it.
     forgetKeptPlan();
@@ -92,12 +90,7 @@ export function KeptPlanSync() {
         // Never replaced without asking: the plan page offers to switch.
         if (!asked) return;
         if (same(current, cfg)) await bringProgress(cfg);
-        else if (toured) router.push(`/plan#${toHash(cfg)}`);
-        else {
-          // The tour is on, so after that.
-          keepPlan(cfg, asked);
-          tried.current = false;
-        }
+        else router.push(`/plan#${toHash(cfg)}`);
       } else if (asked) {
         await save(cfg);
         await bringProgress(cfg);
@@ -109,7 +102,7 @@ export function KeptPlanSync() {
         });
       }
     })().catch(failed);
-  }, [me, settings, toured, router, qc]);
+  }, [me, settings, router, qc]);
 
   return null;
 }

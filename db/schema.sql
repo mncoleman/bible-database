@@ -50,6 +50,8 @@ create table if not exists user_settings (
   share_chapters boolean not null default false,
   show_telegram boolean not null default false,              -- to friends and groups
   telegram_notify boolean not null default false,            -- messages from Bible Bot
+  reminder_time text constraint user_settings_reminder_time_format check (reminder_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'), -- NULL = no daily reminder
+  reminder_sent date,                                        -- their day it last went out
   timezone text,                                             -- decides when their day starts
   dashboard jsonb,                                           -- order and hidden cards on Today
   notifications_seen_at timestamptz,

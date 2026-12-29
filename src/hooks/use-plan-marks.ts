@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -28,6 +28,9 @@ export function usePlanMarks(config: PlanConfig | null, today: number | null, en
   // Chapters being saved. Each one waits its turn, but others can go meanwhile.
   const stale = useRef(false);
   const saving = useRef(new Set<number>());
+  // Tapped again while saving: the tap waits, then goes through.
+  const again = useRef(new Set<number>());
+  const latest = useRef<(x: number) => boolean>(() => false);
 
   const read = useMemo(
     () => (entries && config ? readChapters(config, entries) : new Set<number>()),
@@ -93,7 +96,11 @@ export function usePlanMarks(config: PlanConfig | null, today: number | null, en
   /** Marks one chapter, or unmarks it if it was read. False when it can't. */
   const toggleChapter = useCallback(
     (x: number): boolean => {
-      if (!config || !entries || today === null || saving.current.has(x) || create.isPending) return false;
+      if (!config || !entries || today === null || create.isPending) return false;
+      if (saving.current.has(x)) {
+        if (!again.current.delete(x)) again.current.add(x);
+        return true;
+      }
       const since = countsFrom(config);
       if (today < since) {
         toast.error("You can mark readings once the plan starts.");
@@ -142,6 +149,8 @@ export function usePlanMarks(config: PlanConfig | null, today: number | null, en
         })
         .finally(() => {
           saving.current.delete(x);
+          // After the page has drawn what was just saved.
+          if (again.current.delete(x)) setTimeout(() => latest.current(x), 50);
           // Not while another chapter is on its way, or it would blink off.
           if (!stale.current || saving.current.size) return;
           stale.current = false;
@@ -151,6 +160,10 @@ export function usePlanMarks(config: PlanConfig | null, today: number | null, en
     },
     [config, today, read, entries, create.isPending, createOne, qc]
   );
+
+  useEffect(() => {
+    latest.current = toggleChapter;
+  }, [toggleChapter]);
 
   return { read, toggle, toggleChapter, isLoading, busy: create.isPending };
 }
