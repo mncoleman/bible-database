@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdmin } from "@/lib/admin";
+import { mayManage } from "@/lib/admin";
 import { getSessionUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
 import { rateLimit } from "@/lib/rate-limit";
@@ -48,7 +48,6 @@ export async function POST(request: Request) {
     return v.toLowerCase();
   };
   const me = user.id;
-  const admin = await isAdmin(user);
 
   try {
     const { rows } = await db.query("select 1 from users where id = $1", [me]);
@@ -107,7 +106,7 @@ export async function POST(request: Request) {
         await store.leaveGroup(me, id("group"));
         break;
       case "remove-member":
-        await store.removeMember(me, id("group"), id("user"), admin);
+        await store.removeMember(me, id("group"), id("user"), await mayManage(user, id("user")));
         break;
       default:
         return json({ error: "Invalid request" }, 400);

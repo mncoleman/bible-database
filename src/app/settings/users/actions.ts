@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { ADMIN_EMAIL, isAdmin, isAdminEmail, requireAdmin, requireOwner } from "@/lib/admin";
+import { ADMIN_EMAIL, isAdminEmail, mayManage, requireAdmin, requireOwner } from "@/lib/admin";
 import { createLoginLink } from "@/lib/auth/login-links";
 import { endSessions } from "@/lib/auth/server";
 import { findUserById, unlinkTelegram, type DbUser } from "@/lib/auth/users";
@@ -46,7 +46,7 @@ async function target(id: string): Promise<DbUser | Result> {
   const me = await requireAdmin();
   const user = typeof id === "string" && UUID.test(id) ? await findUserById(id) : null;
   if (!user) return GONE;
-  return !isAdminEmail(me.email) && (await isAdmin(user)) ? PROTECTED : user;
+  return (await mayManage(me, user.id)) ? user : PROTECTED;
 }
 
 /** Makes someone an admin, or takes it away. */

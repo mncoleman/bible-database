@@ -8,7 +8,7 @@ export const ADMIN_EMAIL =
   process.env.ADMIN_EMAIL || "mncoleman003@gmail.com";
 
 export function isAdminEmail(email: string | null | undefined) {
-  return email === ADMIN_EMAIL;
+  return !!email && email.toLowerCase() === ADMIN_EMAIL.toLowerCase();
 }
 
 /** Read from the database every time, so taking it away works at once. Asked
@@ -20,6 +20,14 @@ const madeAdmin = cache(async (id: string): Promise<boolean> => {
 
 /** The owner, or someone the owner made an admin. */
 export const isAdmin = async (user: { id: string; email: string | null }) => isAdminEmail(user.email) || (await madeAdmin(user.id));
+
+/** Whether an admin may act on this person. Other admins are the owner's to manage. */
+export async function mayManage(me: { id: string; email: string | null }, id: string): Promise<boolean> {
+  if (isAdminEmail(me.email)) return true;
+  if (!(await isAdmin(me))) return false;
+  const { rows } = await db.query<{ id: string; email: string | null }>("select id, email from users where id = $1", [id]);
+  return !!rows[0] && !(await isAdmin(rows[0]));
+}
 
 export async function requireAdmin() {
   const user = await getSessionUser();

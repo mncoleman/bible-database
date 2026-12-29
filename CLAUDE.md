@@ -119,7 +119,7 @@ All self-contained in `src/lib/auth/`:
 **Owner and admins.** The owner is `ADMIN_EMAIL` (`src/lib/admin.ts`), always an admin, and the only one who can make or remove others, on the Users page (`users.is_admin`, `setAdmin()`).
 
 - Pages and actions call `requireAdmin()`, or `requireOwner()` for what only the owner may do. Elsewhere use `await isAdmin(user)`. It reads the database each time, so removing someone works at once. Never compare emails for admin rights, except to tell the owner apart.
-- Admins can't change the owner's or another admin's account: with someone's email, you could sign in as them. `target()` in `users/actions.ts` checks that, so every action on an account must go through it.
+- Admins can't change the owner's or another admin's account: with someone's email, you could sign in as them. `mayManage()` decides, and `target()` in `users/actions.ts` asks it, so every action on an account must go through one of them.
 - The browser only uses `useIsAdmin()` (`GET /api/me`) to show links.
 - Bible Bot's approve and deny buttons still go to `TELEGRAM_ADMIN_ID` alone.
 
