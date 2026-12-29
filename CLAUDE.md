@@ -141,6 +141,7 @@ All self-contained in `src/lib/auth/`:
 - `/plan` works signed out (progress in localStorage, `src/lib/plan/device.ts`) and signed in.
 - A plan chosen signed out is kept (`keepPlan`). After any sign-in, `KeptPlanSync` saves it if they pressed the button for that, and otherwise only offers to, because on a shared device it may be someone else's. It never replaces a saved plan: `/plan` offers to switch. Asking for an account by email also stores it in `account_requests.plan`, and approving saves it, because that email may be opened on another device.
 - Following a plan, nothing asks to be saved until an option is changed, and then Save shows up in that sheet. (`useAutoSavePlan`, which saves by itself with Undo, is only used by the full builder.)
+- You and the Bible pages show progress in the running plan only (`progress` from `useReading()`): empty before it starts, after it ends, and without one.
 - Signed in, `reading_plans` holds one small config row per user. Progress is NOT stored: it is derived from `log_entries` dated on or after the plan's start, and marking a day writes ordinary log entries.
 
 ## Two versions

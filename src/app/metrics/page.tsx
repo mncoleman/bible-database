@@ -10,7 +10,7 @@ import { useReading } from "@/hooks/use-reading";
 import { useReadingPreferences } from "@/hooks/use-reading-preferences";
 import { useTeo } from "@/hooks/use-teo";
 import { useNotices } from "@/hooks/use-social";
-import { CHAPTERS, MONTHS, WEEKDAYS, count, dateOf, dayNumber, planTitle, shortDate, toIso } from "@/lib/plan/plan";
+import { MONTHS, WEEKDAYS, count, dateOf, dayNumber, planTitle, shortDate, toIso } from "@/lib/plan/plan";
 import { cn } from "@/lib/utils";
 
 /** Days in a row up to today. Today only counts once something is logged. */
@@ -32,22 +32,24 @@ export default function YouPage() {
   const [open, setOpen] = useState<number | null>(null);
 
   if (r.loading || r.today === null) return <Page title="You"><Loading /></Page>;
-  // A plan that starts later has nothing read yet, whatever came before it.
-  const percent = r.waiting ? 0 : (r.read.size / CHAPTERS.length) * 100;
+  // Of the running plan's own chapters.
+  const all = (r.running && r.built?.all) || [];
+  const percent = all.length ? (all.filter((x) => r.progress.has(x)).length / all.length) * 100 : 0;
+  const [when, name] = r.waiting ? [shortDate(r.plan!.start), "Plan starts"] : r.running ? [shortDate(r.plan!.end), "Plan ends"] : ["None", "Plan"];
   const streak = streakOf(days, r.today);
 
   return (
     <Page title="You">
       <Surface className="flex items-center gap-6 p-6">
-        <BigRing percent={percent} />
+        <BigRing percent={percent} of={r.running && r.plan!.books.length < 66 ? "your plan" : "the Bible"} />
         <dl className="min-w-0 space-y-4">
           <div className="flex flex-col-reverse">
             <dt className="text-sm text-muted-foreground">Streak</dt>
             <dd className="whitespace-nowrap text-2xl font-bold tabular-nums">{count(streak, "day")}</dd>
           </div>
           <div className="flex flex-col-reverse">
-            <dt className="text-sm text-muted-foreground">{r.waiting ? "Plan starts" : r.plan ? "Plan ends" : "Chapters read"}</dt>
-            <dd className="whitespace-nowrap text-2xl font-bold tabular-nums">{r.waiting ? shortDate(r.plan!.start) : r.plan ? shortDate(r.plan.end) : r.read.size.toLocaleString()}</dd>
+            <dt className="text-sm text-muted-foreground">{name}</dt>
+            <dd className="whitespace-nowrap text-2xl font-bold tabular-nums">{when}</dd>
           </div>
         </dl>
       </Surface>
@@ -55,7 +57,7 @@ export default function YouPage() {
       <Month today={r.today} days={days} onOpen={setOpen} />
 
       <List>
-        <Row lead={<Icon name="plan" />} label="Reading plan" value={r.plan ? planTitle(r.plan).replace(/ \(.*/, "") : "None"} href="/plan" />
+        <Row lead={<Icon name="plan" />} label="Reading plan" value={r.plan && !r.over ? planTitle(r.plan).replace(/ \(.*/, "") : "None"} href="/plan" />
         {!tab && <Row lead={<Icon name="chart" />} label="Metrics" href="/metrics/charts" />}
         <Row lead={<Icon name="settings" />} label="Settings" href="/settings" />
         {reply && <Row lead={<Icon name="reply" />} label="Your feedback has a reply" href={`/settings/feedback#${reply.name}`} />}
@@ -66,11 +68,11 @@ export default function YouPage() {
   );
 }
 
-/** How much of the whole Bible they've read. */
-function BigRing({ percent }: { percent: number }) {
+/** How far they are in the running plan. */
+function BigRing({ percent, of }: { percent: number; of: string }) {
   const around = 2 * Math.PI * 52;
   return (
-    <div className="relative h-36 w-36 shrink-0" role="img" aria-label={`${Math.floor(percent)}% of the Bible read`}>
+    <div className="relative h-36 w-36 shrink-0" role="img" aria-label={`${Math.floor(percent)}% of ${of} read`}>
       <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
         <circle cx="60" cy="60" r="52" fill="none" strokeWidth="10" className="stroke-foreground/10" />
         {percent > 0 && (
@@ -79,7 +81,7 @@ function BigRing({ percent }: { percent: number }) {
       </svg>
       <span className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-3xl leading-none font-bold tabular-nums">{percent > 0 && percent < 1 ? "<1" : Math.floor(percent)}%</span>
-        <span className="mt-1.5 text-xs text-muted-foreground">of the Bible</span>
+        <span className="mt-1.5 text-xs text-muted-foreground">of {of}</span>
       </span>
     </div>
   );

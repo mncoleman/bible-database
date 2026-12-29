@@ -36,7 +36,7 @@ function Books() {
   const url = useChapterUrl();
   const part = useSearchParams().get("t") === "new" ? "new" : "old";
   const [q, setQ] = useState("");
-  const { read, loading } = useReading();
+  const { progress: read, loading } = useReading();
   const found = useMemo(() => (q.trim() ? find(q) : null), [q]);
   const open = (x: number) => (url(x).startsWith("/") ? router.push(url(x)) : window.location.assign(url(x)));
 

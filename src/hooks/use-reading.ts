@@ -8,6 +8,8 @@ import { useUserSettings } from "@/hooks/use-user-settings";
 import { standingOf } from "@/lib/plan/status";
 import { buildPlan, countsFrom, defaultConfig, fromIso, isDayRead, type PlanConfig } from "@/lib/plan/plan";
 
+const NOTHING: ReadonlySet<number> = new Set();
+
 /** What's read, what's next and how to mark it, with or without a plan. */
 export function useReading(enabled = true) {
   const today = useToday();
@@ -34,6 +36,7 @@ export function useReading(enabled = true) {
   const next = built && day ? (built.days[built.days.indexOf(day) + 1] ?? null) : null;
   const chapters = useMemo(() => (day && !waiting ? [...new Set([...day.ch, ...day.extra])] : []), [day, waiting]);
 
+  const running = !!plan && !waiting && today !== null && today <= plan.end;
   const missed =
     built && today !== null
       ? built.days.filter((d) => d.d < today).flatMap((d) => d.ch).filter((x) => !marks.read.has(x)).length
@@ -45,6 +48,11 @@ export function useReading(enabled = true) {
     today,
     plan: plan ?? null,
     built,
+    /** A plan that has started and isn't over. */
+    running,
+    /** What counts toward the running plan. Empty without one: You and the
+     *  Bible pages show the plan, not everything someone ever read. */
+    progress: running ? marks.read : NOTHING,
     /** Has a plan that starts later. */
     waiting,
     /** Today's reading, or the next one coming up. */
