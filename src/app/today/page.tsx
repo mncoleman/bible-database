@@ -14,6 +14,7 @@ import { TabbedSurface } from "@/components/simple/tabbed-surface";
 import { BigButton, List, Row, Shortcuts, Surface } from "@/components/simple/ui";
 import { useChapterUrl } from "@/hooks/use-chapter-url";
 import { useReading } from "@/hooks/use-reading";
+import { usePlanSchedule } from "@/hooks/use-reading-plan";
 import { useCatchUp } from "@/hooks/use-catch-up";
 import { useTeo } from "@/hooks/use-teo";
 import { useJoinChallenge, useSocial } from "@/hooks/use-social";
@@ -168,6 +169,7 @@ function Reading({ r, day }: { r: R; day: PlanDay }) {
 
 /** Without a plan running: a way to one, and where they were. */
 function NoPlan({ r }: { r: R }) {
+  const { queue } = usePlanSchedule();
   const url = useChapterUrl();
   const last = Math.max(-1, ...r.read);
   const at = CHAPTERS.findIndex((_, x) => x > last && !r.read.has(x));
@@ -178,12 +180,12 @@ function NoPlan({ r }: { r: R }) {
         today={r.today!}
         source={r.waiting}
         over={r.waiting && r.day ? dayText(r.day) : undefined}
-        title={r.waiting ? `Your plan starts ${shortDate(r.plan!.start)}` : r.over ? "You finished your plan dates" : "What would you like to read?"}
+        title={r.waiting ? `Your plan starts ${shortDate(r.plan!.start)}` : r.over && queue[0] ? `Your next plan starts ${shortDate(queue[0].start)}` : r.over ? "You finished your plan dates" : "What would you like to read?"}
       >
         {r.waiting && next >= 0 ? (
           <ChapterLink url={url(next)} className={bigButton}>Read {runText({ a: next, z: next })}</ChapterLink>
         ) : (
-          <Link href="/plan" className={bigButton}>{r.waiting ? "See your plan" : "Choose a plan"}</Link>
+          <Link href="/plan" className={bigButton}>{r.waiting || (r.over && queue[0]) ? "See your plan" : "Choose a plan"}</Link>
         )}
       </Hero>
       {!r.waiting && next >= 0 && (

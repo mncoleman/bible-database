@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth/server";
 import { buildPlan, parseConfig } from "@/lib/plan/plan";
+import { startDuePlan, stopPlan } from "@/lib/plan/schedule";
 import { loadPlans, savePlan } from "@/lib/plan/store";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +13,7 @@ const unauthenticated = () =>
 export async function GET() {
   const user = await getSessionUser();
   if (!user) return unauthenticated();
+  await startDuePlan(user.id);
   await loadPlans();
   const { rows } = await db.query("select config from reading_plans where user_id = $1", [user.id]);
   return NextResponse.json({ config: parseConfig(rows[0]?.config) });
@@ -50,6 +52,5 @@ export async function PUT(request: Request) {
 export async function DELETE() {
   const user = await getSessionUser();
   if (!user) return unauthenticated();
-  await db.query("delete from reading_plans where user_id = $1", [user.id]);
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ config: await stopPlan(user.id) });
 }

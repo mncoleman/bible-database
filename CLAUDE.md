@@ -140,6 +140,8 @@ All self-contained in `src/lib/auth/`:
 
 - `/plan` works signed out (progress in localStorage, `src/lib/plan/device.ts`) and signed in.
 - A plan chosen signed out is kept (`keepPlan`). After any sign-in, `KeptPlanSync` saves it if they pressed the button for that, and otherwise only offers to, because on a shared device it may be someone else's. It never replaces a saved plan: `/plan` offers to switch. Asking for an account by email also stores it in `account_requests.plan`, and approving saves it, because that email may be opened on another device.
+- **Scheduled plans** (`src/lib/plan/schedule.ts`, `/api/plan/schedule`): `reading_plans.queue` holds up to 10, soonest first. Each takes over on its start date, when the scheduler ticks or the person opens the app. Stopping a plan moves the next one up, and the synced calendar carries on through them. Choosing a later plan while one is going on asks whether to schedule it or replace the current one.
+- `/plan/days` is the full builder, for every day of the plan; `/plan` is the short version of the same choices.
 - Following a plan, nothing asks to be saved until an option is changed, and then Save shows up in that sheet. (`useAutoSavePlan`, which saves by itself with Undo, is only used by the full builder.)
 - You and the Bible pages show progress in the running plan only (`progress` from `useReading()`): empty before it starts, after it ends, and without one.
 - Signed in, `reading_plans` holds one small config row per user. Progress is NOT stored: it is derived from `log_entries` dated on or after the plan's start, and marking a day writes ordinary log entries.
@@ -152,7 +154,7 @@ Everyone gets the simple version. **Teo's version** is a switch in Settings (`us
 
 ## Friends and groups
 
-`/friends`, `/groups`, `/groups/[id]`, `/invite#f.<token>` or `#g.<token>`. Teo's home page has cards for both. `/friends` redirects to `/groups`. No messaging, by design.
+The tab is called Groups. `/friends`, `/groups`, `/groups/[id]`, `/invite#f.<token>` or `#g.<token>`. Teo's home page has cards for both. `/friends` redirects to `/groups`. No messaging, by design.
 
 - `src/lib/social/store.ts` is the only code that reads one person's data for another. It returns people only through an accepted friendship or a shared group, and must never select an email. A Telegram username is only returned with `show_telegram`; the profile (`PersonDialog`) links it to `t.me`, which is how people message each other.
 - Everyone shares name, plan, percent, on track or not, and the chapters read each day (`share_chapters` is no longer used); the people list on Friends shows only `findable` people, by name and username. Nothing is shared before someone sets `display_name`.

@@ -1,5 +1,5 @@
 import Bible from "@/lib/bible/bible";
-import { CHAPTERS, buildPlan, chapterRange, countsFrom, fromIso, readChapters, toIso, type PlanConfig, type PlanDay } from "./plan";
+import { CHAPTERS, MAX_PLAN_DAYS, buildPlan, chapterRange, countsFrom, dateOf, fromIso, readChapters, toIso, type PlanConfig, type PlanDay } from "./plan";
 import { readingStatus } from "./status";
 
 type Entry = { date: string; start_verse_id: number; end_verse_id: number };
@@ -100,4 +100,25 @@ export function planGoals(config: PlanConfig) {
     look_back_date: toIso(countsFrom(config)),
     goal_end_date: toIso(config.end),
   };
+}
+
+const readingDays = (c: PlanConfig, from: number, to: number) => {
+  let n = 0;
+  for (let d = from; d <= to; d++) if (c.days.includes(dateOf(d).w)) n++;
+  return n;
+};
+const versesInPlan = (c: PlanConfig) =>
+  CHAPTERS.reduce((n, ch, x) => n + (c.books.includes(ch.b) ? versesIn(x) : 0), 0);
+
+/** Verses on an average reading day, the same number planGoals gives. */
+export const versesADay = (c: PlanConfig) => Math.ceil(versesInPlan(c) / Math.max(1, readingDays(c, c.start, c.end)));
+
+/** The day a plan ends when this many verses are read on each reading day, or
+ *  null when that's longer than a plan can be. */
+export function finishAt(c: PlanConfig, verses: number): number | null {
+  let left = Math.ceil(versesInPlan(c) / verses);
+  for (let d = c.start; d < c.start + MAX_PLAN_DAYS; d++) {
+    if (c.days.includes(dateOf(d).w) && --left <= 0) return d;
+  }
+  return null;
 }

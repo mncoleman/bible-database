@@ -18,6 +18,7 @@ import { BigButton, List, Ring, Row, Shortcuts, Surface } from "@/components/sim
 import { Arrange } from "@/components/teo/arrange";
 import { SelectChapters } from "@/components/teo/select-chapters";
 import { Button } from "@/components/ui/button";
+import { usePlanSchedule } from "@/hooks/use-reading-plan";
 import { useCatchUp } from "@/hooks/use-catch-up";
 import { useChapterUrl } from "@/hooks/use-chapter-url";
 import { useDayGoals } from "@/hooks/use-day-goals";
@@ -196,13 +197,14 @@ const NONE: ReadonlySet<number> = new Set();
 function Reading({ r }: { r: R }) {
   const url = useChapterUrl();
   const { catchUp, busy } = useCatchUp(r);
+  const { queue } = usePlanSchedule();
   const [selecting, setSelecting] = useState(false);
   const [saving, setSaving] = useState(false);
   if (!r.plan || r.over || !r.day) {
     return (
       <div className="space-y-5 p-6">
-        <h2 className="text-xl font-bold tracking-tight">{r.plan ? "Plan finished" : "No plan"}</h2>
-        <Link href="/plan" className={bigButton}>Choose a plan</Link>
+        <h2 className="text-xl font-bold tracking-tight">{queue[0] ? `Next plan starts ${shortDate(queue[0].start)}` : r.plan ? "Plan finished" : "No plan"}</h2>
+        <Link href="/plan" className={bigButton}>{queue[0] ? "See your plan" : "Choose a plan"}</Link>
       </div>
     );
   }

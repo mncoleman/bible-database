@@ -43,7 +43,7 @@ function Friends() {
 
   if (!data) {
     return (
-      <Page title="Friends">
+      <Page title="Groups">
         {error ? (
           <Surface className="space-y-4 p-6 text-center">
             <p>This page didn&apos;t load.</p>
@@ -59,7 +59,7 @@ function Friends() {
 
   return (
     <Page
-      title="Friends"
+      title="Groups"
       action={
         <TextButton onClick={() => setAdding("menu")}>
           <Plus aria-hidden className="h-5 w-5" /> Add
@@ -71,7 +71,7 @@ function Friends() {
           {data.requests.map((r) => <Request key={r.id} person={r} />)}
         </List>
       )}
-      <List title="Groups">
+      <List title="Your groups">
         {data.groups.map((g) => (
           <Row key={g.id} label={g.name} note={`${g.readToday} of ${g.members} read today`} lead={<Ring percent={(g.readToday / Math.max(1, g.members)) * 100} size={44} />} href={`/groups/${g.id}`} />
         ))}
@@ -132,7 +132,7 @@ function SetUp({ data, joining, inviting }: { data: Social; joining: boolean; in
   const { join, busy } = useJoinChallenge();
   const group = joining ? data.challenge : null;
   return (
-    <Page title={inviting ? "Invite a friend" : "Friends"}>
+    <Page title={inviting ? "Invite a friend" : "Groups"}>
       <Surface className="space-y-5 p-6">
         <div>
           <h2 className="text-xl font-bold tracking-tight">What&apos;s your name?</h2>

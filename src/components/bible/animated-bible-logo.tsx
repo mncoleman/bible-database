@@ -2,7 +2,8 @@ export function AnimatedBibleLogo({ className }: { className?: string }) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 1024 1024"
+      // Only the book, so it lines up with what is beside it.
+      viewBox="160 130 704 680"
       className={className}
       role="img"
       aria-label="Bible Logo"

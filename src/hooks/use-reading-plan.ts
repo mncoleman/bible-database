@@ -10,6 +10,7 @@ import { planGoals } from "@/lib/plan/pace";
 import type { PlanConfig } from "@/lib/plan/plan";
 
 const KEY = ["reading-plan"];
+const QUEUE = ["plan-schedule"];
 
 /** The plan saved to the account. Not fetched when signed out. */
 export function useReadingPlan() {
@@ -129,8 +130,31 @@ export function useRemoveReadingPlan() {
   return useMutation({
     mutationFn: async () => {
       await settle(qc);
-      return api("/api/plan", { method: "DELETE" });
+      return api<{ config: PlanConfig | null }>("/api/plan", { method: "DELETE" });
     },
-    onSuccess: () => qc.setQueryData(KEY, null),
+    // The next one lined up, if any, takes its place.
+    onSuccess: ({ config }) => {
+      qc.setQueryData(KEY, config ?? null);
+      void qc.invalidateQueries({ queryKey: QUEUE });
+      void qc.invalidateQueries({ queryKey: ["user-settings"] });
+    },
   });
+}
+
+/** The plans lined up after the current one, soonest first. */
+export function usePlanSchedule() {
+  const qc = useQueryClient();
+  const signedIn = useProbablySignedIn();
+  const { data: queue = [] } = useQuery({
+    queryKey: QUEUE,
+    queryFn: async () => (await api<{ queue: PlanConfig[] }>("/api/plan/schedule")).queue,
+    enabled: signedIn,
+  });
+  const change = useMutation({
+    mutationFn: (body: { add: PlanConfig } | { remove: number }) =>
+      api<{ queue: PlanConfig[] }>("/api/plan/schedule", { method: "POST", body: JSON.stringify(body) }),
+    onSuccess: (r) => qc.setQueryData(QUEUE, r.queue),
+    onError: (e) => toast.error(e.message),
+  });
+  return { queue, change: change.mutate, busy: change.isPending };
 }

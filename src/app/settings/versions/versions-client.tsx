@@ -156,8 +156,8 @@ function Preview({ f }: { f: Feature }) {
           key={file}
           src={`/previews/${file}.webp`}
           alt={`${f.name}${side ? `, ${NAMES[side]}` : ""}`}
-          width={585}
-          height={1266}
+          width={file === "65" ? 1024 : 585}
+          height={file === "65" ? 700 : 1266}
           className="mx-auto h-auto max-h-[calc(100dvh-13rem)] w-auto max-w-full rounded-xl border border-border bg-skeleton max-lg:max-h-none max-lg:w-full"
         />
       ) : (

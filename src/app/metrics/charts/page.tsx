@@ -49,9 +49,13 @@ function Block({ title, note, children }: { title: string; note?: string; childr
   );
 }
 
-const Chart = ({ title, note, children }: { title: string; note: string; children: React.ReactElement }) => (
+const Chart = ({ title, note, empty, children }: { title: string; note: string; empty: boolean; children: React.ReactElement }) => (
   <Block title={title} note={note}>
-    <ResponsiveContainer width="100%" height={220}>{children}</ResponsiveContainer>
+    {empty ? (
+      <div className="flex h-[220px] items-center justify-center rounded-lg border border-dashed border-foreground/15 text-sm text-muted-foreground">Nothing read yet</div>
+    ) : (
+      <ResponsiveContainer width="100%" height={220}>{children}</ResponsiveContainer>
+    )}
   </Block>
 );
 
@@ -301,8 +305,7 @@ export default function MetricsPage() {
         </table>
       </Block>
 
-      {dateRange.length > 0 && (
-        <>
+      <>
           <Segmented
             label="Count"
             value={yAxisUnit}
@@ -312,7 +315,7 @@ export default function MetricsPage() {
             ]}
             onChange={setYAxisUnit}
           />
-          <Chart title="Each day" note={yAxisUnit === "verses" ? `The dashed line is your daily goal, ${dailyGoal} verses` : "Chapters read each day"}>
+          <Chart empty={!dateRange.length} title="Each day" note={yAxisUnit === "verses" ? `The dashed line is your daily goal, ${dailyGoal} verses` : "Chapters read each day"}>
             <AreaChart key={chartKey} data={dailyData}>
               {grid}
               {across("label")}
@@ -322,7 +325,7 @@ export default function MetricsPage() {
               <Area type="monotone" dataKey="count" name={unitLabel} stroke={color} fill={color} fillOpacity={0.12} strokeWidth={2} />
             </AreaChart>
           </Chart>
-          <Chart title="Running total" note={`All ${unitLabel} read so far`}>
+          <Chart empty={!dateRange.length} title="Running total" note={`All ${unitLabel} read so far`}>
             <LineChart key={chartKey} data={cumulativeData}>
               {grid}
               {across("label")}
@@ -331,7 +334,7 @@ export default function MetricsPage() {
               <Line type="monotone" dataKey="cumulative" name={unitLabel} stroke={color} strokeWidth={2.5} dot={false} />
             </LineChart>
           </Chart>
-          <Chart title="Weekly average" note={`Average ${unitLabel} a day, by week`}>
+          <Chart empty={!dateRange.length} title="Weekly average" note={`Average ${unitLabel} a day, by week`}>
             <BarChart key={chartKey} data={weeklyData}>
               {grid}
               {across("week")}
@@ -341,7 +344,7 @@ export default function MetricsPage() {
               <Bar dataKey="average" name={unitLabel} fill={color} radius={[4, 4, 0, 0]} maxBarSize={40} />
             </BarChart>
           </Chart>
-          <Chart title="Each month" note={`Total ${unitLabel} a month`}>
+          <Chart empty={!dateRange.length} title="Each month" note={`Total ${unitLabel} a month`}>
             <BarChart key={chartKey} data={monthlyData}>
               {grid}
               {across("month")}
@@ -350,8 +353,7 @@ export default function MetricsPage() {
               <Bar dataKey="total" name={unitLabel} fill={color} radius={[4, 4, 0, 0]} maxBarSize={40} />
             </BarChart>
           </Chart>
-        </>
-      )}
+      </>
     </Page>
   );
 }

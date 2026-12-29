@@ -142,6 +142,7 @@ create index if not exists login_tokens_user_idx on login_tokens (user_id, creat
 create table if not exists reading_plans (
   user_id uuid primary key references users(id) on delete cascade,
   config jsonb not null,
+  queue jsonb not null default '[]',                         -- plans lined up after it, soonest first
   updated_at timestamptz not null default now()
 );
 

@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
 import { dateOf, fromIso, toIso } from "@/lib/plan/plan";
+import { startDuePlans } from "@/lib/plan/schedule";
 import { loadPlans } from "@/lib/plan/store";
 import { sendReminders } from "@/lib/reminders";
 import {
@@ -184,6 +185,7 @@ async function reportSilence(row: Row, now: Date) {
 }
 
 export async function tick(now = new Date()): Promise<void> {
+  await startDuePlans();
   const { rows } = await db.query<Row>("select * from workflows where enabled");
   for (const row of rows) {
     await reportSilence(row, now);

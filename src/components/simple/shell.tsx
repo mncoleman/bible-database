@@ -4,7 +4,8 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
-import { AccountLink } from "@/components/account-link";
+import { AccountLink, AccountPicture } from "@/components/account-link";
+import { FeedbackButton } from "@/components/feedback-button";
 import { AnimatedBibleLogo } from "@/components/bible/animated-bible-logo";
 import { Icon, type IconName } from "@/components/simple/icons";
 import { textButton } from "@/components/simple/classes";
@@ -19,7 +20,7 @@ import { cn } from "@/lib/utils";
 const TABS: { href: string; label: string; icon: IconName; also: string[] }[] = [
   { href: "/today", label: "Today", icon: "today", also: [] },
   { href: "/books", label: "Bible", icon: "bible", also: ["/read"] },
-  { href: "/groups", label: "Friends", icon: "friends", also: ["/friends", "/invite"] },
+  { href: "/groups", label: "Groups", icon: "friends", also: ["/friends", "/invite"] },
   { href: "/metrics", label: "You", icon: "you", also: ["/plan", "/settings", "/resources", "/challenge"] },
 ];
 
@@ -47,6 +48,9 @@ function useTappedPath() {
 
 const METRICS: (typeof TABS)[number] = { href: "/metrics/charts", label: "Metrics", icon: "chart", also: ["/books", "/read"] };
 
+const sideRow =
+  "flex h-12 items-center gap-3 rounded-xl px-3 text-muted-foreground outline-none transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50";
+
 /** Four places, always in the same spot: a bar on phones, a sidebar on computers. */
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -69,6 +73,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   // Reached from Settings, and as wide as the screen.
   const inner = under(pathname, "/resources") || under(pathname, "/challenge") || pathname.startsWith("/settings/");
+  const wide = inner || pathname === "/plan/days";
 
   // One question at a time, with nowhere else to tap.
   if (pathname === "/start") return <main className="px-5 pt-[max(0.5rem,env(safe-area-inset-top))]">{children}</main>;
@@ -80,7 +85,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className={cn("flex h-14 items-center justify-between print:hidden", !front && !reading && "mb-4")}>
           {pathname !== "/" && (
             <Link href="/" className={cn("flex items-center font-semibold tracking-tight", front ? "-ml-1.5 h-11 gap-0.5 pr-3" : "gap-2")}>
-              {front ? <><ChevronLeft className="h-5 w-5" />Back</> : <><AnimatedBibleLogo className="h-8 w-8 shrink-0" />Bible Tracker</>}
+              {front ? <><ChevronLeft className="h-5 w-5" />Back</> : <><AnimatedBibleLogo className="h-7 w-7 shrink-0" />Bible Tracker</>}
             </Link>
           )}
           {!front && <Link href="/login" className={textButton}>Sign in</Link>}
@@ -102,8 +107,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <nav aria-label="Main" className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col gap-1 border-r border-border bg-(--glass-bg) px-4 backdrop-blur-xl py-7 lg:flex print:hidden">
-        <Link href="/today" className="mb-6 flex items-center gap-2.5 px-3 text-lg font-semibold tracking-tight">
-          <AnimatedBibleLogo className="h-9 w-9 shrink-0" />
+        <Link href="/today" className="mb-5 flex h-12 items-center gap-3 px-3 text-lg font-semibold tracking-tight">
+          <AnimatedBibleLogo className="h-7 w-7 -mx-0.5 shrink-0" />
           Bible Tracker
         </Link>
         {links.map((t) => (
@@ -122,19 +127,40 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {t.label}
           </Link>
         ))}
+        <div className="mt-auto space-y-1 border-t border-border pt-4">
+          <FeedbackButton
+            trigger={
+              <button type="button" className={cn(sideRow, "w-full")}>
+                <Icon name="feedback" className="h-6 w-6" /> Feedback
+              </button>
+            }
+          />
+          {me && (
+            <Link href="/settings" prefetch className={sideRow}>
+              <span className="-mx-1"><AccountPicture me={me} name={social?.profile.name} className="h-8 w-8" /></span>
+              <span className="min-w-0 truncate">{social?.profile.name || me.name || "Settings"}</span>
+            </Link>
+          )}
+        </div>
       </nav>
 
       <main className={cn("relative px-5 pt-[max(0.5rem,env(safe-area-inset-top))] lg:ml-60 lg:px-10 lg:pt-8", reading ? "pb-32" : "pb-28 lg:pb-16")}>
         {/* On every page but a chapter, which has its own bar. */}
         {me && !reading && (
-          <div className={cn("pointer-events-none absolute inset-x-5 top-[max(0.5rem,env(safe-area-inset-top))] z-20 mx-auto flex h-14 items-center justify-end lg:inset-x-auto lg:top-6 lg:right-8 print:hidden", !inner && "max-w-xl")}>
+          <div className={cn("pointer-events-none absolute inset-x-5 top-[max(0.5rem,env(safe-area-inset-top))] z-20 mx-auto flex h-14 items-center justify-end lg:hidden print:hidden", !wide && "max-w-xl")}>
             <span className="pointer-events-auto"><AccountLink me={me} name={social?.profile.name} /></span>
           </div>
         )}
         {home && (
           <Link href="/today" className="mx-auto flex h-14 w-full max-w-xl items-center gap-2 font-semibold tracking-tight lg:hidden">
-            <AnimatedBibleLogo className="h-8 w-8 shrink-0" />
+            <AnimatedBibleLogo className="h-7 w-7 shrink-0" />
             Bible Tracker
+          </Link>
+        )}
+        {pathname === "/plan/days" && (
+          <Link href="/plan" className="-ml-1.5 mb-2 inline-flex h-14 items-center gap-0.5 pr-3">
+            <ChevronLeft className="h-5 w-5" />
+            Reading plan
           </Link>
         )}
         {inner && (
