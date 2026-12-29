@@ -28,7 +28,7 @@ export function ReaderBar({ at }: { at: number }) {
   const nextLabel = onward === undefined ? "Finish" : `Next: ${name(onward)}`;
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-(--glass-bg) pb-[env(safe-area-inset-bottom)] lg:left-60 print:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-(--glass-bg) backdrop-blur-xl after:absolute after:inset-x-0 after:top-full after:h-40 after:bg-background pb-[env(safe-area-inset-bottom)] lg:left-60 print:hidden">
       <div className="mx-auto flex h-19 max-w-xl items-center gap-2 px-3">
         {at > 0 ? (
           <Link href={chapterPath(at - 1)} aria-label={`Previous, ${name(at - 1)}`} className={step}><ChevronLeft className="h-5 w-5" /></Link>

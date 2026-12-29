@@ -111,10 +111,10 @@ function Books() {
 /** A book, filling up as it's read. */
 function Tile({ b, percent, url }: { b: number; percent: number; url: string | null }) {
   const look =
-    "flex h-full min-h-19 flex-col justify-between gap-2.5 rounded-xl bg-(--glass-bg) px-4 py-3.5 shadow-(--card-shadow) outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-muted";
+    "flex h-full min-h-19 flex-col justify-between gap-2.5 rounded-xl bg-(--glass-bg) px-3.5 py-3.5 shadow-(--card-shadow) outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-muted";
   const inside = (
     <>
-      <span className="flex items-center justify-between gap-2 font-semibold">
+      <span className="flex items-center justify-between gap-1 font-semibold">
         {bookName(b)}
         {percent >= 100 && <Check aria-label="Read" className="h-5 w-5 shrink-0 text-success" strokeWidth={3} />}
       </span>
