@@ -19,21 +19,24 @@ export function AccountLink({ me, name }: { me: Me; name?: string | null }) {
       href="/settings"
       prefetch
       aria-label="Profile and settings"
-      className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-(--glass-bg) text-sm font-semibold shadow-(--card-shadow) outline-none transition-colors hover:bg-muted active:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      // Bigger than the picture, so it's easy to tap.
+      className="group flex h-11 w-11 shrink-0 items-center justify-end outline-none"
     >
-      {initials(name || me.name || me.email)}
-      {me.hasTelegram && (
-        // The id keeps one person's picture from showing for the next one here.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          key={me.id}
-          src={`/api/me/photo?${me.id}`}
-          alt=""
-          onLoad={() => setLoaded(true)}
-          onError={() => setLoaded(false)}
-          className={`absolute inset-0 h-full w-full object-cover ${loaded ? "" : "opacity-0"}`}
-        />
-      )}
+      <span className="relative flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-(--glass-bg) text-xs font-semibold shadow-(--card-shadow) transition-colors group-hover:bg-muted group-focus-visible:ring-[3px] group-focus-visible:ring-ring/50 group-active:bg-muted lg:h-11 lg:w-11 lg:text-sm">
+        {initials(name || me.name || me.email)}
+        {me.hasTelegram && (
+          // The id keeps one person's picture from showing for the next one here.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={me.id}
+            src={`/api/me/photo?${me.id}`}
+            alt=""
+            onLoad={() => setLoaded(true)}
+            onError={() => setLoaded(false)}
+            className={`absolute inset-0 h-full w-full object-cover ${loaded ? "" : "opacity-0"}`}
+          />
+        )}
+      </span>
     </Link>
   );
 }
