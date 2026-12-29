@@ -3,11 +3,16 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
-type Shape = { w: number; h: number; top: number; left: number; r: number };
+/** `y` is where the tab starts, below whatever stands taller beside it. */
+type Shape = { w: number; h: number; y: number; top: number; left: number; r: number };
+
+/** How far the curve reaches out from the tab. The edge looks flat for about
+ *  half of it. */
+const CURVE = 30;
 
 /** One line around the card and its tab, flowing from one into the other. */
 function outline({ w, h, top, left, r }: Shape) {
-  const from = Math.max(r, left - 30);
+  const from = Math.max(r, left - CURVE);
   const to = left + 14;
   const bend = (to - from) * 0.5;
   return [
@@ -21,7 +26,7 @@ function outline({ w, h, top, left, r }: Shape) {
 
 /** A glass card with a tab growing out of its top right corner. The two are
  *  drawn as one shape: see-through pieces would show where they overlap. */
-export function TabbedSurface({ tab, beside, className, children }: { tab: React.ReactNode; /** In the open space next to the tab. */ beside?: React.ReactNode; className?: string; children: React.ReactNode }) {
+export function TabbedSurface({ tab, beside, className, children }: { tab: React.ReactNode; /** Stands on the open edge next to the tab. */ beside?: React.ReactNode; className?: string; children: React.ReactNode }) {
   const id = useId();
   const all = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
@@ -33,7 +38,8 @@ export function TabbedSurface({ tab, beside, className, children }: { tab: React
       const a = all.current.getBoundingClientRect();
       const t = top.current.getBoundingClientRect();
       const r = parseFloat(getComputedStyle(body.current).borderBottomLeftRadius) || 0;
-      setShape({ w: a.width, h: a.height, top: t.height, left: t.left - a.left, r });
+      const y = t.top - a.top;
+      setShape({ w: a.width, h: a.height - y, y, top: t.height, left: t.left - a.left, r });
     };
     measure();
     const watch = new ResizeObserver(measure);
@@ -43,7 +49,7 @@ export function TabbedSurface({ tab, beside, className, children }: { tab: React
   const d = shape ? outline(shape) : "";
   return (
     <div ref={all} className="relative isolate text-card-foreground">
-      <svg aria-hidden className="tabbed-glass pointer-events-none absolute inset-0 -z-10 h-full w-full">
+      <svg aria-hidden className="tabbed-glass pointer-events-none absolute left-0 -z-10 w-full" style={{ top: shape?.y, height: shape?.h }}>
         <defs>
           <clipPath id={`${id}c`}>
             <path d={d} />
@@ -61,8 +67,8 @@ export function TabbedSurface({ tab, beside, className, children }: { tab: React
           <path d={d} className="edge" />
         </g>
       </svg>
-      <div className="flex items-center justify-between">
-        <div className="min-w-0 flex-1 pr-3">{beside}</div>
+      <div className="flex items-end justify-between">
+        <div className="min-w-0 flex-1" style={{ paddingRight: CURVE / 2 }}>{beside}</div>
         <div ref={top} className="shrink-0">
           {tab}
         </div>

@@ -38,26 +38,38 @@ const longDate = (n: number) => {
   return `${WEEKDAYS[d.w]}, ${MONTHS[d.m]} ${d.d}`;
 };
 
-const DateLine = ({ today }: { today: number }) => (
-  <p className="text-[0.9rem] leading-tight text-balance text-muted-foreground">
-    <span className="max-[359px]:hidden">{longDate(today)}</span>
-    <span className="min-[360px]:hidden">{WEEKDAYS[dateOf(today).w].slice(0, 3)}, {shortDate(today)}</span>
-  </p>
-);
+/** The name, and the date centered over the card's open edge. A longer name runs on
+ *  above the tab. */
+function Greeting({ today }: { today: number | null }) {
+  const { data: social, isPending } = useSocial();
+  const name = social?.profile.name?.split(/\s+/)[0];
+  return (
+    <div className="flex flex-col">
+      <h1 className="min-h-9 w-max max-w-[calc(100vw-3rem)] min-w-full pl-1.5 text-3xl font-bold tracking-tight break-words lg:max-w-xl">{isPending ? "" : name ? `Hey ${name}!` : "Hey!"}</h1>
+      <div className="flex h-11 items-center justify-center lg:justify-start lg:pl-1.5 text-[0.875rem] whitespace-nowrap text-muted-foreground">
+        {today !== null && (
+          <p>
+            <span className="max-[359px]:hidden">{longDate(today)}</span>
+            <span className="min-[360px]:hidden">{WEEKDAYS[dateOf(today).w].slice(0, 3)}, {shortDate(today)}</span>
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /** Home: what to read now, and one button. */
 export default function TodayPage() {
   const r = useReading();
-  const { data: social, isPending } = useSocial();
-  const name = social?.profile.name?.split(/\s+/)[0];
+  const { data: social } = useSocial();
   return (
-    <div className="mx-auto w-full max-w-xl space-y-6">
-      <header className="mt-3 mb-1 lg:mt-4">
-        <h1 className="min-h-9 text-3xl font-bold tracking-tight break-words">{isPending ? "" : name ? `Hey ${name}!` : "Hey!"}</h1>
-      </header>
+    <div className="mx-auto mt-3 w-full max-w-xl space-y-6 lg:mt-4">
       {r.loading || r.today === null ? (
         <div role="status" aria-label="Loading">
-          <div className="flex h-11 items-center">{r.today !== null && <DateLine today={r.today} />}</div>
+          {/* As wide as the edge will be, so nothing moves. */}
+          <div className="pr-[calc(8.52rem+15px)]">
+            <Greeting today={r.today} />
+          </div>
           <div className="h-96 animate-pulse rounded-xl bg-skeleton" />
         </div>
       ) : !r.plan || r.over || r.waiting || !r.day ? (
@@ -126,7 +138,7 @@ const quiet = "border border-border bg-(--glass-bg) text-foreground";
 /** The book, what to read, and the way in. */
 function Hero({ today, over, title, children }: { today: number | null; over?: string; title: string; children: React.ReactNode }) {
   return (
-    <TabbedSurface beside={today !== null && <DateLine today={today} />} tab={<LogReading today={today} />} className="p-6">
+    <TabbedSurface beside={<Greeting today={today} />} tab={<LogReading today={today} />} className="p-6">
       <div className="flex items-center justify-between gap-5">
         <div className="min-w-0">
           {over && <p className="mb-1 text-muted-foreground">{over}</p>}
@@ -167,7 +179,7 @@ function Reading({ r, day }: { r: R; day: PlanDay }) {
 
   return (
     <>
-      <TabbedSurface beside={<DateLine today={r.today!} />} tab={<LogReading today={r.today} />} className="space-y-5 p-6">
+      <TabbedSurface beside={<Greeting today={r.today} />} tab={<LogReading today={r.today} />} className="space-y-5 p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-xl font-bold tracking-tight">

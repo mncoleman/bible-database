@@ -664,7 +664,6 @@ svg[data-play] {
   & .ic-ray { animation-name: ic-ray; animation-duration: 0.3s; }
   & .ic-pop { animation-name: ic-pop; animation-duration: 0.9s; }
   & .ic-page { animation-name: ic-page; }
-  & .ic-cross { animation-name: ic-cross; transform-origin: 17px 10.5px; }
   & .ic-meet-a { animation-name: ic-meet-a; }
   & .ic-meet-b { animation-name: ic-meet-b; }
   & .ic-nod { animation-name: ic-nod; }
@@ -683,7 +682,6 @@ svg[data-play] {
 @keyframes ic-ray { from { opacity: 0; } }
 @keyframes ic-pop { 0% { transform: scale(0.6); } 40% { transform: scale(1.15); } 100% { transform: scale(1); } }
 @keyframes ic-page { 0% { transform: scaleX(1); opacity: 1; } 85% { opacity: 1; } 100% { transform: scaleX(-1); opacity: 0; } }
-@keyframes ic-cross { 0%, 40% { transform: scale(0); } 80% { transform: scale(1.25); } }
 @keyframes ic-meet-a { 35% { transform: translateX(-2px); } 65% { transform: translateX(1px) rotate(4deg); } }
 @keyframes ic-meet-b { 35% { transform: translateX(2px); } 65% { transform: translateX(-1px) rotate(-4deg); } }
 @keyframes ic-nod { 40% { transform: translateY(-2px); } 70% { transform: translateY(0.5px); } }

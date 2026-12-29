@@ -19,7 +19,8 @@ const ICONS = {
       <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
       <path className="ic-draw" pathLength={1} d="M5.5 8H8" />
       <path className="ic-draw" pathLength={1} d="M5.5 12H8" />
-      <path className="ic-cross" d="M17 7.5v6M15.25 9.5h3.5" />
+      <path className="ic-draw" pathLength={1} d="M16 8h2.5" />
+      <path className="ic-draw" pathLength={1} d="M16 12h2.5" />
       <path className="ic-page" d="M12 7a4 4 0 0 1 4-4h5v15h-6a3 3 0 0 0-3 3z" />
     </>
   ),
