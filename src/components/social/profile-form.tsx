@@ -9,6 +9,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useSocialAction } from "@/hooks/use-social";
 import { useUsernameCheck } from "@/hooks/use-username-check";
 import { USERNAME_RULE, usernameFrom } from "@/lib/social/username";
+import { VISIBILITY_TEXT } from "@/lib/social/visibility";
 import type { Social } from "@/lib/social/types";
 
 /** Whether they're in the people list. */
@@ -139,9 +140,7 @@ export function ProfileForm({
           <Label id="social-visibility">Profile</Label>
           <Visibility isPublic={findable} onChange={setFindable} labelledBy="social-visibility" />
           <p className="text-xs text-muted-foreground">
-            {findable
-              ? "Your name and username are in the people list, so anyone here can add you. Only friends and groups see your reading."
-              : "You're not in the people list. Only people in your groups, or with your invite link, can add you."}
+            {VISIBILITY_TEXT[findable ? "public" : "private"]}
           </p>
         </div>
       )}

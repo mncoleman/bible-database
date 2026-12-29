@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { InfoTip } from "@/components/simple/info-tip";
 import { Segmented } from "@/components/simple/ui";
 import { socialCall } from "@/hooks/use-social";
+import { VISIBILITY_TEXT } from "@/lib/social/visibility";
 import type { Social } from "@/lib/social/types";
 
 /** Public or private, saved as it's switched. */
@@ -24,17 +25,17 @@ export function Visibility({ social }: { social: Social }) {
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["social"], exact: true }),
   });
+  const value = social.profile.findable ? "public" : "private";
   return (
     <div className="flex items-center">
       {/* The smallest phones have no room for it beside the heading. */}
       <span className="max-[359px]:hidden"><InfoTip label="About public and private">
-        Public: anyone here can find you by name and ask to be friends. Private: only people in your groups, or with
-        your invite link, can. Either way, only friends and groups see your reading.
+        {VISIBILITY_TEXT[value]}
       </InfoTip></span>
       <div className="[&_button]:px-2.5 max-[359px]:[&_button]:px-1.5">
         <Segmented
           label="Profile"
-          value={social.profile.findable ? "public" : "private"}
+          value={value}
           options={[
             { value: "public", label: "Public" },
             { value: "private", label: "Private" },
