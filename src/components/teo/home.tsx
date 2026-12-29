@@ -96,7 +96,7 @@ export function TeoHome() {
     }
     const meters = block[0] === "goal" || block[0] === "completion";
     const inside = meters ? (
-      <div className="flex justify-evenly gap-4 p-6">{block.map((id) => <Fragment key={id}>{cards[id]}</Fragment>)}</div>
+      <div className="flex justify-between gap-3 px-4 py-3.5 sm:justify-start sm:gap-10">{block.map((id) => <Fragment key={id}>{cards[id]}</Fragment>)}</div>
     ) : (
       cards[block[0]]
     );
@@ -139,29 +139,31 @@ function Meter({ name, done, of, counts }: { name: string; done: number; of: num
   const around = 2 * Math.PI * 52;
   const shown = percent > 0 && percent < 1 ? "<1" : Math.floor(percent);
   return (
-    <div className="flex min-w-0 flex-col items-center gap-3 text-center">
-      <div className="relative h-28 w-28" role="img" aria-label={`${name}: ${shown}%, ${done.toLocaleString()} of ${of.toLocaleString()} verses`}>
+    <div className="flex min-w-0 items-center gap-2">
+      <div className="relative h-11 w-11 shrink-0" role="img" aria-label={`${name}: ${shown}%, ${done.toLocaleString()} of ${of.toLocaleString()} verses`}>
         <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
-          <circle cx="60" cy="60" r="52" fill="none" strokeWidth="9" className="stroke-foreground/10" />
+          <circle cx="60" cy="60" r="52" fill="none" strokeWidth="11" className="stroke-foreground/10" />
           <circle
             cx="60"
             cy="60"
             r="52"
             fill="none"
-            strokeWidth="9"
+            strokeWidth="11"
             strokeLinecap="round"
             strokeDasharray={around}
             strokeDashoffset={around * (1 - percent / 100)}
             className={cn("transition-[stroke-dashoffset] duration-700 motion-reduce:transition-none", percent >= 100 ? "stroke-success" : "stroke-primary", !percent && "opacity-0")}
           />
         </svg>
-        <span className="absolute inset-0 flex items-center justify-center text-2xl font-bold tabular-nums">{shown}%</span>
+        <span className="absolute inset-0 flex items-center justify-center text-[0.6875rem] font-bold tabular-nums">{shown}%</span>
       </div>
-      <div>
-        <h2 className="text-sm font-semibold">{name}</h2>
+      <div className="min-w-0">
+        <h2 className="text-sm leading-tight font-semibold whitespace-nowrap">{name}</h2>
         {counts && (
-          <p className="text-sm text-muted-foreground tabular-nums">
-            {done.toLocaleString()} / {of.toLocaleString()}
+          <p className="mt-0.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+            {done.toLocaleString()}
+            {/* The smallest phones have no room for both. */}
+            <span className="max-[359px]:hidden"> / {of.toLocaleString()}</span>
           </p>
         )}
       </div>
@@ -180,7 +182,7 @@ function GoalMeter({ r, entries, counts }: { r: R; entries: LogEntry[]; counts: 
 
 function CompletionMeter({ entries, from, counts }: { entries: LogEntry[]; from: string | null; counts: boolean }) {
   const done = useMemo(() => Bible.countUniqueRangeVerses(rangesOf(entries.filter((e) => !from || e.date >= from))), [entries, from]);
-  return <Meter name="Bible completion" done={done} of={Bible.getTotalVerseCount()} counts={counts} />;
+  return <Meter name="Bible" done={done} of={Bible.getTotalVerseCount()} counts={counts} />;
 }
 
 /** The day's chapters: tap one to open it, hold or swipe to mark it. */
