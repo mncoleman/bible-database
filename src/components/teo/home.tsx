@@ -15,7 +15,8 @@ import { PersonSheet } from "@/components/simple/person-sheet";
 import { TabbedSurface } from "@/components/simple/tabbed-surface";
 import { BigButton, List, Ring, Row, Shortcuts, Surface } from "@/components/simple/ui";
 import { Arrange } from "@/components/teo/arrange";
-import { ReadingSource } from "@/components/teo/source";
+import { SelectChapters } from "@/components/teo/select-chapters";
+import { Button } from "@/components/ui/button";
 import { useCatchUp } from "@/hooks/use-catch-up";
 import { useChapterUrl } from "@/hooks/use-chapter-url";
 import { useDayGoals } from "@/hooks/use-day-goals";
@@ -186,6 +187,8 @@ function CompletionMeter({ entries, from, counts }: { entries: LogEntry[]; from:
 function Reading({ r }: { r: R }) {
   const url = useChapterUrl();
   const { catchUp, busy } = useCatchUp(r);
+  const [selecting, setSelecting] = useState(false);
+  const [saving, setSaving] = useState(false);
   if (!r.plan || r.over || r.waiting || !r.day) {
     return (
       <div className="space-y-5 p-6">
@@ -206,10 +209,25 @@ function Reading({ r }: { r: R }) {
           <h2 className="text-xl font-bold tracking-tight">{finished ? "All done for today" : day.d === r.today ? "Today's reading" : longDate(day.d)}</h2>
           {!finished && left > 0 && <p className="text-muted-foreground">{minutesText(left) || "Under a minute"}{started && " left"}</p>}
         </div>
-        <ReadingSource />
+        {r.chapters.length > 0 && (
+          <Button variant="outline" disabled={saving} onClick={() => setSelecting(!selecting)}>{selecting ? "Cancel" : "Select"}</Button>
+        )}
       </div>
-      <DayChapters day={day} read={r.read} chapterUrl={url} onToggleChapter={r.toggleChapter} />
-      <div className="grid gap-2.5 empty:hidden">
+      {selecting ? (
+        <SelectChapters
+          chapters={r.chapters}
+          read={r.read}
+          busy={saving}
+          onDone={async (on, off) => {
+            setSaving(true);
+            if ((!on.length && !off.length) || (await r.setChapters(on, off))) setSelecting(false);
+            setSaving(false);
+          }}
+        />
+      ) : (
+        <DayChapters day={day} read={r.read} chapterUrl={url} onToggleChapter={r.toggleChapter} />
+      )}
+      <div className={cn("grid gap-2.5 empty:hidden", selecting && "hidden")}>
         {first !== undefined ? (
           <>
             <ChapterLink url={url(first)} className={bigButton}>{started ? "Keep reading" : "Start reading"}</ChapterLink>

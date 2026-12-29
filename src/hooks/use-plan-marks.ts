@@ -15,6 +15,7 @@ import {
   type PlanConfig,
   type PlanDay,
 } from "@/lib/plan/plan";
+import { unmarkChapters } from "@/lib/plan/unmark";
 import type { LogEntry } from "@/lib/types";
 
 /** Plan progress for a signed-in reader. There's no separate progress record:
@@ -161,9 +162,49 @@ export function usePlanMarks(config: PlanConfig | null, today: number | null, en
     [config, today, read, entries, create.isPending, createOne, qc]
   );
 
+  /** Marks and unmarks many chapters in one go. False when nothing was saved. */
+  const setChapters = useCallback(
+    async (on: number[], off: number[]): Promise<boolean> => {
+      if (!config || today === null || saving.current.size || create.isPending) return false;
+      const since = countsFrom(config);
+      if (today < since) {
+        toast.error("You can mark readings once the plan starts.");
+        return false;
+      }
+      try {
+        if (on.length) await create.mutateAsync(entriesFor(on, toIso(today)));
+        if (!off.length) return true;
+        const { gone, rest, early } = unmarkChapters(
+          qc.getQueryData<LogEntry[]>(["log-entries"]) ?? [],
+          off,
+          toIso(since),
+          toIso(config.start)
+        );
+        if (gone.length) {
+          // Saved first, so a lost connection can't lose reading.
+          if (rest.length) await api("/api/log-entries/bulk", { method: "POST", body: JSON.stringify({ entries: rest }) });
+          await Promise.all(gone.map((id) => api(`/api/log-entries/${id}`, { method: "DELETE" })));
+          await qc.invalidateQueries({ queryKey: ["log-entries"] });
+        }
+        if (early) {
+          toast.message("Some of this was logged before you joined the plan", {
+            description: "You can change it on the Calendar page.",
+            duration: 5000,
+          });
+        }
+        return true;
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "That didn't save");
+        void qc.invalidateQueries({ queryKey: ["log-entries"] });
+        return false;
+      }
+    },
+    [config, today, create, qc]
+  );
+
   useEffect(() => {
     latest.current = toggleChapter;
   }, [toggleChapter]);
 
-  return { read, toggle, toggleChapter, isLoading, busy: create.isPending };
+  return { read, toggle, toggleChapter, setChapters, isLoading, busy: create.isPending };
 }
