@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CalendarDialog } from "@/components/plan/calendar-dialog";
 import { DateInput } from "@/components/date-input";
@@ -21,7 +21,9 @@ import {
   WEEKDAYS,
   WORDS_PER_MINUTE,
   buildPlan,
+  count,
   countsFrom,
+  currentCycle,
   cycleByKey,
   cycleToJoin,
   dateOf,
@@ -32,12 +34,15 @@ import {
   fromIso,
   inGroupPlan,
   minutesText,
+  nextCycle,
   planTitle,
   readingStyle,
   rebalance,
   shortDate,
   toHash,
   toIso,
+  type ChallengePlan,
+  type Cycle,
   type Order,
   type PlanConfig,
 } from "@/lib/plan/plan";
@@ -146,7 +151,7 @@ export function SimplePlan() {
       </Surface>
 
       <List title="Change">
-        <Row label="Length" value={inGroupPlan(cfg) ? cycleByKey(cfg.k)!.plan.name : `To ${shortDate(cfg.end)}`} onClick={() => setPart("length")} />
+        <Row label="Length and dates" value={inGroupPlan(cfg) ? cycleByKey(cfg.k)!.plan.name : `To ${shortDate(cfg.end)}`} onClick={() => setPart("length")} />
         <Row label="Order" value={ORDER_NAMES[cfg.order]} onClick={() => setPart("order")} />
         <Row label="Days" value={daysName(cfg.days)} onClick={() => setPart("days")} />
         <Row label="Books" value={set ? set[0] : `${cfg.books.length} books`} onClick={() => setPart("books")} />
@@ -177,7 +182,7 @@ export function SimplePlan() {
         </ConfirmButton>
       </div>
 
-      <Sheet open={part === "length"} onClose={() => setPart(null)} title="Length">
+      <Sheet open={part === "length"} onClose={() => setPart(null)} title="Length and dates">
         <LengthChoice today={today} cfg={cfg} busy={false} read={r.read} onSave={change} />
       </Sheet>
       {(part === "order" || part === "days" || part === "books") && (
@@ -239,6 +244,14 @@ const ORDER_NOTES: Record<Order, string> = {
   hebrew: "Law, Prophets, Writings",
 };
 
+/** This time around and the next few, with the chosen one always among them. */
+function comingUp(plan: ChallengePlan, today: number, chosen: Cycle | null): Cycle[] {
+  const list = [currentCycle(plan, today)];
+  while (list.length < 4) list.push(nextCycle(list.at(-1)!));
+  if (chosen && !list.some((c) => c.key === chosen.key)) list.push(chosen);
+  return list.sort((a, b) => a.start - b.start);
+}
+
 function LengthChoice({
   today,
   cfg,
@@ -254,64 +267,87 @@ function LengthChoice({
 }) {
   const group = cfg && inGroupPlan(cfg) ? cycleByKey(cfg.k)! : null;
   const [picked, setPicked] = useState<string>(group?.key ?? (cfg ? "own" : ""));
-  const [end, setEnd] = useState(toIso(cfg && !group && cfg.end > today ? cfg.end : today + 364));
+  const mine = cfg && !group && cfg.end > today ? cfg : null;
+  const [begin, setBegin] = useState(toIso(mine?.start ?? today));
+  const [end, setEnd] = useState(toIso(mine?.end ?? today + 364));
   const keep = cfg ? { order: cfg.order, days: cfg.days, psalm: cfg.psalm, proverb: cfg.proverb } : {};
   const books = cfg?.books ?? ALL_BOOKS;
+  const cycle = cycleByKey(picked);
 
-  const cycles = CHALLENGE_PLANS.map((p) => (group && group.plan.id === p.id && group.end >= today ? group : cycleToJoin(p, today)));
   // Close enough to choose by. The exact days are worked out when it's saved.
   const perDay = (start: number, finish: number, all: boolean) => {
     const counts = today > start ? (x: number) => !read.has(x) : () => true;
     const words = CHAPTERS.reduce((n, c, x) => n + ((all || books.includes(c.b)) && counts(x) ? c.w : 0), 0);
     return `${Math.max(1, Math.round(words / (finish - Math.max(start, today) + 1) / WORDS_PER_MINUTE))} min a day`;
   };
-  const finish = fromIso(end);
-  const valid = finish !== null && finish > today && finish - today < MAX_PLAN_DAYS;
 
-  const own = (day: number): PlanConfig => {
-    const start = cfg && !group && cfg.start <= today && day - cfg.start < MAX_PLAN_DAYS ? cfg.start : today;
-    return { ...(cfg ?? defaultConfig(today)), books, start, end: day, rb: null };
+  const pick = (c: Cycle) => {
+    setPicked(c.key);
+    if (cfg && c.key !== group?.key) onSave({ ...freshConfig(c), ...keep });
+  };
+
+  /** Their own dates as a plan, or null while they don't make one. */
+  const own = (from: string, to: string): PlanConfig | null => {
+    const start = fromIso(from);
+    const finish = fromIso(to);
+    if (start === null || finish === null || finish <= today || finish <= start || finish - start >= MAX_PLAN_DAYS) return null;
+    return { ...(cfg ?? defaultConfig(today)), books, start, end: finish, rb: null };
+  };
+  const dates = own(begin, end);
+  const setDates = (from: string, to: string) => {
+    setBegin(from);
+    setEnd(to);
+    const next = own(from, to);
+    if (cfg && next) onSave(next);
   };
 
   const submit = () => {
-    if (picked === "own") {
-      if (!valid) return void toast.error("Choose a later finish date, up to three years out.");
-      return onSave(own(finish!));
-    }
-    onSave({ ...freshConfig(cycleByKey(picked)!), ...keep });
+    if (picked !== "own") return onSave({ ...freshConfig(cycleByKey(picked)!), ...keep });
+    if (!dates) return void toast.error("Choose a finish after the start, up to three years out.");
+    onSave(dates);
   };
 
   return (
     <div className="space-y-5">
       <List title="With the group">
-        {cycles.map((c) => (
-          <Choice
-            key={c.key}
-            on={picked === c.key}
-            label={c.plan.name}
-            note={`${c.start > today ? `Starts ${shortDate(c.start)}` : `Ends ${shortDate(c.end)}`} · ${perDay(c.start, c.end, true)}`}
-            onClick={() => {
-              setPicked(c.key);
-              if (cfg && c.key !== group?.key) onSave({ ...freshConfig(c), ...keep });
-            }}
-          />
-        ))}
+        {CHALLENGE_PLANS.map((p) => {
+          const on = cycle?.plan.id === p.id;
+          const usual = group?.plan.id === p.id && group.end >= today ? group : cycleToJoin(p, today);
+          return (
+            <Fragment key={p.id}>
+              <Choice on={on} label={p.name} note={perDay(usual.start, usual.end, true)} onClick={() => !on && pick(usual)} />
+              {on && (
+                <li className="bg-foreground/4">
+                  <ul aria-label={`${p.name} dates`} className="divide-y divide-border pl-5">
+                    {comingUp(p, today, cycle).map((c) => (
+                      <Choice
+                        key={c.key}
+                        on={c.key === picked}
+                        label={`${shortDate(c.start)} to ${shortDate(c.end, true)}`}
+                        note={c.start > today ? `Starts in ${count(c.start - today, "day")}` : c.end < today ? "Ended" : `Going on now, ${count(c.end - today + 1, "day")} left`}
+                        onClick={() => pick(c)}
+                      />
+                    ))}
+                  </ul>
+                </li>
+              )}
+            </Fragment>
+          );
+        })}
       </List>
       <List title="On your own">
-        <Choice on={picked === "own"} label="Pick a finish date" note={picked === "own" && valid ? perDay(today - 1, finish!, false) : undefined} onClick={() => setPicked("own")} />
+        <Choice on={picked === "own"} label="Pick your own dates" note={picked === "own" && dates ? perDay(dates.start, dates.end, false) : undefined} onClick={() => setPicked("own")} />
         {picked === "own" && (
-          <li className="px-4 py-4">
-            <label htmlFor="finish" className="sr-only">Finish date</label>
-            <DateInput
-              id="finish"
-              value={end}
-              min={toIso(today + 1)}
-              onChange={(v) => {
-                setEnd(v);
-                const day = fromIso(v);
-                if (cfg && day !== null && day > today && day - today < MAX_PLAN_DAYS) onSave(own(day));
-              }}
-            />
+          <li className="grid gap-3 px-5 py-4 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <label htmlFor="start" className="text-sm text-muted-foreground">Start</label>
+              <DateInput id="start" value={begin} onChange={(v) => setDates(v, end)} />
+            </div>
+            <div className="grid gap-1.5">
+              <label htmlFor="finish" className="text-sm text-muted-foreground">Finish</label>
+              <DateInput id="finish" value={end} min={toIso(today + 1)} onChange={(v) => setDates(begin, v)} />
+            </div>
+            {!dates && <p className="text-sm text-destructive sm:col-span-2" role="alert">Choose a finish after the start, up to three years out.</p>}
           </li>
         )}
       </List>
