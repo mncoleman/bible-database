@@ -100,7 +100,7 @@ export default function StartPage() {
 
   if (step === "name") {
     return (
-      <Screen step={step} title="What's your name?" note="Friends you read with will see it.">
+      <Screen step={step} title="What's your name?" note="Friends and groups you join will see it, and what you read.">
         <NameForm profile={social.profile} submit="Continue" onSaved={() => setStep(r.plan ? "remind" : "pace")} />
       </Screen>
     );

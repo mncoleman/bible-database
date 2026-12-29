@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { PUBLIC } from "@/lib/public-pages";
 import { useMe } from "@/hooks/use-me";
 import { useUpdateUserSettings, useUserSettings } from "@/hooks/use-user-settings";
+import { deviceIsOn, pushSubscription } from "@/lib/push-device";
 import { keptInvite } from "@/lib/social/invite";
 
 /** Small things to do once someone is signed in: remember their time zone, so
@@ -48,11 +49,13 @@ export function AccountSync() {
     try {
       const last = localStorage.getItem("last-account");
       localStorage.setItem("last-account", me.id);
-      if (!last || last === me.id) return;
+      if (!last || last === me.id) return void deviceIsOn().catch(() => {});
     } catch {
       return;
     }
     navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_AUTH_CACHE" });
+    // Their notifications too.
+    void pushSubscription().then((s) => s?.unsubscribe()).catch(() => {});
     void qc.invalidateQueries();
   }, [me, qc]);
 

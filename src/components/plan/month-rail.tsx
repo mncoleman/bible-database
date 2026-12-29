@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { MONTHS, dateOf, isDayRead, type PlanDay } from "@/lib/plan/plan";
 import { cn } from "@/lib/utils";
@@ -28,9 +28,24 @@ function stops() {
 const heightOf = (e: React.PointerEvent) =>
   e.pointerType === "mouse" ? e.clientY : e.screenY / (window.visualViewport?.scale ?? 1);
 
+type Props = { days: PlanDay[]; today: number; read: ReadonlySet<number> };
+
+const WIDE = "(min-width: 64rem)";
+const onWide = (cb: () => void) => {
+  const m = window.matchMedia(WIDE);
+  m.addEventListener("change", cb);
+  return () => m.removeEventListener("change", cb);
+};
+
+/** Only on computers. On a phone it got in the way of ordinary scrolling. */
+export function MonthRail(props: Props) {
+  const wide = useSyncExternalStore(onWide, () => window.matchMedia(WIDE).matches, () => false);
+  return wide ? <Rail {...props} /> : null;
+}
+
 /** A bookmark that follows you through a long plan. Drag it, or choose a month.
  *  Each stretch of the rail fills in as that month gets read. */
-export function MonthRail({ days, today, read }: { days: PlanDay[]; today: number; read: ReadonlySet<number> }) {
+function Rail({ days, today, read }: Props) {
   const rail = useRef<HTMLDivElement>(null);
   const ribbon = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
@@ -161,7 +176,7 @@ export function MonthRail({ days, today, read }: { days: PlanDay[]; today: numbe
       <div
         aria-hidden
         className={cn(
-          "absolute inset-0 hidden rounded-l-xl border border-r-0 bg-popover opacity-0 shadow-lg transition-opacity lg:block min-[90rem]:hidden",
+          "absolute inset-0 rounded-l-xl border border-r-0 bg-popover opacity-0 shadow-lg transition-opacity min-[90rem]:hidden",
           "group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:opacity-100",
           dragging && "opacity-100"
         )}
@@ -174,11 +189,11 @@ export function MonthRail({ days, today, read }: { days: PlanDay[]; today: numbe
             onClick={() => jump(i)}
             aria-label={`${month.name} ${month.year}`}
             aria-current={i === current ? "true" : undefined}
-            className="flex min-h-0 flex-1 items-stretch justify-end gap-3 max-lg:invisible"
+            className="flex min-h-0 flex-1 items-stretch justify-end gap-3"
           >
             <span
               className={cn(
-                "hidden text-xs leading-none transition-[opacity,color] lg:block min-[90rem]:pointer-events-auto min-[90rem]:opacity-100",
+                "text-xs leading-none transition-[opacity,color] min-[90rem]:pointer-events-auto min-[90rem]:opacity-100",
                 "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:opacity-100",
                 dragging && "opacity-100",
                 i === current ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"
@@ -186,7 +201,7 @@ export function MonthRail({ days, today, read }: { days: PlanDay[]; today: numbe
             >
               {i % every === 0 && month.name.slice(0, 3)}
             </span>
-            <span className="visible -mr-1.5 flex pr-1.5 lg:pointer-events-auto min-[90rem]:-mr-3 min-[90rem]:pr-3">
+            <span className="pointer-events-auto -mr-1.5 flex pr-1.5 min-[90rem]:-mr-3 min-[90rem]:pr-3">
               <span className="relative my-px w-[3px] overflow-hidden rounded-full bg-foreground/15">
                 <span className="absolute inset-x-0 top-0 bg-primary" style={{ height: `${month.read * 100}%` }} />
               </span>
@@ -213,14 +228,14 @@ export function MonthRail({ days, today, read }: { days: PlanDay[]; today: numbe
           onPointerUp={release}
           onPointerCancel={release}
           onLostPointerCapture={release}
-          className="pointer-events-auto absolute right-0 flex h-12 w-11 lg:h-11 lg:w-4 -translate-y-1/2 cursor-grab touch-none items-center justify-end active:cursor-grabbing"
+          className="pointer-events-auto absolute right-0 flex h-11 w-4 -translate-y-1/2 cursor-grab touch-none items-center justify-end active:cursor-grabbing"
         >
           <span
             className={cn(
               "pointer-events-none absolute right-9 whitespace-nowrap rounded-lg border bg-popover px-3 py-1.5 text-sm font-medium text-popover-foreground shadow-lg transition-opacity",
               dragging || moving ? "opacity-100" : "opacity-0",
-              !dragging && "lg:group-hover:opacity-0 min-[90rem]:opacity-0",
-              dragging && "lg:right-20"
+              !dragging && "group-hover:opacity-0 min-[90rem]:opacity-0",
+              dragging && "right-20"
             )}
           >
             {months[Math.min(current, n - 1)].name} {months[Math.min(current, n - 1)].year}

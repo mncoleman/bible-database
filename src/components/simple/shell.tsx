@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
@@ -20,9 +21,30 @@ const TABS: { href: string; label: string; icon: IconName; also: string[] }[] = 
 
 const under = (pathname: string, p: string) => pathname === p || pathname.startsWith(`${p}/`);
 
+/** The page to show as open: the one just tapped, before it has arrived. */
+function useTappedPath() {
+  const pathname = usePathname();
+  const [tapped, setTapped] = useState<{ to: string; from: string } | null>(null);
+  // It arrived, or they went somewhere else.
+  if (tapped && tapped.from !== pathname) setTapped(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  return {
+    path: tapped?.from === pathname && tapped.to ? tapped.to : pathname,
+    tap: (to: string) => {
+      setTapped({ to, from: pathname });
+      // If it never comes, the bar goes back to the page that's really open.
+      // Not null: React has already seen null while preparing the page that
+      // never came, and would skip it as no change.
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setTapped({ to: "", from: "" }), 8000);
+    },
+  };
+}
+
 /** Four places, always in the same spot: a bar on phones, a sidebar on computers. */
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { path: open, tap } = useTappedPath();
   const { data: me } = useMe();
   const onPublicPage = pathname === "/" || PUBLIC.some((p) => under(pathname, p));
   const signedIn = me === undefined ? !onPublicPage : !!me;
@@ -56,7 +78,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }
 
   const links = TABS.map((t) => {
-    const on = [t.href, ...t.also].some((p) => under(pathname, p));
+    const on = [t.href, ...t.also].some((p) => under(open, p));
     return { ...t, on, dot: t.href === "/groups" && waiting };
   });
   const dot = <span className="absolute -top-[3px] -right-[5px] block h-[10px] w-[10px] rounded-full bg-destructive ring-2 ring-card" />;
@@ -72,6 +94,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link
             key={t.href}
             href={t.href}
+            prefetch
+            onNavigate={() => tap(t.href)}
             aria-current={t.on ? "page" : undefined}
             className={cn("flex h-12 items-center gap-3 rounded-xl px-3 outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50", t.on ? "bg-muted font-semibold" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")}
           >
@@ -110,6 +134,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <Link
                 key={t.href}
                 href={t.href}
+                prefetch
+                onNavigate={() => tap(t.href)}
                 aria-current={t.on ? "page" : undefined}
                 className={cn("flex flex-1 flex-col items-center justify-center gap-1 rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", t.on ? "text-foreground" : "text-muted-foreground")}
               >

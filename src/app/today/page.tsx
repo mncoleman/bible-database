@@ -11,7 +11,7 @@ import { CheckCircle, List, Row, Shortcuts, Surface } from "@/components/simple/
 import { useChapterUrl } from "@/hooks/use-chapter-url";
 import { useReading } from "@/hooks/use-reading";
 import { useSaveReadingPlan } from "@/hooks/use-reading-plan";
-import { useSocial } from "@/hooks/use-social";
+import { useJoinChallenge, useSocial } from "@/hooks/use-social";
 import { useUserSettings } from "@/hooks/use-user-settings";
 import {
   CHAPTERS,
@@ -40,6 +40,7 @@ export default function TodayPage() {
   const { data: social, isPending } = useSocial();
   const { data: settings } = useUserSettings();
   const router = useRouter();
+  const { join, busy: joining } = useJoinChallenge();
   // Nothing read, no plan, and never been through the start.
   const isNew = !r.loading && settings !== undefined && !settings?.guide_done && !r.plan && !r.read.size;
   useEffect(() => {
@@ -59,6 +60,11 @@ export default function TodayPage() {
         <NoPlan r={r} />
       ) : (
         <Reading r={r} day={r.day} />
+      )}
+      {social?.challenge && !isNew && (
+        <List>
+          <Row label={`Join ${social.challenge.name}`} note="See how everyone's reading is going" disabled={joining} onClick={() => (social.profile.name ? join(social.challenge!.name) : router.push("/groups?join=challenge"))} />
+        </List>
       )}
       <Shortcuts
         items={[

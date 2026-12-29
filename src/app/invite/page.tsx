@@ -77,7 +77,7 @@ function SignedIn({ invite }: { invite: string }) {
           ? group
             ? "You're already in this group."
             : "You're already friends."
-          : `${group ? `${count(seen.members, "member")}. You'll all` : "You'll"} see each other's plan and how the reading is going. You can stop at any time.`
+          : `${group ? `${count(seen.members, "member")}. You'll all` : "You'll"} see each other's plan and the chapters you read each day. You can stop at any time.`
       }
     >
       {seen.already ? (

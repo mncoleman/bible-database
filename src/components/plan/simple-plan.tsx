@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { CalendarLinks } from "@/components/simple/calendar-links";
 import { DateInput } from "@/components/date-input";
 import { ConfirmButton } from "@/components/social/confirm-button";
 import { BigButton, Bar, CheckCircle, Choice, List, Loading, Page, Row, Sheet, Surface } from "@/components/simple/ui";
@@ -30,6 +31,7 @@ import {
   fromHash,
   fromIso,
   inGroupPlan,
+  isCustomized,
   minutesText,
   planTitle,
   rebalance,
@@ -56,7 +58,7 @@ const daysName = (days: number[]) =>
       ? "Weekdays"
       : days.map((d) => WEEKDAYS[d].slice(0, 3)).join(", ");
 
-type Part = "length" | "order" | "days" | "books" | "share";
+type Part = "length" | "order" | "days" | "books" | "share" | "calendar";
 
 /** The plan as a few plain choices. Each opens on its own. */
 export function SimplePlan() {
@@ -103,7 +105,9 @@ export function SimplePlan() {
     );
   };
 
-  const sharedSheet = shared && !same(shared, cfg) && (
+  // A plain link to the plan they are already in opens their own version.
+  const theirs = !!shared && !!cfg && shared.k === cfg.k && inGroupPlan(cfg) && !isCustomized(shared);
+  const sharedSheet = shared && !theirs && !same(shared, cfg) && (
     <Sheet open onClose={() => setShared(null)} title={planTitle(shared)} note={`${shortDate(shared.start, true)} to ${shortDate(shared.end, true)}`}>
       <BigButton disabled={save.isPending} onClick={() => store(shared)}>{cfg ? "Switch to this plan" : "Follow this plan"}</BigButton>
     </Sheet>
@@ -188,7 +192,7 @@ export function SimplePlan() {
               }
             }}
           />
-          <Row label="Add to calendar" trail={null} onClick={() => download("bible-reading-plan.ics", "text/calendar", toIcs(cfg, built))} />
+          <Row label="Add to calendar" onClick={() => setPart("calendar")} />
           <Row
             label="PDF"
             trail={null}
@@ -202,6 +206,9 @@ export function SimplePlan() {
           />
           <Row label="Spreadsheet" trail={null} onClick={() => download("bible-reading-plan.csv", "text/csv", toCsv(built, r.read))} />
         </List>
+      </Sheet>
+      <Sheet open={part === "calendar"} onClose={() => setPart(null)} title="Add to calendar" note="Your readings show in your calendar and follow any change to your plan.">
+        <CalendarLinks onDownload={() => download("bible-reading-plan.ics", "text/calendar", toIcs(cfg.k, built))} />
       </Sheet>
       {sharedSheet}
     </Page>

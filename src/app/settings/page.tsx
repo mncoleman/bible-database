@@ -13,6 +13,7 @@ import { Notifications, clock } from "@/components/simple/notifications";
 import { TelegramButton } from "@/components/telegram-button";
 import { ConfirmButton } from "@/components/social/confirm-button";
 import { useLogEntries } from "@/hooks/use-log-entries";
+import { usePush } from "@/hooks/use-push";
 import { useMe } from "@/hooks/use-me";
 import { useEditReadingPreferences } from "@/hooks/use-reading-preferences";
 import { useSocial } from "@/hooks/use-social";
@@ -21,11 +22,13 @@ import { useUserSettings } from "@/hooks/use-user-settings";
 import Bible from "@/lib/bible/bible";
 import { bibleAppLabels, bibleVersionLabels } from "@/lib/bible/bible-apps";
 import { download } from "@/lib/plan/export";
+import { removeDevice } from "@/lib/push-device";
 import { getTranslation, TRANSLATIONS } from "@/lib/read/translations";
 
 type Part = "profile" | "translation" | "app" | "notifications" | "telegram" | "password";
 
 async function signOut(everywhere: boolean) {
+  await removeDevice();
   const res = await fetch("/api/auth/logout", { method: "POST", body: JSON.stringify({ everywhere }) }).catch(() => null);
   if (!res?.ok) return void toast.error("That didn't work. Check your connection and try again.");
   // Clear cached data so it doesn't leak to the next user.
@@ -40,6 +43,7 @@ export default function SettingsPage() {
   const { data: me } = useMe();
   const { data: entries = [] } = useLogEntries();
   const { data: telegram } = useTelegramIdentity();
+  const { state: device } = usePush();
   const unlink = useUnlinkTelegram();
   const { prefs, save, busy } = useEditReadingPreferences();
   const { theme = "system", setTheme } = useTheme();
@@ -81,7 +85,7 @@ export default function SettingsPage() {
         <Row
           lead={<Icon name="bell" />}
           label="Notifications"
-          value={telegram?.notify ? (telegram.reminder ? clock(telegram.reminder) : "On") : "Off"}
+          value={telegram?.notify ? (telegram.reminder ? clock(telegram.reminder) : "On") : device === "on" ? "On" : "Off"}
           onClick={() => setPart("notifications")}
         />
       </List>

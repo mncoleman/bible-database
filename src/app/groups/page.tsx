@@ -6,10 +6,11 @@ import { Copy, Link2, Plus, Search, Share2, UsersRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { PersonSheet } from "@/components/simple/person-sheet";
 import { PersonRow, byToday } from "@/components/simple/people";
+import { field } from "@/components/simple/classes";
 import { Avatar, BigButton, List, Loading, Page, Ring, Row, Sheet, Surface, TextButton } from "@/components/simple/ui";
 import { NameForm } from "@/components/social/name-form";
 import { Input } from "@/components/ui/input";
-import { socialCall, useJoinChallenge, useMarkSeen, useNotices, useSocial, useSocialAction } from "@/hooks/use-social";
+import { useJoinChallenge, useMarkSeen, useNotices, usePeople, useSocial, useSocialAction } from "@/hooks/use-social";
 import { inviteUrl } from "@/lib/social/invite";
 import type { Named, Social } from "@/lib/social/types";
 
@@ -85,7 +86,7 @@ function Friends() {
         )}
       </List>
       <PersonSheet person={data.friends.find((p) => p.id === person) ?? null} link="friend" you={false} onClose={() => setPerson(null)} />
-      {adding && <AddSheet first={adding} onClose={() => setAdding(null)} sent={data.sent} />}
+      {adding && <AddSheet first={adding} onClose={() => setAdding(null)} />}
     </Page>
   );
 }
@@ -134,7 +135,7 @@ function SetUp({ data, joining, inviting }: { data: Social; joining: boolean; in
       <Surface className="space-y-5 p-6">
         <div>
           <h2 className="text-xl font-bold tracking-tight">What&apos;s your name?</h2>
-          <p className="mt-1 text-muted-foreground">Only friends and your groups see it, with your plan and how your reading is going.</p>
+          <p className="mt-1 text-muted-foreground">Only friends and your groups see it, with your plan and what you read each day.</p>
         </div>
         <NameForm
           profile={data.profile}
@@ -149,7 +150,7 @@ function SetUp({ data, joining, inviting }: { data: Social; joining: boolean; in
 
 type Step = "menu" | "link" | "find" | "group";
 
-function AddSheet({ first, onClose, sent }: { first: Step; onClose: () => void; sent: Named[] }) {
+function AddSheet({ first, onClose }: { first: Step; onClose: () => void }) {
   const { run, busy } = useSocialAction();
   const router = useRouter();
   const [step, setStep] = useState<Step>(first);
@@ -174,7 +175,7 @@ function AddSheet({ first, onClose, sent }: { first: Step; onClose: () => void; 
         </List>
       )}
       {step === "link" && <InviteLink />}
-      {step === "find" && <Find sent={sent} />}
+      {step === "find" && <Find />}
       {step === "group" && (
         <form
           className="space-y-5"
@@ -231,53 +232,52 @@ function InviteLink() {
   );
 }
 
-function Find({ sent }: { sent: Named[] }) {
+/** Everyone with a public profile, to look through or search. */
+function Find() {
   const { run, busy } = useSocialAction();
+  const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
-  const [found, setFound] = useState<Named[] | null>(null);
-  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setQ(typed.trim()), 250);
+    return () => clearTimeout(t);
+  }, [typed]);
+  const { data, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = usePeople(q);
+  const people = data?.pages.flatMap((p) => p.people);
   return (
     <>
-      <form
-        className="space-y-5"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setSearching(true);
-          try {
-            setFound(await socialCall<Named[]>("search", { q }));
-          } catch (err) {
-            toast.error(err instanceof Error ? err.message : "The search didn't work");
-          } finally {
-            setSearching(false);
-          }
-        }}
-      >
-        <Input type="search" aria-label="Name or username" placeholder="Name or username" className="h-13 bg-card px-4 text-base" value={q} onChange={(e) => setQ(e.target.value)} required minLength={3} maxLength={40} />
-        <BigButton type="submit" disabled={searching}>Search</BigButton>
-      </form>
-      <div aria-live="polite">
-        {found?.length === 0 && <p className="text-center text-muted-foreground">Nobody found. An invite link always works.</p>}
-        {!!found?.length && (
+      <Input type="search" aria-label="Name or username" placeholder="Name or username" className={field} value={typed} onChange={(e) => setTyped(e.target.value)} maxLength={40} />
+      <div aria-live="polite" className="space-y-5">
+        {people?.length ? (
           <List>
-            {found.map((p) => {
-              const asked = sent.some((s) => s.id === p.id);
+            {people.map((p) => {
+              const settled = p.link === "friend" || p.link === "sent";
               return (
                 <Row
                   key={p.id}
                   lead={<Avatar name={p.name} />}
                   label={p.name}
                   note={p.username && `@${p.username}`}
-                  value={asked ? "Sent" : "Add"}
+                  value={p.link === "friend" ? "Friend" : p.link === "sent" ? "Sent" : p.link === "received" ? "Accept" : "Add"}
                   trail={null}
-                  disabled={busy || asked}
+                  disabled={busy || settled}
                   onClick={async () => {
-                    if (await run("request", { user: p.id })) toast.success("Request sent");
+                    const asked = p.link === "received";
+                    if (await run(asked ? "answer" : "request", asked ? { user: p.id, accept: true } : { user: p.id })) {
+                      toast.success(asked ? `You and ${p.name} are friends` : "Request sent");
+                    }
                   }}
                 />
               );
             })}
           </List>
+        ) : error ? (
+          <BigButton onClick={() => refetch()}>Try again</BigButton>
+        ) : people ? (
+          <p className="text-center text-muted-foreground">Nobody found. An invite link always works.</p>
+        ) : (
+          <Loading />
         )}
+        {hasNextPage && <BigButton className="bg-transparent text-primary" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>Show more</BigButton>}
       </div>
     </>
   );

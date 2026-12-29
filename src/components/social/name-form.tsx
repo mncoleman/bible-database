@@ -27,8 +27,8 @@ export function NameForm({
       className="space-y-5"
       onSubmit={async (e) => {
         e.preventDefault();
-        const { findable, shareChapters, showTelegram } = profile;
-        if (await run("profile", { name, username: "", findable, shareChapters, showTelegram })) onSaved?.();
+        const { findable, showTelegram } = profile;
+        if (await run("profile", { name, username: "", findable, showTelegram })) onSaved?.();
       }}
     >
       <Input

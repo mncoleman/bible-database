@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { push } from "@/lib/push";
 import { siteOrigin } from "@/lib/site";
 import { announce } from "@/lib/live";
 import { botCall, escapeHtml } from "@/lib/telegram-bot";
@@ -17,11 +18,12 @@ const send = (chat: string, text: string, button?: { text: string; path: string 
     ...(button && { reply_markup: { inline_keyboard: [[{ text: button.text, url: `${siteOrigin()}${button.path}` }]] } }),
   });
 
-/** Sends a notification: to the app if it's open, and to Telegram if they turned
- *  that on. Runs in the background and never fails the thing that caused it.
+/** Sends a notification: to the app if it's open, and to Telegram and their
+ *  devices where they turned that on. Runs in the background and never fails the thing that caused it.
  *  `text` is plain, not HTML. */
 export function tell(userId: string, text: string, button: { text: string; path: string }) {
   announce(userId);
+  void push(userId, text, button.path).catch((e) => console.error("[push]", e instanceof Error ? e.message : e));
   void message(userId, text, button).catch((e) => console.error("[telegram notify]", e instanceof Error ? e.message : e));
 }
 
@@ -81,7 +83,7 @@ export async function answerBotChat(from: { id: number; username?: string }, tex
   );
   const settings = { text: "Open Settings", path: "/settings#notifications" };
   if (!rows[0]) {
-    await send(chat, "This Telegram account isn't linked to Bible Tracker yet. Link it in Settings, under Notifications.", settings);
+    await send(chat, "This Telegram account isn't linked to Bible Tracker yet. Link it in Settings, under Account.", { text: "Open Settings", path: "/settings" });
   } else if (command[1] === "stop") {
     await setNotify(rows[0].user_id, false);
     await send(chat, "Notifications are off. You can turn them back on in Settings, under Notifications.", settings);

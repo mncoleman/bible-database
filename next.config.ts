@@ -22,6 +22,8 @@ const nextConfig: NextConfig = {
     "/api/bible/**": ["./data/bible/**/*"],
   },
   experimental: {
+    // How long a menu page fetched ahead stays ready, in seconds (nav.tsx).
+    staleTimes: { static: 1800 },
     optimizePackageImports: [
       "lucide-react",
       "date-fns",
