@@ -30,14 +30,11 @@ import {
   currentCycle,
   cycleByKey,
   cycleToJoin,
-  dateOf,
-  dayText,
   defaultConfig,
   freshConfig,
   fromHash,
   fromIso,
   inGroupPlan,
-  minutesText,
   nextCycle,
   planTitle,
   readingStyle,
@@ -142,7 +139,6 @@ export function SimplePlan() {
   }
 
   const built = r.built!;
-  const upcoming = built.days.filter((d) => d.d >= today).slice(0, 7);
   const done = r.waiting ? 0 : built.all.filter((x) => r.read.has(x)).length;
   const percent = (done / Math.max(1, built.all.length)) * 100;
   const set = BOOK_SETS.find(([, b]) => same(b, cfg.books));
@@ -212,16 +208,8 @@ export function SimplePlan() {
         />
       </List>
 
-      {upcoming.length > 0 && (
-        <List title="Coming up">
-          {upcoming.map((d) => (
-            <Row key={d.d} label={dayText(d) || "Catch-up day"} note={`${d.d === today ? "Today" : `${WEEKDAYS[dateOf(d.d).w].slice(0, 3)}, ${shortDate(d.d)}`}${d.words ? ` · ${minutesText(d.words)}` : ""}`} />
-          ))}
-          <Row label="See every day" href="/plan/days" />
-        </List>
-      )}
-
       <List>
+        <Row label="See every day" href="/plan/days" />
         <Row label="Share or save" onClick={() => setPart("share")} />
       </List>
       <div className="text-center">
