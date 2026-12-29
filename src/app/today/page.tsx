@@ -8,6 +8,7 @@ import { bigButton } from "@/components/simple/classes";
 import { TeoHome } from "@/components/teo/home";
 import { Greeting, longDate } from "@/components/simple/greeting";
 import { LogReading } from "@/components/simple/log-form";
+import { ReadingSource } from "@/components/simple/reading-source";
 import { TabbedSurface } from "@/components/simple/tabbed-surface";
 import { CheckCircle, List, Row, Shortcuts, Surface } from "@/components/simple/ui";
 import { useChapterUrl } from "@/hooks/use-chapter-url";
@@ -80,11 +81,16 @@ function SimpleHome() {
 type R = ReturnType<typeof useReading>;
 
 /** What to read, and the way in. */
-function Hero({ today, over, title, children }: { today: number; over?: string; title: string; children: React.ReactNode }) {
+function Hero({ today, over, source, title, children }: { today: number; over?: string; /** Shows the translation, and a way to change it. */ source?: boolean; title: string; children: React.ReactNode }) {
   const long = title.length > 28;
   return (
     <TabbedSurface beside={<Greeting today={today} />} tab={<LogReading today={today} />} className="p-6">
-      {over && <p className="mb-1 text-muted-foreground">{over}</p>}
+      {(over || source) && (
+        <div className="mb-1 flex items-center justify-between gap-4">
+          <p className="min-w-0 text-muted-foreground">{over}</p>
+          {source && <ReadingSource />}
+        </div>
+      )}
       {/* A long day's reading is smaller, so no name is cut in two. */}
       <h2 className={cn("font-bold tracking-tight break-words", long ? "text-xl leading-snug" : "text-[1.75rem] leading-[1.12] text-balance")}>{title.split(", ").map((part, i, all) => (
           // Each reading stays on one line when it fits.
@@ -110,6 +116,7 @@ function Reading({ r, day }: { r: R; day: PlanDay }) {
     <>
       <Hero
         today={r.today!}
+        source
         over={first === undefined ? (r.done ? title : undefined) : `${day.d === r.today ? "" : `${longDate(day.d)} · `}${minutes}${started ? " left" : ""}`}
         title={r.done && first === undefined ? "All done for today" : title}
       >
@@ -184,6 +191,7 @@ function NoPlan({ r }: { r: R }) {
     <>
       <Hero
         today={r.today!}
+        source={r.waiting}
         over={r.waiting && r.day ? dayText(r.day) : undefined}
         title={r.waiting ? `Your plan starts ${shortDate(r.plan!.start)}` : r.over ? "You finished your plan dates" : "What would you like to read?"}
       >
