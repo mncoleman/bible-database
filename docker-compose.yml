@@ -24,6 +24,32 @@ services:
       retries: 3
       start_period: 20s
 
+  # Same app, idle until the main copy is being replaced or stops answering
+  # (Caddy tries them in order). Scheduled posts can't go out twice: each one is
+  # claimed in workflow_runs first.
+  app-standby:
+    image: bible-database:app
+    pull_policy: never
+    container_name: bible-database-standby
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+    ports:
+      - "127.0.0.1:3011:3001"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3001/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
   db:
     image: postgres:17-alpine
     container_name: bible-db

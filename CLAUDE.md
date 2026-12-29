@@ -32,12 +32,12 @@ Internet (443 TCP+UDP)
 Caddy (zstd+gzip compression, HTTP/2 + HTTP/3, auto-SSL)
       |
       \---- everything
-              → 127.0.0.1:3001 (Next.js standalone)
+              → 127.0.0.1:3001 (Next.js standalone), or :3011 (standby) when that is down
                     |
                     \---- bible-db (postgres:17-alpine, compose network only)
 ```
 
-Two containers, one compose project: `app` (bible-database-app, port 3001) and `db` (bible-db, postgres:17-alpine, volume `bible_db_data`, reachable only on the compose network as host `db`).
+Three containers, one compose project: `app` (bible-database-app, port 3001), `app-standby` (bible-database-standby, port 3011, the same image) and `db` (bible-db, postgres:17-alpine, volume `bible_db_data`, reachable only on the compose network as host `db`).
 
 **Server paths:**
 - App: `/home/ubuntu/bible-database/` (compose project: app on port 3001 + bible-db)
@@ -53,7 +53,7 @@ Two containers, one compose project: `app` (bible-database-app, port 3001) and `
 - `TELEGRAM_GROUP_ID` — the challenge group; its members get an account by signing in with Telegram (Bible Bot must be an admin there)
 - `RESEND_API_KEY`, `EMAIL_FROM` — sign-in emails
 - `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` — public forms refuse everything without these
-- `WORKFLOWS_ENABLED=1` — runs the scheduler; never set it on a second copy
+- `WORKFLOWS_ENABLED=1` — runs the scheduler; never set it on a copy with its own database (the standby shares this one, and `workflow_runs` stops double posts)
 - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_OIDC_CLIENT_SECRET`, `AUTH_STATE_SECRET` — Telegram OIDC
 
 Optional overrides the code also reads: `NEXT_PUBLIC_SITE_URL` (when set, `publicOrigin()` returns it instead of the forwarded host) and `TELEGRAM_OIDC_REDIRECT_URI` (replaces the derived Telegram callback URL). The Dockerfile sets placeholder `DATABASE_URL`/`SESSION_SECRET` for `next build` only — no connection is opened at build time.
@@ -64,10 +64,12 @@ GitHub Actions deploys every push to `main` via `.github/workflows/deploy.yml`:
 
 1. rsync repo → ARM server (`/home/ubuntu/bible-database`)
 2. `docker compose --env-file .env.production build`
-3. `docker compose up -d --no-deps app` (db service keeps running across deploys)
+3. `scripts/deploy.sh` on the server: replaces the standby, then the main copy, one at a time, so visitors never see a gap. If the new version does not start, the old one keeps running. Files of older versions stay in `/srv/bible-static` for 30 days for tabs that are still open
 4. `curl https://bible.mncoleman.com/login` health check
 
 Secrets in repo settings: `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY`. Pushing to `main` is the only deploy path — never edit files directly on the server.
+
+Friends use this site. Old and new code run side by side for a minute during a deploy, and open tabs run old code for longer, so a database change must work with both: add first, remove in a later release. Anything that would interrupt people waits for the night.
 
 ## Database
 

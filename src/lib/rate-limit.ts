@@ -1,7 +1,7 @@
 import "server-only";
 
-// In-memory sliding window. The app runs as one container, so this is enough;
-// a restart only resets the counters.
+// In-memory sliding window. Only one copy of the app gets visitors
+// at a time, so this is enough; a deploy only resets the counters.
 const hits = new Map<string, number[]>();
 
 export function rateLimit(key: string, max: number, windowMs: number): boolean {

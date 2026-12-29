@@ -58,13 +58,13 @@ jobs:
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" \
             'cd ~/bible-database && docker compose --env-file .env.production build'
 
-      - name: Restart service
+      - name: Replace the running copies one at a time
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
         run: |
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" \
-            'cd ~/bible-database && docker compose --env-file .env.production up -d --no-deps app'
+            '~/bible-database/scripts/deploy.sh'
 
       - name: Health check
         run: |

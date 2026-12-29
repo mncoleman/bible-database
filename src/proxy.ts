@@ -21,6 +21,7 @@ const PUBLIC_PATHS = [
   "/read",
   "/api/auth",
   "/api/bible",
+  "/api/health",
   "/api/account-requests",
   "/api/reading-preferences",
   "/api/suggestions",
