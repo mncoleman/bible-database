@@ -7,8 +7,10 @@ import { CalendarDialog } from "@/components/plan/calendar-dialog";
 import { DateInput } from "@/components/date-input";
 import { ConfirmButton } from "@/components/social/confirm-button";
 import { BigButton, Bar, CheckCircle, Choice, List, Loading, Page, Row, Sheet, Surface } from "@/components/simple/ui";
+import { Input } from "@/components/ui/input";
 import { useReading } from "@/hooks/use-reading";
 import { useAutoSavePlan, usePlanSchedule, useRemoveReadingPlan, useSaveReadingPlan } from "@/hooks/use-reading-plan";
+import { finishAt, versesADay } from "@/lib/plan/pace";
 import { download, toCsv, toIcs, toPdf } from "@/lib/plan/export";
 import {
   ALL_BOOKS,
@@ -173,6 +175,7 @@ export function SimplePlan() {
           <h2 className="text-2xl font-bold tracking-tight">{planTitle(cfg).replace(/ \(.*/, "")}</h2>
           {inGroupPlan(cfg) && cfg.end >= today && <p className="mt-1 font-medium text-success-text">You&apos;re in this plan</p>}
           <p className="mt-1 text-muted-foreground">{readingStyle(cfg)}</p>
+          <p className="text-muted-foreground">About {count(versesADay(cfg), "verse")} a day</p>
           <p className="text-muted-foreground">{r.waiting ? `${shortDate(cfg.start)} to ${shortDate(cfg.end, true)}` : `Ends ${shortDate(cfg.end, true)}`}</p>
         </div>
         <Bar percent={percent} label="Plan progress" />
@@ -406,6 +409,18 @@ function LengthChoice({
     if (cfg && next && !asks(next)) onSave(next);
   };
 
+  /** While it's being typed. Otherwise it's what the dates come to. */
+  const [verses, setVerses] = useState<string | null>(null);
+  const setPace = (typed: string) => {
+    setVerses(typed);
+    const n = Number(typed);
+    const start = fromIso(begin);
+    if (!Number.isInteger(n) || n < 1 || start === null) return;
+    const finish = finishAt({ ...(from ?? defaultConfig(today)), books, start }, n);
+    if (finish === null) return void toast.error("That would take more than three years. Try a higher number.", { id: "pace" });
+    setDates(begin, toIso(Math.max(finish, start + 1, today + 1)));
+  };
+
   const submit = () => {
     if (picked !== "own") return onSave({ ...freshConfig(cycleByKey(picked)!), ...keep });
     if (!dates) return void toast.error("Choose a finish after the start, up to three years out.");
@@ -456,6 +471,20 @@ function LengthChoice({
             <div className="grid gap-1.5">
               <label htmlFor="finish" className="text-sm text-muted-foreground">Finish</label>
               <DateInput id="finish" value={end} min={toIso(today + 1)} onChange={(v) => setDates(begin, v)} />
+            </div>
+            <div className="grid gap-1.5 sm:col-span-2">
+              <label htmlFor="verses" className="text-sm text-muted-foreground">Verses a day</label>
+              <Input
+                id="verses"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                className="h-11 text-base"
+                value={verses ?? (dates ? versesADay(dates) : "")}
+                onChange={(e) => setPace(e.target.value)}
+                onBlur={() => setVerses(null)}
+              />
+              <p className="text-xs text-muted-foreground">Changing this moves the finish date.</p>
             </div>
             {!dates && (
               <p className="text-sm text-destructive sm:col-span-2" role="alert">

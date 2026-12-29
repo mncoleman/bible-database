@@ -10,6 +10,7 @@ import { PasswordCard } from "@/components/password-card";
 import { List, Loading, Page, Row, Segmented, Sheet, rowClass } from "@/components/simple/ui";
 import { ProfileForm } from "@/components/social/profile-form";
 import { AppChoices, TranslationChoices } from "@/components/simple/reading-source";
+import { ColorChoices, InstallSteps } from "@/components/simple/settings-sheets";
 import { Notifications, clock } from "@/components/simple/notifications";
 import { TelegramButton } from "@/components/telegram-button";
 import { ConfirmButton } from "@/components/social/confirm-button";
@@ -25,7 +26,7 @@ import { bibleAppLabels } from "@/lib/bible/bible-apps";
 import { download } from "@/lib/plan/export";
 import { getTranslation } from "@/lib/read/translations";
 
-type Part = "profile" | "translation" | "app" | "notifications" | "telegram" | "password";
+type Part = "profile" | "translation" | "app" | "notifications" | "telegram" | "password" | "colors" | "install";
 
 async function signOut(everywhere: boolean) {
   await removeDevice();
@@ -137,7 +138,8 @@ export default function SettingsPage() {
       </section>
 
       <List>
-        <Row lead={<Icon name="settings" />} label="Goal, dates and colors" href="/settings/reading" />
+        <Row lead={<Icon name="colors" />} label="Colors" onClick={() => setPart("colors")} />
+        <Row lead={<Icon name="plan" />} label="Reading plan" href="/plan" />
       </List>
 
       <List title="Account">
@@ -148,6 +150,7 @@ export default function SettingsPage() {
       </List>
 
       <List title="Help">
+        <Row lead={<Icon name="bringIn" />} label="Install the app" onClick={() => setPart("install")} />
         <Row lead={<Icon name="library" />} label="Plans and resources" href="/resources" />
         <li>
           <FeedbackButton
@@ -184,6 +187,12 @@ export default function SettingsPage() {
       </Sheet>
       <Sheet open={part === "app"} onClose={close} title="Read in">
         <AppChoices prefs={prefs} busy={busy} save={(c) => { save(c); close(); }} />
+      </Sheet>
+      <Sheet open={part === "colors"} onClose={close} title="Colors">
+        <ColorChoices settings={settings} />
+      </Sheet>
+      <Sheet open={part === "install"} onClose={close} title="Install the app" note="It opens on its own and works offline.">
+        <InstallSteps />
       </Sheet>
       <Sheet open={part === "notifications"} onClose={close} title="Notifications">
         <Notifications telegram={telegram ?? null} />

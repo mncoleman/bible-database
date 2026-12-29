@@ -25,7 +25,6 @@ const TABS: { href: string; label: string; icon: IconName; also: string[] }[] = 
 const BACK: Record<string, { href: string; label: string }> = {
   "/resources": { href: "/settings", label: "Settings" },
   "/challenge": { href: "/settings", label: "Settings" },
-  "/settings/reading": { href: "/settings", label: "Settings" },
   "/calendar": { href: "/metrics", label: "You" },
   "/metrics/charts": { href: "/metrics", label: "You" },
   "/checklist": { href: "/books", label: "Bible" },
