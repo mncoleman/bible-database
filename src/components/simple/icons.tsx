@@ -1,15 +1,15 @@
 import { cn } from "@/lib/utils";
 
-/* Outline icons on lucide's 24 grid (ISC). Each has a small movement that plays
-   when its button or link is hovered, tapped or becomes the open page: the
-   `ic-` classes in globals.css. */
+/* Outline icons on lucide's 24 grid (ISC). Each has a small movement, the `ic-`
+   classes in globals.css, that IconMotion plays on a hover or a tap. */
 const ICONS = {
+  // sun-medium, with its movement, from lucide-animated.com (MIT).
   today: (
     <>
       <circle cx="12" cy="12" r="4" />
-      <g className="ic-turn">
-        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-      </g>
+      {["M12 3v1", "M12 20v1", "M3 12h1", "M20 12h1", "m18.364 5.636-.707.707", "m6.343 17.657-.707.707", "m5.636 5.636.707.707", "m17.657 17.657.707.707"].map((d, i) => (
+        <path key={d} className="ic-ray" style={{ animationDelay: `${(i + 1) * 0.1}s` }} d={d} />
+      ))}
     </>
   ),
   bible: (
@@ -30,7 +30,7 @@ const ICONS = {
   ),
   you: (
     <>
-      <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+      <path className="ic-draw" pathLength={1} d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
       <circle className="ic-nod" cx="12" cy="7" r="4" />
     </>
   ),
@@ -72,12 +72,6 @@ const ICONS = {
       <path d="M10 5H3M21 5h-7M21 12h-9M8 12H3M12 19H3M21 19h-5" />
       <path className="ic-left" d="M14 3v4M16 17v4" />
       <path className="ic-right" d="M8 10v4" />
-    </>
-  ),
-  colors: (
-    <>
-      <path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z" />
-      <g className="ic-blink"><path d="M13.5 6.5h.01M17.5 10.5h.01M6.5 12.5h.01M8.5 7.5h.01" /></g>
     </>
   ),
   language: (
@@ -136,6 +130,7 @@ export function Icon({ name, className }: { name: IconName; className?: string }
   return (
     <svg
       viewBox="0 0 24 24"
+      data-icon={name}
       aria-hidden
       fill="none"
       stroke="currentColor"

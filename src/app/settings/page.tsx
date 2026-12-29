@@ -10,7 +10,7 @@ import { PasswordCard } from "@/components/password-card";
 import { List, Loading, Page, Row, Segmented, Sheet, rowClass } from "@/components/simple/ui";
 import { ProfileForm } from "@/components/social/profile-form";
 import { AppChoices, TranslationChoices } from "@/components/simple/reading-source";
-import { ColorChoices, InstallSteps } from "@/components/simple/settings-sheets";
+import { InstallSteps } from "@/components/simple/install-steps";
 import { Notifications, clock } from "@/components/simple/notifications";
 import { TelegramButton } from "@/components/telegram-button";
 import { ConfirmButton } from "@/components/social/confirm-button";
@@ -26,7 +26,7 @@ import { bibleAppLabels } from "@/lib/bible/bible-apps";
 import { download } from "@/lib/plan/export";
 import { getTranslation } from "@/lib/read/translations";
 
-type Part = "profile" | "translation" | "app" | "notifications" | "telegram" | "password" | "colors" | "install";
+type Part = "profile" | "translation" | "app" | "notifications" | "telegram" | "password" | "install";
 
 async function signOut(everywhere: boolean) {
   await removeDevice();
@@ -138,7 +138,6 @@ export default function SettingsPage() {
       </section>
 
       <List>
-        <Row lead={<Icon name="colors" />} label="Colors" onClick={() => setPart("colors")} />
         <Row lead={<Icon name="plan" />} label="Reading plan" href="/plan" />
       </List>
 
@@ -187,9 +186,6 @@ export default function SettingsPage() {
       </Sheet>
       <Sheet open={part === "app"} onClose={close} title="Read in">
         <AppChoices prefs={prefs} busy={busy} save={(c) => { save(c); close(); }} />
-      </Sheet>
-      <Sheet open={part === "colors"} onClose={close} title="Colors">
-        <ColorChoices settings={settings} />
       </Sheet>
       <Sheet open={part === "install"} onClose={close} title="Install the app" note="It opens on its own and works offline.">
         <InstallSteps />

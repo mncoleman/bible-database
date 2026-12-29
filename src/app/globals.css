@@ -618,15 +618,14 @@ button:not(:disabled),
   pointer-events: auto;
 }
 
-/* ── Icons ── One short movement when its button is hovered, tapped or becomes
-   the open page. */
-:is(a, button):is(:hover, :active, :focus-visible, [aria-current]) [class^="ic-"] {
+/* ── Icons ── One short movement, started by IconMotion. */
+svg[data-play] [class^="ic-"] {
   animation: 0.6s ease-in-out 1 both;
   transform-box: view-box;
   transform-origin: 12px 12px;
 }
-:is(a, button):is(:hover, :active, :focus-visible, [aria-current]) {
-  & .ic-turn { animation-name: ic-turn; }
+svg[data-play] {
+  & .ic-ray { animation-name: ic-ray; animation-duration: 0.3s; }
   & .ic-page { animation-name: ic-page; }
   & .ic-in { animation-name: ic-in; }
   & .ic-nod { animation-name: ic-nod; }
@@ -642,9 +641,9 @@ button:not(:disabled),
   & .ic-up { animation-name: ic-up; }
   & .ic-tilt { animation-name: ic-tilt; transform-origin: 20px 20px; }
 }
-@keyframes ic-turn { from { transform: rotate(0deg); } to { transform: rotate(90deg); } }
+@keyframes ic-ray { from { opacity: 0; } }
 @keyframes ic-page { 0% { transform: scaleX(1); } 50% { transform: scaleX(0.1); } 100% { transform: scaleX(1); } }
-@keyframes ic-in { from { transform: translateX(-4px); opacity: 0; } }
+@keyframes ic-in { from { transform: translateX(-6px); } }
 @keyframes ic-nod { 40% { transform: translateY(-2px); } 70% { transform: translateY(0.5px); } }
 @keyframes ic-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes ic-blink { 40% { opacity: 0.2; } }
