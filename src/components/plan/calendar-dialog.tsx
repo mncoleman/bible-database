@@ -14,7 +14,7 @@ const ask = (replace: boolean) =>
   api<{ url: string }>("/api/plan/calendar", { method: "POST", body: JSON.stringify({ replace }) }).then((r) => r.url);
 
 /** A calendar that follows the saved plan, or a one-time file. */
-export function CalendarDialog({ onDownload }: { onDownload: () => void }) {
+export function CalendarDialog({ onDownload, trigger }: { onDownload: () => void; /** In place of the usual button. */ trigger?: React.ReactNode }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const { data: url, error, refetch } = useQuery({ queryKey: KEY, queryFn: () => ask(false), enabled: open, staleTime: Infinity });
@@ -31,9 +31,11 @@ export function CalendarDialog({ onDownload }: { onDownload: () => void }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          <CalendarPlus className="h-4 w-4" /> Add to calendar
-        </Button>
+        {trigger ?? (
+          <Button variant="outline" size="sm">
+            <CalendarPlus className="h-4 w-4" /> Add to calendar
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

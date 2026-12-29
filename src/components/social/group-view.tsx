@@ -4,9 +4,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Ellipsis } from "lucide-react";
 import { toast } from "sonner";
+import { ChallengeNow, ChallengeYear } from "@/components/challenge-status";
 import { PersonSheet } from "@/components/simple/person-sheet";
 import { PersonRow, byToday } from "@/components/simple/people";
-import { BigButton, List, Loading, Page, Sheet, Surface } from "@/components/simple/ui";
+import { BigButton, List, Loading, Page, Segmented, Sheet, Surface } from "@/components/simple/ui";
 import { ConfirmButton } from "@/components/social/confirm-button";
 import { LinkBox } from "@/components/social/link-box";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,7 @@ export function GroupView({ id }: { id: string }) {
 function Group({ group: g }: { group: GroupDetail }) {
   const [person, setPerson] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
+  const [view, setView] = useState<"people" | "status">("people");
   return (
     <Page
       title={g.name}
@@ -45,11 +47,29 @@ function Group({ group: g }: { group: GroupDetail }) {
         </button>
       }
     >
-      <List title={`${g.readToday} of ${g.members} read today`}>
-        {byToday(g.people).map((p) => (
-          <PersonRow key={p.id} person={p} you={p.id === g.me} onOpen={() => setPerson(p.id)} />
-        ))}
-      </List>
+      {g.isChallenge && (
+        <Segmented
+          label="Show"
+          value={view}
+          options={[
+            { value: "people", label: "People" },
+            { value: "status", label: "Status" },
+          ]}
+          onChange={setView}
+        />
+      )}
+      {view === "status" ? (
+        <>
+          <ChallengeNow title="Where each plan is today" />
+          <ChallengeYear />
+        </>
+      ) : (
+        <List title={`${g.readToday} of ${g.members} read today`}>
+          {byToday(g.people).map((p) => (
+            <PersonRow key={p.id} person={p} you={p.id === g.me} onOpen={() => setPerson(p.id)} />
+          ))}
+        </List>
+      )}
       <PersonSheet
         person={g.people.find((p) => p.id === person) ?? null}
         link={person ? g.links[person] : undefined}

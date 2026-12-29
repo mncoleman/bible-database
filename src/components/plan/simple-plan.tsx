@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { CalendarDialog } from "@/components/plan/calendar-dialog";
 import { DateInput } from "@/components/date-input";
 import { ConfirmButton } from "@/components/social/confirm-button";
-import { BigButton, Bar, CheckCircle, Choice, List, Loading, Page, Row, Sheet, Surface } from "@/components/simple/ui";
+import { BigButton, Bar, CheckCircle, Choice, List, Loading, Page, Row, Sheet, Surface, rowClass } from "@/components/simple/ui";
+import { Icon } from "@/components/simple/icons";
 import { Input } from "@/components/ui/input";
 import { useReading } from "@/hooks/use-reading";
 import { useAutoSavePlan, usePlanSchedule, useRemoveReadingPlan, useSaveReadingPlan } from "@/hooks/use-reading-plan";
@@ -117,7 +118,17 @@ export function SimplePlan() {
 
   const sharedSheet = shared && !same(shared, cfg) && (
     <Sheet open onClose={() => setShared(null)} title={planTitle(shared)} note={`${shortDate(shared.start, true)} to ${shortDate(shared.end, true)}`}>
-      <BigButton disabled={save.isPending} onClick={() => store(shared)}>{cfg ? "Switch to this plan" : "Follow this plan"}</BigButton>
+      <BigButton
+        disabled={save.isPending}
+        onClick={() => {
+          // One for later doesn't have to end the one going on.
+          if (!cfg || shared.start <= today || cfg.start > today || cfg.end < today) return store(shared);
+          setLater(shared);
+          setShared(null);
+        }}
+      >
+        {cfg ? "Choose this plan" : "Follow this plan"}
+      </BigButton>
     </Sheet>
   );
 
@@ -285,6 +296,7 @@ export function SimplePlan() {
       <Sheet open={part === "share"} onClose={() => setPart(null)} title="Share or save">
         <List>
           <Row
+            lead={<Icon name="link" />}
             label="Copy link"
             trail={null}
             onClick={async () => {
@@ -297,10 +309,19 @@ export function SimplePlan() {
               }
             }}
           />
-          <li className="px-5 py-3.5">
-            <CalendarDialog onDownload={() => download("bible-reading-plan.ics", "text/calendar", toIcs(cfg.k, built))} />
+          <li>
+            <CalendarDialog
+              onDownload={() => download("bible-reading-plan.ics", "text/calendar", toIcs(cfg.k, built))}
+              trigger={
+                <button type="button" className={rowClass}>
+                  <Icon name="addDate" />
+                  <span className="flex-1">Add to calendar</span>
+                </button>
+              }
+            />
           </li>
           <Row
+            lead={<Icon name="pdf" />}
             label="PDF"
             trail={null}
             onClick={async () => {
@@ -311,7 +332,7 @@ export function SimplePlan() {
               }
             }}
           />
-          <Row label="Spreadsheet" trail={null} onClick={() => download("bible-reading-plan.csv", "text/csv", toCsv(built, r.read))} />
+          <Row lead={<Icon name="sheet" />} label="Spreadsheet" trail={null} onClick={() => download("bible-reading-plan.csv", "text/csv", toCsv(built, r.read))} />
         </List>
       </Sheet>
       {sharedSheet}

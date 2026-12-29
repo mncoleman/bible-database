@@ -41,6 +41,30 @@ const ICONS = {
       <path className="ic-draw" pathLength={1} d="m9 16 2 2 4-4" />
     </>
   ),
+  link: (
+    <g className="ic-fly">
+      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+    </g>
+  ),
+  addDate: (
+    <>
+      <path d="M8 2v4M16 2v4M3 10h18M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8" />
+      <path className="ic-plus" d="M19 16v6M16 19h6" />
+    </>
+  ),
+  pdf: (
+    <>
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v4a2 2 0 0 0 2 2h4" />
+      <path className="ic-down" d="M12 18v-6M9 15l3 3 3-3" />
+    </>
+  ),
+  sheet: (
+    <>
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path className="ic-draw" pathLength={1} d="M3 9h18M3 15h18M9 9v12M15 9v12" />
+    </>
+  ),
   calendar: (
     <>
       <path d="M8 2v4M16 2v4M3 10h18" />
