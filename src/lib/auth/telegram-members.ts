@@ -55,7 +55,7 @@ type SignIn = {
 
 /** Finds the account of someone Telegram vouched for. People in the challenge
  *  group get one the first time; anyone else has to request one. */
-export async function signInWithTelegram(t: SignIn): Promise<{ user: DbUser } | { error: string }> {
+export async function signInWithTelegram(t: SignIn): Promise<{ user: DbUser; isNew: boolean } | { error: string }> {
   // The real id is checked too, so the same person never gets a second account.
   const { rows } = await db.query<{ user_id: string }>(
     `select user_id from telegram_identities where telegram_id = $1 or chat_user_id = $2
@@ -97,7 +97,7 @@ export async function signInWithTelegram(t: SignIn): Promise<{ user: DbUser } | 
     );
   }
   await touchLastSignIn(user.id);
-  return { user };
+  return { user, isNew: !rows[0] };
 }
 
 /** Creates an account with no email or password: Telegram is how it signs in. */

@@ -8,7 +8,8 @@ import { ChapterLink } from "@/components/simple/chapter-link";
 import { List, Loading, Page, Row, Segmented } from "@/components/simple/ui";
 import { useChapterUrl } from "@/hooks/use-chapter-url";
 import { useReading } from "@/hooks/use-reading";
-import { BOOK_START, CHAPTERS, bookName, runText } from "@/lib/plan/plan";
+import { chaptersIn, find, range } from "@/lib/plan/find";
+import { BOOK_START, bookName, runText } from "@/lib/plan/plan";
 
 const SECTIONS: { part: "old" | "new"; name: string; from: number; to: number }[] = [
   { part: "old", name: "Law", from: 0, to: 4 },
@@ -19,22 +20,6 @@ const SECTIONS: { part: "old" | "new"; name: string; from: number; to: number }[
   { part: "new", name: "Letters", from: 44, to: 64 },
   { part: "new", name: "Prophecy", from: 65, to: 65 },
 ];
-
-const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
-const chaptersIn = (b: number) => (BOOK_START[b + 1] ?? CHAPTERS.length) - BOOK_START[b];
-const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-
-/** "john 3", "1cor 13" or "ps" to chapters and books. */
-function find(q: string): { chapter: number | null; books: number[] } {
-  const m = /^\s*(.*?[a-z].*?)\s*(\d+)?\s*$/i.exec(q);
-  if (!m) return { chapter: null, books: [] };
-  const want = plain(m[1]);
-  const all = range(0, 65);
-  const starts = all.filter((b) => plain(bookName(b)).startsWith(want));
-  const books = starts.length ? starts : all.filter((b) => plain(bookName(b)).includes(want));
-  const c = Number(m[2]);
-  return { chapter: c && books.length && c <= chaptersIn(books[0]) ? BOOK_START[books[0]] + c - 1 : null, books };
-}
 
 export default function BooksPage() {
   return (

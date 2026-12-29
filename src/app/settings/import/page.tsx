@@ -1,14 +1,13 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { ArrowLeft, Upload, FileText, AlertCircle, CheckCircle2, MinusCircle } from "lucide-react";
+import { Upload, FileText, AlertCircle, CheckCircle2, MinusCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { useLogEntries, useBulkCreateLogEntries } from "@/hooks/use-log-entries";
 import Bible from "@/lib/bible/bible";
-import Link from "next/link";
 import { isDate } from "@/lib/log-entry-input";
 import { toast } from "sonner";
 
@@ -192,14 +191,7 @@ export default function ImportPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" asChild>
-          <Link href="/settings" aria-label="Back to Settings">
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-        </Button>
-        <h1 className="text-2xl font-bold">Import Reading History</h1>
-      </div>
+      <h1 className="text-2xl font-bold">Import Reading History</h1>
 
       <Card>
         <CardHeader>

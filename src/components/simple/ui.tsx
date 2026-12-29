@@ -193,18 +193,22 @@ export function Sheet({
   onClose,
   title,
   note,
+  calm,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   note?: string;
+  /** Doesn't start in the first field, which would bring up a phone's keyboard. */
+  calm?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         {...(note ? {} : { "aria-describedby": undefined })}
+        onOpenAutoFocus={calm ? (e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); } : undefined}
         className="flex max-h-[88dvh] flex-col gap-0 overflow-hidden rounded-[20px] bg-background p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:data-[state=open]:slide-in-from-bottom-10 sm:max-w-md [&_[data-slot=dialog-close]]:top-6 [&_[data-slot=dialog-close]]:right-5 [&_[data-slot=dialog-close]_svg]:size-5"
       >
         <div className="px-5 pt-6 pr-14 pb-4">
@@ -284,7 +288,7 @@ export function Shortcuts({ items }: { items: { href: string; label: string; ico
             href={i.href}
             className="flex min-w-0 flex-1 flex-col items-center gap-2 px-1 py-5 outline-none transition-colors hover:bg-muted/60 focus-visible:bg-muted active:bg-muted"
           >
-            <Icon name={i.icon} className="h-9 w-9" />
+            <Icon name={i.icon} className="h-7 w-7" />
             <span className="whitespace-nowrap text-sm font-medium">{i.label}</span>
           </Link>
         ))}

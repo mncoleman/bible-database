@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   const result = await signInWithTelegram({ ...person, telegramId: null, name });
   if ("error" in result) return NextResponse.json({ error: result.error }, { status: 403 });
 
-  const response = NextResponse.json({ name });
+  const response = NextResponse.json({ name, isNew: result.isNew });
   response.cookies.set(
     SESSION_COOKIE,
     await signSession({ id: result.user.id, email: result.user.email ?? "" }),

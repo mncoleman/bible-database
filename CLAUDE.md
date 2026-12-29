@@ -75,7 +75,7 @@ Friends use this site. Old and new code run side by side for a minute during a d
 
 Plain Postgres 17 in the `bible-db` container. Canonical schema: `db/schema.sql`, with dated changes in `db/migrations/` (users, log_entries, user_settings, telegram_identities, invites, account_requests, login_tokens, reading_plans, challenge_plans, workflows, workflow_runs, friendships, friend_invites, groups, group_members, feedback + `handle_updated_at` triggers). `db/migrate-from-supabase.sh` is the historical one-time migration from the old Supabase stack.
 
-`user_settings.guide_done` records that someone finished or skipped the guided start (`/start`: name, minutes a day, reminder, first reading). Today sends anyone there who has no plan, no reading and hasn't been through it.
+`user_settings.guide_done` records that someone finished or skipped the guided start (`/start`: name, minutes a day, reminder, first reading). A first sign-in with Telegram lands there directly, and Today sends anyone else there who has no plan, no reading and hasn't been through it.
 
 The group's plans are rows in `challenge_plans`, managed at `/settings/plans`. `src/lib/plan/plan.ts` holds them in memory: `PlansProvider` fills them in the browser, and server code must `await loadPlans()` before `parseConfig()` or anything else that looks up a plan. Turn a plan off instead of deleting it, and never change its length, because saved plans point at it. The monthly poll and the Advent readings are sent by this app (`src/lib/workflows/`), not n8n or Notion.
 
@@ -172,6 +172,8 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 
 `TABS` in `src/components/simple/shell.tsx` is the signed-in menu: Today, Bible, Friends, You. It highlights a tab as soon as it is tapped and fetches the four pages ahead, so they must not carry data in their server render: load it with a hook. Signed-out pages in `FRONT` (`src/lib/public-pages.ts`) stand alone with a way back; the others get a small header.
 
+The profile picture in the top right corner of every page but a chapter opens Settings (`account-link.tsx`).
+
 ## Workflows
 
 `src/instrumentation.ts` starts a 30-second scheduler in the app process (`src/lib/workflows/`), managed at `/settings/workflows`: the monthly challenge poll and the Advent readings. Chat ids and readings live in the `workflows` table because this repo is public. The unique `(workflow_key, slot)` in `workflow_runs` is what prevents a double post; a failed post is reported to the admin and not retried.
@@ -256,7 +258,7 @@ Caddy serves `_next/static/*` with `Cache-Control: public, max-age=31536000, imm
 ## Style Guidelines
 
 - Labels name the thing or the action ("Customize order"), never the user talking about themselves ("How I read it", "My plan"). Sentences to the reader say "you". The app speaks as the platform, never as one person: no "I", "we" or Matthew's name.
-- Liquid Glass surfaces on a fixed gradient background.
+- White cards on a fixed gradient (`--ground`), with one night blue card (`Night`) for what matters most. Icons are outlines from `components/simple/icons.tsx`; `IconMotion` plays their small movement.
 - `text-muted-foreground` for secondary text, `text-primary` for emphasis.
 - Progress indicators: `<Progress>` for percentages, `<SegmentBar>` for read/unread.
 - Calendar days use mini progress bars showing reading vs daily goal.

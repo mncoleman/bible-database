@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ChapterLink } from "@/components/simple/chapter-link";
 import { Book } from "@/components/simple/icons";
+import { LogReading } from "@/components/simple/log-reading";
 import { Night, nightButton } from "@/components/simple/night";
 import { CheckCircle, List, Row, Shortcuts, Surface } from "@/components/simple/ui";
 import { useChapterUrl } from "@/hooks/use-chapter-url";
@@ -52,7 +53,17 @@ export default function TodayPage() {
     <div className="mx-auto w-full max-w-xl space-y-6">
       <header className="mt-3 lg:mt-4">
         <h1 className="min-h-9 text-3xl font-bold tracking-tight">{isPending ? "" : name ? `Hey ${name}!` : "Hey!"}</h1>
-        <p className="min-h-6 text-muted-foreground">{r.today !== null && longDate(r.today)}</p>
+        <div className="mt-1 flex min-h-11 items-center justify-between gap-3">
+          <p className="whitespace-nowrap text-muted-foreground">
+            {r.today !== null && (
+              <>
+                <span className="max-[374px]:hidden">{WEEKDAYS[dateOf(r.today).w]}, {shortDate(r.today)}</span>
+                <span className="min-[375px]:hidden">{WEEKDAYS[dateOf(r.today).w].slice(0, 3)}, {shortDate(r.today)}</span>
+              </>
+            )}
+          </p>
+          {r.today !== null && !r.loading && !isNew && <LogReading today={r.today} />}
+        </div>
       </header>
       {r.loading || isNew || r.today === null ? (
         <div role="status" aria-label="Loading" className="h-96 animate-pulse rounded-[20px] bg-skeleton" />

@@ -195,10 +195,13 @@ async function finish(origin: string, oauthData: OauthStateData, payload: Telegr
   // ---- SIGN-IN MODE ----
   const result = await signInWithTelegram({ telegramId, chatUserId: realId, username, name });
   if ("error" in result) return fail(origin, result.error);
-  const { user } = result;
+  const { user, isNew } = result;
   const sessionToken = await signSession({ id: user.id, email: user.email ?? "" });
 
-  const response = NextResponse.redirect(`${origin}${oauthData.next ?? "/today"}`);
+  // A first sign-in goes straight to the guided start, unless they were on
+  // their way somewhere, such as an invite.
+  const next = oauthData.next && oauthData.next !== "/today" ? oauthData.next : isNew ? "/start" : "/today";
+  const response = NextResponse.redirect(`${origin}${next}`);
   response.cookies.set(SESSION_COOKIE, sessionToken, SESSION_COOKIE_OPTIONS);
   // Clear the state cookie — it's already been consumed.
   response.cookies.set(OAUTH_STATE_COOKIE, "", { ...OAUTH_STATE_COOKIE_OPTIONS, maxAge: 0 });

@@ -4,12 +4,13 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
+import { AccountLink } from "@/components/account-link";
 import { Brand, Icon, type IconName } from "@/components/simple/icons";
 import { textButton } from "@/components/simple/classes";
 import { useMe } from "@/hooks/use-me";
 import { FRONT, PUBLIC } from "@/lib/public-pages";
 import { useLive } from "@/hooks/use-live";
-import { useNotices } from "@/hooks/use-social";
+import { useNotices, useSocial } from "@/hooks/use-social";
 import { cn } from "@/lib/utils";
 
 const TABS: { href: string; label: string; icon: IconName; also: string[] }[] = [
@@ -49,6 +50,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const onPublicPage = pathname === "/" || PUBLIC.some((p) => under(pathname, p));
   const signedIn = me === undefined ? !onPublicPage : !!me;
   const { data: notices = [] } = useNotices();
+  const { data: social } = useSocial();
   useLive(!!me);
   const waiting = notices.some((n) => n.kind === "request");
   // A chapter has its own bar.
@@ -56,6 +58,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   // The four main screens carry the name; the ones inside them have a way back.
   const home = TABS.some((t) => t.href === pathname);
+
+  // Reached from Settings, and as wide as the screen.
+  const inner = under(pathname, "/resources") || under(pathname, "/challenge") || pathname.startsWith("/settings/");
 
   // One question at a time, with nowhere else to tap.
   if (pathname === "/start") return <main className="px-5 pt-[max(0.5rem,env(safe-area-inset-top))]">{children}</main>;
@@ -100,7 +105,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             className={cn("flex h-12 items-center gap-3 rounded-xl px-3 outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50", t.on ? "bg-muted font-semibold" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")}
           >
             <span className="relative">
-              <Icon name={t.icon} quiet={!t.on} className="block h-6 w-6" />
+              <Icon name={t.icon} className="block h-6 w-6" />
               {t.dot && dot}
             </span>
             {t.label}
@@ -108,15 +113,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
         ))}
       </nav>
 
-      <main className={cn("px-5 pt-[max(0.5rem,env(safe-area-inset-top))] lg:ml-60 lg:px-10 lg:pt-8", pathname.startsWith("/settings/") && "pt-5", reading ? "pb-32" : "pb-28 lg:pb-16")}>
+      <main className={cn("relative px-5 pt-[max(0.5rem,env(safe-area-inset-top))] lg:ml-60 lg:px-10 lg:pt-8", reading ? "pb-32" : "pb-28 lg:pb-16")}>
+        {/* On every page but a chapter, which has its own bar. */}
+        {me && !reading && (
+          <div className={cn("pointer-events-none absolute inset-x-5 top-[max(0.5rem,env(safe-area-inset-top))] z-20 mx-auto flex h-14 items-center justify-end lg:inset-x-auto lg:top-6 lg:right-8 print:hidden", !inner && "max-w-xl")}>
+            <span className="pointer-events-auto"><AccountLink me={me} name={social?.profile.name} /></span>
+          </div>
+        )}
         {home && (
           <Link href="/today" className="mx-auto flex h-14 w-full max-w-xl items-center gap-2 font-semibold tracking-tight lg:hidden">
             <Brand />
             Bible Tracker
           </Link>
         )}
-        {(pathname === "/resources" || pathname === "/challenge") && (
-          <Link href="/settings" className="-ml-1.5 mb-1 inline-flex h-11 items-center gap-0.5 pr-3">
+        {inner && (
+          <Link href="/settings" className="-ml-1.5 mb-2 inline-flex h-14 items-center gap-0.5 pr-3">
             <ChevronLeft className="h-5 w-5" />
             Settings
           </Link>
@@ -140,7 +151,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 className={cn("flex flex-1 flex-col items-center justify-center gap-1 rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", t.on ? "text-foreground" : "text-muted-foreground")}
               >
                 <span className="relative">
-                  <Icon name={t.icon} quiet={!t.on} className="block h-7 w-7" />
+                  <Icon name={t.icon} className="block h-6.5 w-6.5" />
                   {t.dot && dot}
                 </span>
                 <span className={cn("text-xs leading-none", t.on && "font-semibold")}>{t.label}</span>

@@ -26,7 +26,7 @@ export function MiniAppSignIn() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ initData }),
       });
-      const json = (await res.json()) as { already?: boolean; name?: string; error?: string };
+      const json = (await res.json()) as { already?: boolean; name?: string; isNew?: boolean; error?: string };
       if (json.already) return;
       const onLogin = location.pathname === "/login";
       if (!res.ok) {
@@ -43,7 +43,8 @@ export function MiniAppSignIn() {
       sessionStorage.setItem(KEY, json.name || "your Telegram account");
       const next = onLogin ? safeNext(new URLSearchParams(location.search).get("next")) : null;
       const here = location.pathname + location.search;
-      location.replace(next ?? (onLogin || location.pathname === "/" ? "/today" : here));
+      const front = onLogin || location.pathname === "/";
+      location.replace(next ?? (front || location.pathname === "/today" ? (json.isNew ? "/start" : "/today") : here));
     })().catch(() => {});
   }, []);
 
