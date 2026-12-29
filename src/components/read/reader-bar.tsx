@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
-import { bigButton } from "@/components/simple/ui";
+import { bigButton } from "@/components/simple/classes";
 import { useMe } from "@/hooks/use-me";
 import { useReading } from "@/hooks/use-reading";
 import { CHAPTERS, chapterPath, runText } from "@/lib/plan/plan";

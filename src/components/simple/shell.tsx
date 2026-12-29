@@ -4,8 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { Brand, Icon, type IconName } from "@/components/simple/icons";
-import { Nav, PUBLIC } from "@/components/nav";
+import { textButton } from "@/components/simple/classes";
 import { useMe } from "@/hooks/use-me";
+import { FRONT, PUBLIC } from "@/lib/public-pages";
 import { useLive } from "@/hooks/use-live";
 import { useNotices } from "@/hooks/use-social";
 import { cn } from "@/lib/utils";
@@ -34,12 +35,23 @@ export function Shell({ children }: { children: React.ReactNode }) {
   // The four main screens carry the name; the ones inside them have a way back.
   const home = TABS.some((t) => t.href === pathname);
 
+  // One question at a time, with nowhere else to tap.
+  if (pathname === "/start") return <main className="px-5 pt-[max(0.5rem,env(safe-area-inset-top))]">{children}</main>;
+
   if (!signedIn) {
+    const front = pathname === "/" || FRONT.some((p) => under(pathname, p));
     return (
-      <>
-        <Nav />
-        <main className="container mx-auto max-w-screen-xl px-4 py-6 pb-20 lg:pb-6">{children}</main>
-      </>
+      <main className="mx-auto max-w-screen-xl px-5 pt-[max(0.5rem,env(safe-area-inset-top))] pb-10">
+        <div className={cn("flex h-14 items-center justify-between print:hidden", !front && !reading && "mb-4")}>
+          {pathname !== "/" && (
+            <Link href="/" className={cn("flex items-center font-semibold tracking-tight", front ? "-ml-1.5 h-11 gap-0.5 pr-3" : "gap-2")}>
+              {front ? <><ChevronLeft className="h-5 w-5" />Back</> : <><Brand />Bible Tracker</>}
+            </Link>
+          )}
+          {!front && <Link href="/login" className={textButton}>Sign in</Link>}
+        </div>
+        {children}
+      </main>
     );
   }
 

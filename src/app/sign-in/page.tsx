@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { api } from "@/lib/api";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Front } from "@/components/simple/front";
+import { bigButton } from "@/components/simple/classes";
+import { BigButton } from "@/components/simple/ui";
 
 const noop = () => () => {};
 
@@ -31,28 +32,17 @@ export default function SignInPage() {
   };
 
   return (
-    <div className="flex min-h-[80vh] items-center justify-center">
-      <Card className="w-full max-w-sm text-center">
-        <CardHeader>
-          <CardTitle className="text-2xl">
-            Bible Tracker
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {problem ? (
-            <>
-              <p className="text-sm" role="alert">{problem}</p>
-              <Button asChild className="w-full">
-                <Link href="/login">Get a new link</Link>
-              </Button>
-            </>
-          ) : (
-            <Button className="w-full" onClick={signIn} disabled={busy || !token}>
-              {busy ? "Signing in…" : reset ? "Sign in and set a password" : "Sign in"}
-            </Button>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+    <Front title={problem ? "That link didn't work" : "Bible Tracker"}>
+      {problem ? (
+        <>
+          <p className="text-center" role="alert">{problem}</p>
+          <Link href="/login" className={bigButton}>Get a new link</Link>
+        </>
+      ) : (
+        <BigButton onClick={signIn} disabled={busy || !token}>
+          {busy ? "Signing in…" : reset ? "Sign in and set a password" : "Sign in"}
+        </BigButton>
+      )}
+    </Front>
   );
 }

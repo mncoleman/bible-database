@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ChapterLink } from "@/components/simple/chapter-link";
 import { Book } from "@/components/simple/icons";
@@ -10,6 +12,7 @@ import { useChapterUrl } from "@/hooks/use-chapter-url";
 import { useReading } from "@/hooks/use-reading";
 import { useSaveReadingPlan } from "@/hooks/use-reading-plan";
 import { useSocial } from "@/hooks/use-social";
+import { useUserSettings } from "@/hooks/use-user-settings";
 import {
   CHAPTERS,
   MONTHS,
@@ -24,6 +27,7 @@ import {
   shortDate,
   type PlanDay,
 } from "@/lib/plan/plan";
+import { keptInvite } from "@/lib/social/invite";
 
 const longDate = (n: number) => {
   const d = dateOf(n);
@@ -34,6 +38,14 @@ const longDate = (n: number) => {
 export default function TodayPage() {
   const r = useReading();
   const { data: social, isPending } = useSocial();
+  const { data: settings } = useUserSettings();
+  const router = useRouter();
+  // Nothing read, no plan, and never been through the start.
+  const isNew = !r.loading && settings !== undefined && !settings?.guide_done && !r.plan && !r.read.size;
+  useEffect(() => {
+    // An invite they opened comes first.
+    if (isNew && !keptInvite()) router.replace("/start");
+  }, [isNew, router]);
   const name = social?.profile.name?.split(/\s+/)[0];
   return (
     <div className="mx-auto w-full max-w-xl space-y-6">
@@ -41,7 +53,7 @@ export default function TodayPage() {
         <h1 className="min-h-9 text-3xl font-bold tracking-tight">{isPending ? "" : name ? `Hey ${name}!` : "Hey!"}</h1>
         <p className="min-h-6 text-muted-foreground">{r.today !== null && longDate(r.today)}</p>
       </header>
-      {r.loading || r.today === null ? (
+      {r.loading || isNew || r.today === null ? (
         <div role="status" aria-label="Loading" className="h-96 animate-pulse rounded-[20px] bg-skeleton" />
       ) : !r.plan || r.over || r.waiting || !r.day ? (
         <NoPlan r={r} />
@@ -52,7 +64,7 @@ export default function TodayPage() {
         items={[
           { href: "/plan", label: "My plan", icon: "plan" },
           { href: "/settings#notifications", label: "Reminders", icon: "bell" },
-          { href: "/groups#add", label: "Invite", icon: "invite" },
+          { href: "/groups#invite", label: "Invite", icon: "invite" },
         ]}
       />
     </div>

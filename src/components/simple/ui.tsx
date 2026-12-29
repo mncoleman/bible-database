@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Icon, type IconName } from "@/components/simple/icons";
+import { bigButton, textButton } from "@/components/simple/classes";
 import { cn } from "@/lib/utils";
 
 /** Every screen: one column, one title, at most one action beside it. */
@@ -132,16 +133,9 @@ export const Choice = ({ on, ...row }: { on: boolean } & Omit<React.ComponentPro
   <Row {...row} pressed={on} trail={on ? <Check aria-hidden className="h-5 w-5 shrink-0 text-primary" /> : null} />
 );
 
-export const bigButton =
-  "inline-flex h-13 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-primary px-6 text-base font-semibold text-primary-foreground outline-none transition-opacity hover:opacity-90 focus-visible:ring-[3px] focus-visible:ring-ring/50 active:opacity-80 disabled:opacity-50";
-
 export const BigButton = ({ className, ...props }: React.ComponentProps<"button">) => (
   <button type="button" className={cn(bigButton, className)} {...props} />
 );
-
-/** A white pill, for the one action beside a title. */
-export const textButton =
-  "inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-full bg-card px-4 font-semibold text-primary shadow-(--card-shadow) outline-none transition-colors hover:bg-muted active:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50";
 
 export const TextButton = ({ className, ...props }: React.ComponentProps<"button">) => (
   <button type="button" className={cn(textButton, className)} {...props} />

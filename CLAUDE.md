@@ -75,7 +75,7 @@ Friends use this site. Old and new code run side by side for a minute during a d
 
 Plain Postgres 17 in the `bible-db` container. Canonical schema: `db/schema.sql`, with dated changes in `db/migrations/` (users, log_entries, user_settings, telegram_identities, invites, account_requests, login_tokens, reading_plans, challenge_plans, workflows, workflow_runs, friendships, friend_invites, groups, group_members, feedback + `handle_updated_at` triggers). `db/migrate-from-supabase.sh` is the historical one-time migration from the old Supabase stack.
 
-`user_settings.guide_done` records that someone finished or skipped the first-time guide (`src/components/guide.tsx`). It points at elements by their `data-guide` value.
+`user_settings.guide_done` records that someone finished or skipped the guided start (`/start`: name, minutes a day, reminder, first reading). Today sends anyone there who has no plan, no reading and hasn't been through it.
 
 The group's plans are rows in `challenge_plans`, managed at `/settings/plans`. `src/lib/plan/plan.ts` holds them in memory: `PlansProvider` fills them in the browser, and server code must `await loadPlans()` before `parseConfig()` or anything else that looks up a plan. Turn a plan off instead of deleting it, and never change its length, because saved plans point at it. The monthly poll and the Advent readings are sent by this app (`src/lib/workflows/`), not n8n or Notion.
 

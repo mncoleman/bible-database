@@ -2,7 +2,8 @@
 
 import { Send, UserPlus } from "lucide-react";
 import { toast } from "sonner";
-import { Bar, BigButton, List, Row, Sheet, bigButton } from "@/components/simple/ui";
+import { bigButton } from "@/components/simple/classes";
+import { Bar, BigButton, List, Row, Sheet } from "@/components/simple/ui";
 import { ConfirmButton } from "@/components/social/confirm-button";
 import { useSocialAction } from "@/hooks/use-social";
 import { day, lastRead } from "@/lib/social/standing";

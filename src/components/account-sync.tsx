@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { PUBLIC } from "@/components/nav";
+import { PUBLIC } from "@/lib/public-pages";
 import { useMe } from "@/hooks/use-me";
 import { useUpdateUserSettings, useUserSettings } from "@/hooks/use-user-settings";
 import { keptInvite } from "@/lib/social/invite";

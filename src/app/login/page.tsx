@@ -7,10 +7,12 @@ import { api } from "@/lib/api";
 import { safeNext } from "@/lib/safe-next";
 import { KeptPlanNote } from "@/components/plan/kept-plan";
 import { TelegramButton } from "@/components/telegram-button";
-import { Button } from "@/components/ui/button";
+import { Front, Or } from "@/components/simple/front";
+import { bigButton, field } from "@/components/simple/classes";
+import { BigButton } from "@/components/simple/ui";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 const ERRORS: Record<string, string> = {
   missing_params: "Sign-in was interrupted. Please try again.",
@@ -83,89 +85,63 @@ function LoginInner() {
   };
 
   return (
-    <div className="flex min-h-[80vh] items-center justify-center">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle className="text-2xl text-center">Bible Tracker</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="mb-6 space-y-3">
-            <KeptPlanNote />
-            {urlError && ERRORS[urlError] && (
-              <p className="text-sm text-destructive dark:text-red-400" role="alert">{ERRORS[urlError]}</p>
-            )}
-            <TelegramButton
-              main
-              className="w-full"
-              href={`/api/auth/telegram/start${next ? `?next=${encodeURIComponent(next)}` : ""}`}
-            >Continue with Telegram</TelegramButton>
-            <p className="text-center text-xs text-muted-foreground">
-              If you&apos;re in the Bible Reading Challenge group, this gives you an account right
-              away. If you already have one with your email, sign in that way and link Telegram in Settings.
-            </p>
-            <div className="flex items-center gap-3 pt-2">
-              <div className="flex-1 border-t" />
-              <span className="text-xs text-muted-foreground">or sign in with your email</span>
-              <div className="flex-1 border-t" />
-            </div>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid gap-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  setLinkState("idle");
-                }}
-                required
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </div>
-            {error && <p className="text-sm text-destructive dark:text-red-400" role="alert">{error}</p>}
-            <Button type="submit" variant="outline" className="w-full" disabled={loading}>
-              {loading ? "Signing in…" : "Sign in"}
-            </Button>
-            {linkState === "sent" ? (
-              <p className="text-sm text-center" role="status">
-                If that email has an account, a sign-in link is on its way.
-              </p>
-            ) : (
-              <Button
-                type="button"
-                variant="ghost"
-                className="w-full"
-                onClick={emailLink}
-                disabled={linkState === "sending"}
-              >
-                {linkState === "sending" ? "Sending…" : "Forgot password? Get a link by email"}
-              </Button>
-            )}
-          </form>
-
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            Not in the group?{" "}
-            <Link href="/request-account" className="text-foreground underline underline-offset-4">
-              Request an account
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
-    </div>
+    <Front title="Sign in">
+      <KeptPlanNote />
+      {urlError && ERRORS[urlError] && (
+        <p className="text-destructive dark:text-red-400" role="alert">{ERRORS[urlError]}</p>
+      )}
+      <TelegramButton
+        main
+        className={bigButton}
+        href={`/api/auth/telegram/start${next ? `?next=${encodeURIComponent(next)}` : ""}`}
+      >
+        Continue with Telegram
+      </TelegramButton>
+      <Or>or use your email</Or>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="grid gap-2">
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            className={field}
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setLinkState("idle");
+            }}
+            required
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="password">Password</Label>
+          <Input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            className={field}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+        </div>
+        {error && <p className="text-destructive dark:text-red-400" role="alert">{error}</p>}
+        <BigButton type="submit" disabled={loading} className="bg-card text-foreground shadow-(--card-shadow)">
+          {loading ? "Signing in…" : "Sign in"}
+        </BigButton>
+        {linkState === "sent" ? (
+          <p className="text-center" role="status">If that email has an account, a sign-in link is on its way.</p>
+        ) : (
+          <BigButton onClick={emailLink} disabled={linkState === "sending"} className="bg-transparent text-primary">
+            {linkState === "sending" ? "Sending…" : "Email me a link instead"}
+          </BigButton>
+        )}
+      </form>
+      <Link href="/request-account" className={cn(bigButton, "bg-transparent font-medium text-muted-foreground")}>
+        I&apos;m new here
+      </Link>
+    </Front>
   );
 }
 

@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { Front } from "@/components/simple/front";
+import { bigButton } from "@/components/simple/classes";
 import { db } from "@/lib/db";
 import { SignupForm } from "./signup-form";
 
@@ -21,41 +24,25 @@ export default async function SignupPage({ params }: Props) {
 
   if (!invite) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center px-4">
-        <div className="max-w-sm text-center space-y-2">
-          <h1 className="text-2xl font-bold">Invalid invite</h1>
-          <p className="text-muted-foreground text-sm">
-            This invite link is not recognized. Ask the admin for a new one.
-          </p>
-        </div>
-      </div>
+      <Front title="Invalid invite" note="This invite link is not recognized. Ask the admin for a new one.">
+        <Link href="/login" className={bigButton}>Sign in</Link>
+      </Front>
     );
   }
 
   if (invite.used_at) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center px-4">
-        <div className="max-w-sm text-center space-y-2">
-          <h1 className="text-2xl font-bold">Invite already used</h1>
-          <p className="text-muted-foreground text-sm">
-            This invite has already been redeemed. If you already have an
-            account, sign in instead.
-          </p>
-        </div>
-      </div>
+      <Front title="Invite already used" note="This invite has already been redeemed. If you already have an account, sign in instead.">
+        <Link href="/login" className={bigButton}>Sign in</Link>
+      </Front>
     );
   }
 
   if (invite.expires_at && new Date(invite.expires_at) < new Date()) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center px-4">
-        <div className="max-w-sm text-center space-y-2">
-          <h1 className="text-2xl font-bold">Invite expired</h1>
-          <p className="text-muted-foreground text-sm">
-            This invite has expired. Ask the admin for a new one.
-          </p>
-        </div>
-      </div>
+      <Front title="Invite expired" note="This invite has expired. Ask the admin for a new one.">
+        <Link href="/login" className={bigButton}>Sign in</Link>
+      </Front>
     );
   }
 

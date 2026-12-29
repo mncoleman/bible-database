@@ -1,14 +1,13 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Link2, Plus, Search, UsersRound, X } from "lucide-react";
+import { Copy, Link2, Plus, Search, Share2, UsersRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { PersonSheet } from "@/components/simple/person-sheet";
 import { PersonRow, byToday } from "@/components/simple/people";
 import { Avatar, BigButton, List, Loading, Page, Ring, Row, Sheet, Surface, TextButton } from "@/components/simple/ui";
-import { LinkBox } from "@/components/social/link-box";
-import { ProfileForm } from "@/components/social/profile-form";
+import { NameForm } from "@/components/social/name-form";
 import { Input } from "@/components/ui/input";
 import { socialCall, useJoinChallenge, useMarkSeen, useNotices, useSocial, useSocialAction } from "@/hooks/use-social";
 import { inviteUrl } from "@/lib/social/invite";
@@ -27,13 +26,14 @@ function Friends() {
   const { data, error, refetch } = useSocial();
   const { data: notices } = useNotices();
   const markSeen = useMarkSeen();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<Step | null>(null);
   const [person, setPerson] = useState<string | null>(null);
   useEffect(() => {
-    if (window.location.hash !== "#add") return;
+    const at = ({ "#add": "menu", "#invite": "link" } as const)[window.location.hash];
+    if (!at) return;
     window.history.replaceState(null, "", window.location.pathname);
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setAdding(true);
+    setAdding(at);
   }, []);
   const newest = notices?.some((n) => n.isNew && n.kind !== "reply") ? notices[0].at : null;
   useEffect(() => {
@@ -54,13 +54,13 @@ function Friends() {
       </Page>
     );
   }
-  if (!data.profile.name) return <SetUp data={data} joining={joining} />;
+  if (!data.profile.name) return <SetUp data={data} joining={joining} inviting={adding === "link"} />;
 
   return (
     <Page
       title="Friends"
       action={
-        <TextButton onClick={() => setAdding(true)}>
+        <TextButton onClick={() => setAdding("menu")}>
           <Plus aria-hidden className="h-5 w-5" /> Add
         </TextButton>
       }
@@ -75,17 +75,17 @@ function Friends() {
           <Row key={g.id} label={g.name} note={`${g.readToday} of ${g.members} read today`} lead={<Ring percent={(g.readToday / Math.max(1, g.members)) * 100} size={44} />} href={`/groups/${g.id}`} />
         ))}
         {data.challenge && <JoinRow name={data.challenge.name} />}
-        {!data.groups.length && !data.challenge && <Row label="Start a group" onClick={() => setAdding(true)} />}
+        {!data.groups.length && !data.challenge && <Row label="Start a group" onClick={() => setAdding("menu")} />}
       </List>
       <List title="Friends">
         {data.friends.length ? (
           byToday(data.friends).map((p) => <PersonRow key={p.id} person={p} onOpen={() => setPerson(p.id)} />)
         ) : (
-          <Row label="Add a friend" onClick={() => setAdding(true)} />
+          <Row label="Add a friend" onClick={() => setAdding("menu")} />
         )}
       </List>
       <PersonSheet person={data.friends.find((p) => p.id === person) ?? null} link="friend" you={false} onClose={() => setPerson(null)} />
-      <AddSheet open={adding} onClose={() => setAdding(false)} sent={data.sent} />
+      {adding && <AddSheet first={adding} onClose={() => setAdding(null)} sent={data.sent} />}
     </Page>
   );
 }
@@ -126,18 +126,19 @@ function JoinRow({ name }: { name: string }) {
   return <Row label={name} note="Join to see each other's progress" disabled={busy} onClick={() => join(name)} />;
 }
 
-function SetUp({ data, joining }: { data: Social; joining: boolean }) {
+function SetUp({ data, joining, inviting }: { data: Social; joining: boolean; inviting: boolean }) {
   const { join, busy } = useJoinChallenge();
   const group = joining ? data.challenge : null;
   return (
-    <Page title="Friends">
+    <Page title={inviting ? "Invite a friend" : "Friends"}>
       <Surface className="space-y-5 p-6">
-        <p>
-          Friends and people in your groups see your name, your plan and how your reading is going. Nobody else does.
-        </p>
-        <ProfileForm
+        <div>
+          <h2 className="text-xl font-bold tracking-tight">What&apos;s your name?</h2>
+          <p className="mt-1 text-muted-foreground">Only friends and your groups see it, with your plan and how your reading is going.</p>
+        </div>
+        <NameForm
           profile={data.profile}
-          submit={group ? "Save and join" : "Save"}
+          submit={group ? "Join the group" : "Continue"}
           pending={busy}
           onSaved={group ? () => void join(group.name) : undefined}
         />
@@ -148,43 +149,31 @@ function SetUp({ data, joining }: { data: Social; joining: boolean }) {
 
 type Step = "menu" | "link" | "find" | "group";
 
-function AddSheet({ open, onClose, sent }: { open: boolean; onClose: () => void; sent: Named[] }) {
+function AddSheet({ first, onClose, sent }: { first: Step; onClose: () => void; sent: Named[] }) {
   const { run, busy } = useSocialAction();
   const router = useRouter();
-  const [step, setStep] = useState<Step>("menu");
-  const [link, setLink] = useState("");
+  const [step, setStep] = useState<Step>(first);
   const [name, setName] = useState("");
-  const close = () => {
-    onClose();
-    setStep("menu");
-    setLink("");
-  };
   const icon = "h-5 w-5 shrink-0 text-primary";
   return (
     <Sheet
-      open={open}
-      onClose={close}
+      open
+      onClose={onClose}
       title={{ menu: "Add", link: "Invite a friend", find: "Find someone", group: "Start a group" }[step]}
-      note={step === "link" ? "This link adds one person and works for 14 days." : undefined}
+      note={step === "link" ? "Send them this link. It adds one person and works for 14 days." : undefined}
     >
       {step === "menu" && (
         <List>
           <Row
             lead={<Link2 className={icon} />}
             label="Invite a friend"
-            disabled={busy}
-            onClick={async () => {
-              const made = await run("friend-link");
-              if (!made) return;
-              setLink(inviteUrl("f", made.token));
-              setStep("link");
-            }}
+            onClick={() => setStep("link")}
           />
           <Row lead={<Search className={icon} />} label="Find someone" onClick={() => setStep("find")} />
           <Row lead={<UsersRound className={icon} />} label="Start a group" onClick={() => setStep("group")} />
         </List>
       )}
-      {step === "link" && <LinkBox url={link} text="Read the Bible with me" />}
+      {step === "link" && <InviteLink />}
       {step === "find" && <Find sent={sent} />}
       {step === "group" && (
         <form
@@ -200,6 +189,45 @@ function AddSheet({ open, onClose, sent }: { open: boolean; onClose: () => void;
         </form>
       )}
     </Sheet>
+  );
+}
+
+/** A fresh link, ready to send. */
+function InviteLink() {
+  const { run } = useSocialAction();
+  const [link, setLink] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const asked = useRef(false);
+  const make = useCallback(async () => {
+    setFailed(false);
+    const made = await run("friend-link");
+    if (made) setLink(inviteUrl("f", made.token));
+    else setFailed(true);
+  }, [run]);
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    void make();
+  }, [make]);
+
+  const copy = () =>
+    navigator.clipboard.writeText(link!).then(
+      () => toast.success("Link copied"),
+      () => toast.message("Copy this link", { description: link, duration: 15000 })
+    );
+  const canShare = typeof navigator !== "undefined" && "share" in navigator;
+  if (failed) return <BigButton onClick={make}>Try again</BigButton>;
+  return (
+    <div className="space-y-2">
+      {canShare && (
+        <BigButton disabled={!link} onClick={() => void navigator.share({ text: "Read the Bible with me", url: link! }).catch(() => {})}>
+          <Share2 aria-hidden className="h-4 w-4" /> Send the link
+        </BigButton>
+      )}
+      <BigButton disabled={!link} onClick={copy} className={canShare ? "bg-transparent text-primary" : undefined}>
+        <Copy aria-hidden className="h-4 w-4" /> Copy the link
+      </BigButton>
+    </div>
   );
 }
 

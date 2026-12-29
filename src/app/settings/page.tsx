@@ -61,7 +61,7 @@ export default function SettingsPage() {
   }, []);
 
   const back = { href: "/metrics", label: "You" };
-  if (isLoading || !settings) return <Page title="Settings" back={back}><Loading /></Page>;
+  if (isLoading || settings === undefined) return <Page title="Settings" back={back}><Loading /></Page>;
   const ours = prefs.app === "BIBLETRACKER";
 
   const exportLog = () => {

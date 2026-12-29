@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { Turnstile } from "@/components/turnstile";
-import { Button } from "@/components/ui/button";
+import { BigButton } from "@/components/simple/ui";
 
 /** Submit handling, bot check and errors for forms that work signed out. */
 export function PublicForm({
@@ -62,9 +62,9 @@ export function PublicForm({
           {error}
         </p>
       )}
-      <Button type="submit" className="w-full" disabled={!token || state === "sending"}>
+      <BigButton type="submit" disabled={!token || state === "sending"}>
         {state === "sending" ? "Sending…" : token || error ? submitLabel : "Checking your browser…"}
-      </Button>
+      </BigButton>
     </form>
   );
 }

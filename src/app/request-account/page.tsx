@@ -4,75 +4,50 @@ import { KeptPlanNote } from "@/components/plan/kept-plan";
 import { PublicForm } from "@/components/public-form";
 import { Textarea } from "@/components/textarea";
 import { TelegramButton } from "@/components/telegram-button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Front, Or } from "@/components/simple/front";
+import { bigButton, field } from "@/components/simple/classes";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import { turnstileSiteKey } from "@/lib/turnstile";
 
-export const metadata: Metadata = { title: "Request an account" };
+export const metadata: Metadata = { title: "Get started" };
 export const dynamic = "force-dynamic";
 
 export default function RequestAccountPage() {
   return (
-    <div className="flex min-h-[80vh] items-center justify-center">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle className="text-2xl" role="heading" aria-level={1}>
-            Request an account
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">
-            With an account you can log what you read and follow a plan day by day.
-          </p>
-        </CardHeader>
-        <CardContent>
-          <div className="mb-6 space-y-2">
-            <TelegramButton main className="w-full">Continue with Telegram</TelegramButton>
-            <p className="text-center text-xs text-muted-foreground">
-              If you&apos;re in the Bible Reading Challenge group, this gives you an account right away.
-            </p>
-            <div className="flex items-center gap-3 pt-2">
-              <div className="flex-1 border-t" />
-              <span className="text-xs text-muted-foreground">or request one by email</span>
-              <div className="flex-1 border-t" />
-            </div>
+    <Front title="Get started" note="In the Bible Reading Challenge group? Telegram signs you in right away.">
+      <TelegramButton main className={bigButton}>Continue with Telegram</TelegramButton>
+      <Or>or ask for an account</Or>
+      <PublicForm
+        siteKey={turnstileSiteKey()}
+        action="/api/account-requests"
+        submitLabel="Send request"
+        done={
+          <div className="space-y-1 text-center">
+            <p className="text-lg font-semibold">Your request was sent</p>
+            <p className="text-muted-foreground">Once it&apos;s approved, you&apos;ll get an email with a link to sign in.</p>
           </div>
-          <PublicForm
-            siteKey={turnstileSiteKey()}
-            action="/api/account-requests"
-            submitLabel="Send request"
-            done={
-              <div className="space-y-2">
-                <p className="font-medium">Your request was sent.</p>
-                <p className="text-sm text-muted-foreground">
-                  Once it&apos;s approved, you&apos;ll get an email with a link to sign in.
-                </p>
-              </div>
-            }
-          >
-            <KeptPlanNote field />
-            <div className="grid gap-2">
-              <Label htmlFor="name">Name</Label>
-              <Input id="name" name="name" autoComplete="name" required maxLength={80} />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" name="email" type="email" autoComplete="email" required maxLength={254} />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="message">
-                Message <span className="font-normal text-muted-foreground">(optional)</span>
-              </Label>
-              <Textarea id="message" name="message" maxLength={1000} />
-            </div>
-          </PublicForm>
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            Already have an account?{" "}
-            <Link href="/login" className="text-foreground underline underline-offset-4">
-              Sign in
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
-    </div>
+        }
+      >
+        <KeptPlanNote field />
+        <div className="grid gap-2">
+          <Label htmlFor="name">Name</Label>
+          <Input id="name" name="name" autoComplete="name" required maxLength={80} className={field} />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="email">Email</Label>
+          <Input id="email" name="email" type="email" autoComplete="email" required maxLength={254} className={field} />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="message">
+            Message <span className="font-normal text-muted-foreground">(optional)</span>
+          </Label>
+          <Textarea id="message" name="message" maxLength={1000} className="rounded-xl bg-card px-4 py-3 text-base" />
+        </div>
+      </PublicForm>
+      <p className="text-center text-sm text-muted-foreground">Someone approves each request, then you get an email.</p>
+      <Link href="/login" className={cn(bigButton, "bg-transparent text-primary")}>I have an account</Link>
+    </Front>
   );
 }

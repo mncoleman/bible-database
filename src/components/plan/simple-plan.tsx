@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { DateInput } from "@/components/date-input";
 import { ConfirmButton } from "@/components/social/confirm-button";
@@ -60,6 +61,7 @@ type Part = "length" | "order" | "days" | "books" | "share";
 /** The plan as a few plain choices. Each opens on its own. */
 export function SimplePlan() {
   const r = useReading();
+  const router = useRouter();
   const save = useSaveReadingPlan();
   const remove = useRemoveReadingPlan();
   const [part, setPart] = useState<Part | null>(null);
@@ -93,6 +95,8 @@ export function SimplePlan() {
           toast.success(message);
           setPart(null);
           setShared(null);
+          // A first plan is for reading, not for more settings.
+          if (!cfg) router.push("/today");
         },
         onError: (e) => toast.error(e.message),
       }

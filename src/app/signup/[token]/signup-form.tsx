@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Front } from "@/components/simple/front";
+import { field } from "@/components/simple/classes";
+import { BigButton } from "@/components/simple/ui";
 import { redeemInvite } from "./actions";
 
 type Props = {
@@ -66,64 +67,55 @@ export function SignupForm({ token, lockedEmail }: Props) {
   };
 
   return (
-    <div className="flex min-h-[80vh] items-center justify-center px-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>Create your account</CardTitle>
-          <p className="text-muted-foreground text-sm pt-1">
-            {lockedEmail
-              ? "Your invite is reserved for this address."
-              : "Sign up with any email."}
+    <Front title="Create your account" note={lockedEmail ? "Your invite is for this email address." : "Any email address works."}>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            type="email"
+            className={field}
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            disabled={lockedEmail != null}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="password">Password</Label>
+          <Input
+            id="password"
+            type="password"
+            className={field}
+            required
+            minLength={8}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="new-password"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="confirm">Confirm password</Label>
+          <Input
+            id="confirm"
+            type="password"
+            className={field}
+            required
+            minLength={8}
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            autoComplete="new-password"
+          />
+        </div>
+        {error && (
+          <p className="text-destructive text-sm" role="alert">
+            {error}
           </p>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={lockedEmail != null}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="new-password"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="confirm">Confirm password</Label>
-              <Input
-                id="confirm"
-                type="password"
-                required
-                minLength={8}
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                autoComplete="new-password"
-              />
-            </div>
-            {error && (
-              <p className="text-destructive text-sm" role="alert">
-                {error}
-              </p>
-            )}
-            <Button type="submit" disabled={loading} className="w-full">
-              {loading ? "Creating account…" : "Create account"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+        )}
+        <BigButton type="submit" disabled={loading}>
+          {loading ? "Creating account…" : "Create account"}
+        </BigButton>
+      </form>
+    </Front>
   );
 }
