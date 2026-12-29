@@ -7,8 +7,9 @@ import { ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { FeedbackButton } from "@/components/feedback-button";
 import { PasswordCard } from "@/components/password-card";
-import { Choice, List, Loading, Page, Row, Segmented, Sheet, rowClass } from "@/components/simple/ui";
+import { List, Loading, Page, Row, Segmented, Sheet, rowClass } from "@/components/simple/ui";
 import { ProfileForm } from "@/components/social/profile-form";
+import { AppChoices, TranslationChoices } from "@/components/simple/reading-source";
 import { Notifications, clock } from "@/components/simple/notifications";
 import { TelegramButton } from "@/components/telegram-button";
 import { ConfirmButton } from "@/components/social/confirm-button";
@@ -20,9 +21,9 @@ import { removeDevice } from "@/lib/push-device";
 import { useTelegramIdentity, useUnlinkTelegram } from "@/hooks/use-telegram-identity";
 import { useUserSettings } from "@/hooks/use-user-settings";
 import Bible from "@/lib/bible/bible";
-import { bibleAppLabels, bibleVersionLabels } from "@/lib/bible/bible-apps";
+import { bibleAppLabels } from "@/lib/bible/bible-apps";
 import { download } from "@/lib/plan/export";
-import { getTranslation, TRANSLATIONS } from "@/lib/read/translations";
+import { getTranslation } from "@/lib/read/translations";
 
 type Part = "profile" | "translation" | "app" | "notifications" | "telegram" | "password";
 
@@ -179,22 +180,10 @@ export default function SettingsPage() {
         {social && <ProfileForm profile={social.profile} submit="Save" ownSwitch={!!social.profile.name} onSaved={() => { toast.success("Saved"); close(); }} />}
       </Sheet>
       <Sheet open={part === "translation"} onClose={close} title="Translation">
-        <List>
-          {ours
-            ? TRANSLATIONS.map((t) => (
-                <Choice key={t.id} on={prefs.translation === t.id} label={t.short} note={t.name} disabled={busy} onClick={() => { save({ translation: t.id }); close(); }} />
-              ))
-            : (Object.keys(bibleVersionLabels) as (keyof typeof bibleVersionLabels)[]).map((v) => (
-                <Choice key={v} on={prefs.version === v} label={bibleVersionLabels[v]} disabled={busy} onClick={() => { save({ version: v }); close(); }} />
-              ))}
-        </List>
+        <TranslationChoices prefs={prefs} busy={busy} save={(c) => { save(c); close(); }} />
       </Sheet>
       <Sheet open={part === "app"} onClose={close} title="Read in">
-        <List>
-          {(Object.keys(bibleAppLabels) as (keyof typeof bibleAppLabels)[]).map((a) => (
-            <Choice key={a} on={prefs.app === a} label={a === "BIBLETRACKER" ? "This app" : bibleAppLabels[a]} disabled={busy} onClick={() => { save({ app: a }); close(); }} />
-          ))}
-        </List>
+        <AppChoices prefs={prefs} busy={busy} save={(c) => { save(c); close(); }} />
       </Sheet>
       <Sheet open={part === "notifications"} onClose={close} title="Notifications">
         <Notifications telegram={telegram ?? null} />

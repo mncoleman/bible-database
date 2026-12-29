@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { readingLink } from "@/lib/bible/bible-apps";
 import { POP, addTouchTarget } from "@/lib/drag-haptic";
@@ -237,8 +238,10 @@ export function ChapterButton({
 
   const filled = fill ? fill.to : read;
   const far = fill ? Math.hypot(fill.from.x, fill.from.y) || 1 : 1;
+  // In this app it opens without a page load.
+  const Tag = url.startsWith("/") ? Link : "a";
   return (
-    <a
+    <Tag
       ref={ref}
       {...readingLink(url)}
       draggable={false}
@@ -269,6 +272,6 @@ export function ChapterButton({
       <span className={cn("relative transition-colors duration-200", fill && (fill.to ? "delay-200" : "delay-100 duration-100"), filled && "text-primary-foreground")}>
         {children}
       </span>
-    </a>
+    </Tag>
   );
 }

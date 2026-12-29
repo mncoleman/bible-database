@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { LogEntryForm } from "@/components/forms/log-entry-form";
 import { ChapterLink } from "@/components/simple/chapter-link";
+import { ReadingSource } from "@/components/simple/reading-source";
 import { DayChapters } from "@/components/plan/day-card";
 import { AnimatedBibleLogo } from "@/components/bible/animated-bible-logo";
 import { BigButton, List, Row, Shortcuts, Surface, bigButton } from "@/components/simple/ui";
@@ -166,7 +167,7 @@ function Reading({ r, day }: { r: R; day: PlanDay }) {
               <p className="mt-1 text-sm text-muted-foreground">Hold or swipe boxes to check off. Click to open.</p>
             )}
           </div>
-          <AnimatedBibleLogo className="-mt-1 -mr-1 h-14 w-14 shrink-0" />
+          <ReadingSource name />
         </div>
         <DayChapters day={day} read={r.read} chapterUrl={url} onToggleChapter={r.toggleChapter} />
         <div className="grid gap-2.5">

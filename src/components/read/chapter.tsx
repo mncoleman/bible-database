@@ -1,9 +1,10 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
 import { ReaderBar } from "@/components/read/reader-bar";
-import { PreferencesLink } from "@/components/read/preferences-link";
+import { BackLink } from "@/components/read/back-link";
+import { ReadingSource } from "@/components/simple/reading-source";
+import { Button } from "@/components/ui/button";
 import { ReferencesToggle } from "@/components/read/references-toggle";
 import { RelatedPassages } from "@/components/read/related-passages";
 import { TranslationPicker } from "@/components/read/translation-picker";
@@ -106,15 +107,12 @@ export async function Chapter({ params, searchParams }: ChapterProps) {
     >
       <header className="space-y-3">
         <div className="sticky top-0 z-30 -mx-5 -mt-2 flex h-14 lg:mt-0 items-center justify-between gap-3 bg-background/80 backdrop-blur-xl px-3 lg:mx-0 lg:px-0">
-          <Link
-            href={`/books/${book.index + 1}`}
-            className="inline-flex h-11 min-w-0 items-center gap-0.5 pr-3 text-primary"
-          >
-            <ChevronLeft className="h-5 w-5 shrink-0" />
-            <span className="truncate">{book.name}</span>
-          </Link>
+          <BackLink book={book.name} bookPage={`/books/${book.index + 1}`} />
           <div className="flex shrink-0 items-center gap-2">
-            <PreferencesLink />
+            <Button asChild variant="outline">
+              <Link href={`/books/${book.index + 1}`}>Full Book</Link>
+            </Button>
+            <ReadingSource />
             <TranslationPicker
               current={{ id: t.id, short: t.short, name: t.name }}
               here={TRANSLATIONS.filter((x) => hasBook(x, book)).map(({ id, short, name }) => ({ id, short, name }))}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
@@ -9,6 +10,7 @@ import { Nav, PUBLIC, ahead, useTappedPath } from "@/components/nav";
 import { useMe } from "@/hooks/use-me";
 import { useLive } from "@/hooks/use-live";
 import { useNotices } from "@/hooks/use-social";
+import { rememberPage } from "@/lib/read/origin";
 import { cn } from "@/lib/utils";
 
 const TABS: { href: string; label: string; icon: IconName; also: string[] }[] = [
@@ -40,6 +42,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const signedIn = me === undefined ? !onPublicPage : !!me;
   const { data: notices = [] } = useNotices();
   useLive(!!me);
+  // The reader's back button goes to the page before it.
+  useEffect(() => {
+    if (!pathname.startsWith("/read/")) rememberPage(pathname + window.location.search);
+  }, [pathname]);
   const waiting = notices.some((n) => n.kind === "request");
   // A chapter has its own bar.
   const reading = /^\/read\/./.test(pathname);
