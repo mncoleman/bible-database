@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
-import { Brand, Icon, type IconName } from "@/components/simple/icons";
+import { AnimatedBibleLogo } from "@/components/bible/animated-bible-logo";
+import { Icon, type IconName } from "@/components/simple/icons";
 import { Nav, PUBLIC, ahead, useTappedPath } from "@/components/nav";
 import { useMe } from "@/hooks/use-me";
 import { useLive } from "@/hooks/use-live";
@@ -63,9 +64,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <nav aria-label="Main" className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col gap-1 border-r border-border bg-card px-4 py-7 lg:flex print:hidden">
+      <nav aria-label="Main" className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col gap-1 border-r border-border bg-(--glass-bg) px-4 backdrop-blur-xl py-7 lg:flex print:hidden">
         <Link href="/today" className="mb-6 flex items-center gap-2.5 px-3 text-lg font-semibold tracking-tight">
-          <Brand className="h-9 w-9" />
+          <AnimatedBibleLogo className="h-9 w-9 shrink-0" />
           Bible Tracker
         </Link>
         {links.map((t) => (
@@ -75,10 +76,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
             prefetch={ahead(t.href)}
             onNavigate={() => tap(t.href)}
             aria-current={t.on ? "page" : undefined}
-            className={cn("flex h-12 items-center gap-3 rounded-xl px-3 outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50", t.on ? "bg-muted font-semibold" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")}
+            className={cn("flex h-12 items-center gap-3 rounded-lg px-3 outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50", t.on ? "bg-foreground/8 font-semibold" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground")}
           >
             <span className="relative">
-              <Icon name={t.icon} quiet={!t.on} className="block h-6 w-6" />
+              <Icon name={t.icon} className="block h-6 w-6" />
               {t.dot && dot}
             </span>
             {t.label}
@@ -89,7 +90,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <main className={cn("px-5 pt-[max(0.5rem,env(safe-area-inset-top))] lg:ml-60 lg:px-10 lg:pt-8", pathname.startsWith("/settings/") && "pt-5", reading ? "pb-32" : "pb-28 lg:pb-16")}>
         {home && (
           <Link href="/today" className="mx-auto flex h-14 w-full max-w-xl items-center gap-2 font-semibold tracking-tight lg:hidden">
-            <Brand />
+            <AnimatedBibleLogo className="h-8 w-8 shrink-0" />
             Bible Tracker
           </Link>
         )}
@@ -105,7 +106,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {!reading && (
         <nav
           aria-label="Main"
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-(--glass-bg) backdrop-blur-xl after:absolute after:inset-x-0 after:top-full after:h-40 after:bg-background pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
         >
           <div className="mx-auto flex h-17 max-w-xl px-2">
             {links.map((t) => (
@@ -115,10 +116,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 prefetch={ahead(t.href)}
                 onNavigate={() => tap(t.href)}
                 aria-current={t.on ? "page" : undefined}
-                className={cn("flex flex-1 flex-col items-center justify-center gap-1 rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", t.on ? "text-foreground" : "text-muted-foreground")}
+                className={cn("flex flex-1 flex-col items-center justify-center gap-1 rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", t.on ? "text-foreground" : "text-muted-foreground")}
               >
                 <span className="relative">
-                  <Icon name={t.icon} quiet={!t.on} className="block h-7 w-7" />
+                  <Icon name={t.icon} className="block h-6.5 w-6.5" />
                   {t.dot && dot}
                 </span>
                 <span className={cn("text-xs leading-none", t.on && "font-semibold")}>{t.label}</span>

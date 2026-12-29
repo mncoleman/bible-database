@@ -105,7 +105,7 @@ export async function Chapter({ params, searchParams }: ChapterProps) {
       className="group/reader mx-auto max-w-2xl space-y-8 data-[references=hidden]:[&_[data-reference]]:hidden"
     >
       <header className="space-y-3">
-        <div className="sticky top-0 z-30 -mx-5 -mt-2 flex h-14 lg:mt-0 items-center justify-between gap-3 bg-background px-3 lg:mx-0 lg:px-0">
+        <div className="sticky top-0 z-30 -mx-5 -mt-2 flex h-14 lg:mt-0 items-center justify-between gap-3 bg-background/80 backdrop-blur-xl px-3 lg:mx-0 lg:px-0">
           <Link
             href={`/books/${book.index + 1}`}
             className="inline-flex h-11 min-w-0 items-center gap-0.5 pr-3 text-primary"

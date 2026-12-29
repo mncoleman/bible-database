@@ -384,5 +384,5 @@ function EditSheet({
 
 /** Stays in view at the bottom of a long sheet. */
 const SaveBar = ({ children }: { children: React.ReactNode }) => (
-  <div className="sticky bottom-0 -mx-5 bg-background px-5 pt-2 pb-1">{children}</div>
+  <div className="sticky bottom-0 -mx-5 bg-popover px-5 pt-2 pb-1">{children}</div>
 );

@@ -39,7 +39,7 @@ function Group({ group: g }: { group: GroupDetail }) {
           type="button"
           aria-label="Group options"
           onClick={() => setManaging(true)}
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-card text-primary shadow-(--card-shadow) outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-(--glass-bg) text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <Ellipsis className="h-5 w-5" />
         </button>
@@ -92,7 +92,7 @@ function Manage({ group: g, open, onClose }: { group: GroupDetail; open: boolean
           </div>
         </form>
       )}
-      <div className="space-y-2 [&>button]:h-12 [&>button]:w-full [&>button]:rounded-full [&>button]:text-base">
+      <div className="space-y-2 [&>button]:h-12 [&>button]:w-full [&>button]:text-base">
         {g.isOwner && (
           <ConfirmButton
             title="Replace the invite link?"

@@ -44,7 +44,7 @@ export function Page({
 }
 
 export const Surface = ({ className, ...props }: React.ComponentProps<"div">) => (
-  <div className={cn("rounded-[20px] bg-card text-card-foreground shadow-(--card-shadow)", className)} {...props} />
+  <div data-slot="card" className={cn("rounded-xl border bg-card text-card-foreground", className)} {...props} />
 );
 
 /** A grouped list: rows on one white card, split by hairlines. */
@@ -133,15 +133,15 @@ export const Choice = ({ on, ...row }: { on: boolean } & Omit<React.ComponentPro
 );
 
 export const bigButton =
-  "inline-flex h-13 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-primary px-6 text-base font-semibold text-primary-foreground outline-none transition-opacity hover:opacity-90 focus-visible:ring-[3px] focus-visible:ring-ring/50 active:opacity-80 disabled:opacity-50";
+  "inline-flex h-13 w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-primary px-6 text-base font-semibold text-primary-foreground outline-none transition-opacity hover:opacity-90 focus-visible:ring-[3px] focus-visible:ring-ring/50 active:opacity-80 disabled:opacity-50";
 
 export const BigButton = ({ className, ...props }: React.ComponentProps<"button">) => (
   <button type="button" className={cn(bigButton, className)} {...props} />
 );
 
-/** A white pill, for the one action beside a title. */
+/** The one action beside a title. */
 export const textButton =
-  "inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-full bg-card px-4 font-semibold text-primary shadow-(--card-shadow) outline-none transition-colors hover:bg-muted active:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50";
+  "inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-(--glass-bg) px-4 font-semibold text-primary outline-none transition-colors hover:bg-muted active:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50";
 
 export const TextButton = ({ className, ...props }: React.ComponentProps<"button">) => (
   <button type="button" className={cn(textButton, className)} {...props} />
@@ -152,8 +152,8 @@ export function CheckCircle({ on, className }: { on: boolean; className?: string
     <span
       aria-hidden
       className={cn(
-        "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-        on ? "border-success bg-success text-white" : "border-foreground/25",
+        "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 transition-colors",
+        on ? "border-primary bg-primary text-primary-foreground" : "border-foreground/25",
         className
       )}
     >
@@ -174,7 +174,7 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex rounded-xl bg-foreground/6 p-1">
+    <div role="group" aria-label={label} className="flex rounded-lg bg-foreground/6 p-1">
       {options.map((o) => (
         <button
           key={o.value}
@@ -182,8 +182,8 @@ export function Segmented<T extends string>({
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "h-10 flex-1 whitespace-nowrap rounded-lg px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
-            value === o.value ? "bg-card text-foreground shadow-(--card-shadow) dark:bg-foreground/14 dark:shadow-none" : "text-muted-foreground"
+            "h-10 flex-1 whitespace-nowrap rounded-md px-3 text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            value === o.value ? "bg-card text-foreground shadow-[0_1px_3px_rgba(0,0,0,0.16)] dark:bg-white/18" : "text-muted-foreground"
           )}
         >
           {o.label}
@@ -213,7 +213,7 @@ export function Sheet({
         {...(note ? {} : { "aria-describedby": undefined })}
         // Tapping Undo in a message mustn't close the sheet.
         onInteractOutside={(e) => (e.target as Element).closest("[data-sonner-toaster]") && e.preventDefault()}
-        className="flex max-h-[88dvh] flex-col gap-0 overflow-hidden rounded-[20px] bg-background p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:data-[state=open]:slide-in-from-bottom-10 sm:max-w-md [&_[data-slot=dialog-close]]:top-6 [&_[data-slot=dialog-close]]:right-5 [&_[data-slot=dialog-close]_svg]:size-5"
+        className="flex max-h-[88dvh] flex-col gap-0 overflow-hidden rounded-xl p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:data-[state=open]:slide-in-from-bottom-10 sm:max-w-md [&_[data-slot=dialog-close]]:top-6 [&_[data-slot=dialog-close]]:right-5 [&_[data-slot=dialog-close]_svg]:size-5"
       >
         <div className="px-5 pt-6 pr-14 pb-4">
           <DialogTitle className="text-xl font-bold break-words">{title}</DialogTitle>
@@ -243,7 +243,7 @@ export function Ring({ percent, size = 26, label }: { percent: number; size?: nu
           strokeWidth={size > 40 ? 5 : 3}
           strokeLinecap="round"
           strokeDasharray={`${(Math.max(percent, 4) / 100) * around} ${around}`}
-          className="stroke-chart-1"
+          className="stroke-primary"
         />
       )}
     </svg>
@@ -276,8 +276,8 @@ export function Avatar({ name }: { name: string }) {
 /** Holds the page's shape while it loads. */
 export const Loading = () => (
   <div role="status" aria-label="Loading" className="space-y-6">
-    <div className="h-64 animate-pulse rounded-[20px] bg-skeleton" />
-    <div className="h-14 animate-pulse rounded-[20px] bg-skeleton" />
+    <div className="h-64 animate-pulse rounded-xl bg-skeleton" />
+    <div className="h-14 animate-pulse rounded-xl bg-skeleton" />
   </div>
 );
 
@@ -292,7 +292,7 @@ export function Shortcuts({ items }: { items: { href: string; label: string; ico
             href={i.href}
             className="flex min-w-0 flex-1 flex-col items-center gap-2 px-1 py-5 outline-none transition-colors hover:bg-muted/60 focus-visible:bg-muted active:bg-muted"
           >
-            <Icon name={i.icon} className="h-9 w-9" />
+            <Icon name={i.icon} className="h-7 w-7" />
             <span className="whitespace-nowrap text-sm font-medium">{i.label}</span>
           </Link>
         ))}

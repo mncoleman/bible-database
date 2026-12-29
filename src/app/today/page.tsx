@@ -6,9 +6,9 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { LogEntryForm } from "@/components/forms/log-entry-form";
 import { ChapterLink } from "@/components/simple/chapter-link";
-import { Book } from "@/components/simple/icons";
-import { Night, nightButton } from "@/components/simple/night";
-import { BigButton, CheckCircle, List, Row, Shortcuts, Surface } from "@/components/simple/ui";
+import { DayChapters } from "@/components/plan/day-card";
+import { AnimatedBibleLogo } from "@/components/bible/animated-bible-logo";
+import { BigButton, List, Row, Shortcuts, Surface, bigButton } from "@/components/simple/ui";
 import { useChapterUrl } from "@/hooks/use-chapter-url";
 import { useReading } from "@/hooks/use-reading";
 import { useSaveReadingPlan } from "@/hooks/use-reading-plan";
@@ -21,7 +21,6 @@ import {
   WEEKDAYS,
   count,
   dateOf,
-  dayRuns,
   dayText,
   minutesText,
   rebalance,
@@ -48,7 +47,7 @@ export default function TodayPage() {
         <p className="min-h-6 text-muted-foreground">{r.today !== null && longDate(r.today)}</p>
       </header>
       {r.loading || r.today === null ? (
-        <div role="status" aria-label="Loading" className="h-96 animate-pulse rounded-[20px] bg-skeleton" />
+        <div role="status" aria-label="Loading" className="h-96 animate-pulse rounded-xl bg-skeleton" />
       ) : !r.plan || r.over || r.waiting || !r.day ? (
         <NoPlan r={r} />
       ) : (
@@ -105,19 +104,21 @@ function OtherReading({ today }: { today: number | null }) {
   );
 }
 
+const quiet = "border border-border bg-(--glass-bg) text-foreground";
+
 /** The book, what to read, and the way in. */
 function Hero({ over, title, children }: { over?: string; title: string; children: React.ReactNode }) {
   return (
-    <Night className="p-6">
+    <Surface className="p-6">
       <div className="flex items-center justify-between gap-5">
         <div className="min-w-0">
-          {over && <p className="mb-1 text-white/75">{over}</p>}
+          {over && <p className="mb-1 text-muted-foreground">{over}</p>}
           <h2 className="text-[1.75rem] leading-[1.12] font-bold tracking-tight text-balance break-words">{title}</h2>
         </div>
-        <Book className="-mr-1 h-22 w-22" />
+        <AnimatedBibleLogo className="-mr-2 h-24 w-24 shrink-0" />
       </div>
       <div className="mt-6">{children}</div>
-    </Night>
+    </Surface>
   );
 }
 
@@ -127,8 +128,8 @@ function Reading({ r, day }: { r: R; day: PlanDay }) {
   const first = r.chapters.find((x) => !r.read.has(x));
   const started = r.chapters.some((x) => r.read.has(x));
   const left = r.chapters.filter((x) => !r.read.has(x)).reduce((n, x) => n + CHAPTERS[x].w, 0);
-  const title = dayRuns(day).map(runText).join(", ") || "Catch-up day";
   const minutes = minutesText(left) || "Under a minute";
+  const finished = first === undefined && r.chapters.length > 0;
 
   const catchUp = () => {
     const next = r.plan && rebalance(r.plan, r.read, r.today!);
@@ -149,49 +150,39 @@ function Reading({ r, day }: { r: R; day: PlanDay }) {
 
   return (
     <>
-      <Hero
-        over={first === undefined ? (r.done ? title : undefined) : `${day.d === r.today ? "" : `${longDate(day.d)} · `}${minutes}${started ? " left" : ""}`}
-        title={r.done && first === undefined ? "All done for today" : title}
-      >
-        {first !== undefined ? (
-          <ChapterLink url={url(first)} className={nightButton}>
-            {started ? "Keep reading" : "Start reading"}
-          </ChapterLink>
-        ) : (
-          r.next?.ch.length ? (
-            <ChapterLink url={url(r.next.ch[0])} className={`${nightButton} bg-white/14 text-white hover:bg-white/20 active:bg-white/25`}>
+      <Surface className="space-y-5 p-6">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-bold tracking-tight">
+              {finished ? "All done for today" : day.d === r.today ? "Today's reading" : longDate(day.d)}
+            </h2>
+            {!finished && r.chapters.length > 0 && (
+              <p className="text-muted-foreground">
+                About {minutes}
+                {started && " left"}
+              </p>
+            )}
+          </div>
+          <AnimatedBibleLogo className="-mt-1 -mr-1 h-14 w-14 shrink-0" />
+        </div>
+        <DayChapters day={day} read={r.read} chapterUrl={url} onToggleChapter={r.toggleChapter} />
+        <div className="grid gap-2.5">
+          {first !== undefined ? (
+            <>
+              <ChapterLink url={url(first)} className={bigButton}>
+                {started ? "Keep reading" : "Start reading"}
+              </ChapterLink>
+              <BigButton className={quiet} disabled={r.busy} onClick={() => void r.toggle(day)}>
+                Mark all as read
+              </BigButton>
+            </>
+          ) : r.next?.ch.length ? (
+            <ChapterLink url={url(r.next.ch[0])} className={`${bigButton} ${quiet}`}>
               Read ahead
             </ChapterLink>
-          ) : null
-        )}
-      </Hero>
-
-      {r.chapters.length > 0 && (
-        <Surface className="overflow-hidden">
-          <ul className="divide-y divide-border">
-            {r.chapters.map((x) => {
-              const name = runText({ a: x, z: x });
-              const on = r.read.has(x);
-              return (
-                <li key={x}>
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={on}
-                    aria-label={`${name} read`}
-                    onClick={() => r.toggleChapter(x)}
-                    className="flex min-h-16 w-full items-center gap-4 px-5 text-left outline-none focus-visible:bg-muted active:bg-muted"
-                  >
-                    <CheckCircle on={on} />
-                    <span className="min-w-0 flex-1 text-lg font-medium">{name}</span>
-                    <span className="shrink-0 text-sm text-muted-foreground max-[360px]:hidden">{on ? "Read" : "Tap when read"}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </Surface>
-      )}
+          ) : null}
+        </div>
+      </Surface>
 
       {r.behind > 0 && (
         <List>
@@ -202,7 +193,7 @@ function Reading({ r, day }: { r: R; day: PlanDay }) {
                 type="button"
                 onClick={catchUp}
                 disabled={save.isPending}
-                className="h-11 shrink-0 whitespace-nowrap rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 active:opacity-80 disabled:opacity-50"
+                className="h-11 shrink-0 whitespace-nowrap rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 active:opacity-80 disabled:opacity-50"
               >
                 Catch me up
               </button>
@@ -227,9 +218,9 @@ function NoPlan({ r }: { r: R }) {
         title={r.waiting ? `Your plan starts ${shortDate(r.plan!.start)}` : r.over ? "You finished your plan dates" : "What would you like to read?"}
       >
         {r.waiting && next >= 0 ? (
-          <ChapterLink url={url(next)} className={nightButton}>Read {runText({ a: next, z: next })}</ChapterLink>
+          <ChapterLink url={url(next)} className={bigButton}>Read {runText({ a: next, z: next })}</ChapterLink>
         ) : (
-          <Link href="/plan" className={nightButton}>Choose a plan</Link>
+          <Link href="/plan" className={bigButton}>Choose a plan</Link>
         )}
       </Hero>
       {!r.waiting && next >= 0 && (
