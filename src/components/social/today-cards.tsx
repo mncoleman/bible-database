@@ -5,7 +5,7 @@ import { GroupRow } from "@/components/social/group-row";
 import { PersonRow } from "@/components/social/person-row";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { useSocial } from "@/hooks/use-social";
+import { useJoinChallenge, useSocial } from "@/hooks/use-social";
 import { count } from "@/lib/plan/plan";
 
 const SHOWN = 5;
@@ -51,6 +51,7 @@ export function FriendsCard() {
 
 export function GroupsCard() {
   const { data } = useSocial();
+  const { join, busy } = useJoinChallenge();
   if (!data || (!data.groups.length && !data.challenge)) return null;
   return (
     <Card>
@@ -64,13 +65,18 @@ export function GroupsCard() {
           </ul>
         )}
         {data.challenge && (
-          <p className="text-sm text-muted-foreground">
-            {data.challenge.name} has a group here.{" "}
-            <Link href="/groups?join=challenge" className="relative z-10 text-foreground underline underline-offset-4">
-              Join it
-            </Link>{" "}
-            to see how everyone&apos;s reading is going.
-          </p>
+          <div className="space-y-3">
+            <p className="font-medium">{data.challenge.name}</p>
+            {data.profile.name ? (
+              <Button disabled={busy} onClick={() => join(data.challenge!.name)}>
+                Finish joining the group
+              </Button>
+            ) : (
+              <Button asChild>
+                <Link href="/groups?join=challenge">Finish joining the group</Link>
+              </Button>
+            )}
+          </div>
         )}
       </CardContent>
     </Card>

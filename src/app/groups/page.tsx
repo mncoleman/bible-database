@@ -44,15 +44,14 @@ function Groups({ data }: { data: Social }) {
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Join to see how everyone in the challenge is doing. They&apos;ll see your progress too.
-              You don&apos;t need Telegram.
+              You&apos;ll see how everyone&apos;s reading is going, and they&apos;ll see yours.
             </p>
             <Button
               className="relative z-10"
               disabled={joining}
               onClick={() => join(challenge.name)}
             >
-              Join the group
+              Finish joining the group
             </Button>
           </CardContent>
         </Card>
