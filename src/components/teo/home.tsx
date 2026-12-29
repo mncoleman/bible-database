@@ -177,7 +177,7 @@ function GoalMeter({ r, entries, counts }: { r: R; entries: LogEntry[]; counts: 
   const goals = useDayGoals();
   const date = toIso(r.today!);
   const done = Bible.countUniqueRangeVerses(rangesOf(entries.filter((e) => e.date === date)));
-  return <Meter name="Daily goal" done={done} of={r.waiting || r.over ? goals.usual : goals.current(date)} counts={counts} />;
+  return <Meter name="Daily" done={done} of={r.waiting || r.over ? goals.usual : goals.current(date)} counts={counts} />;
 }
 
 function CompletionMeter({ entries, from, counts }: { entries: LogEntry[]; from: string | null; counts: boolean }) {
