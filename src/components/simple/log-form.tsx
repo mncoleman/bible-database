@@ -4,21 +4,19 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { DateInput } from "@/components/date-input";
-import { textButton } from "@/components/simple/classes";
 import { Pick } from "@/components/simple/pick";
 import { BigButton, Sheet } from "@/components/simple/ui";
 import { useCreateLogEntry, useDeleteLogEntry } from "@/hooks/use-log-entries";
 import Bible from "@/lib/bible/bible";
 import { range } from "@/lib/plan/find";
 import { toIso } from "@/lib/plan/plan";
-import { cn } from "@/lib/utils";
 
 type Reading = { date: string; start_verse_id: number; end_verse_id: number };
 
 const BOOKS = Bible.getBooks().map((b) => ({ value: b.bibleOrder, label: b.name }));
 const numbers = (from: number, to: number) => range(from, to).map((n) => ({ value: n, label: String(n) }));
 
-/** Logs anything they've read, in the plan or not. */
+/** Logs anything they've read, in the plan or not. It's the tab of a TabbedSurface. */
 export function LogReading({ today }: { today: number }) {
   const [open, setOpen] = useState(false);
   // Kept here, so saving and Undo carry on once the sheet is closed.
@@ -27,7 +25,7 @@ export function LogReading({ today }: { today: number }) {
   const failed = { onError: (e: Error) => toast.error(e.message) };
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={cn(textButton, "shrink-0")}>
+      <button type="button" onClick={() => setOpen(true)} className="flex h-11 items-center gap-1.5 rounded-[20px] pr-5 pl-4 text-sm font-semibold whitespace-nowrap text-white outline-none transition-opacity hover:opacity-75 focus-visible:ring-[3px] focus-visible:ring-white/50 active:opacity-60">
         <Plus aria-hidden className="h-4 w-4" /> Log reading
       </button>
       {open && (

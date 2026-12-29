@@ -750,6 +750,14 @@ button:not(:disabled),
   font-weight: 600;
 }
 
+/* The night blue card drawn with its tab (TabbedSurface). */
+.tabbed-glass {
+  & .fill { fill: var(--night); }
+  & .shine-a { stop-color: #fff; stop-opacity: 0; }
+  & .shine-b { stop-color: #fff; stop-opacity: 0; }
+  & .inner, & .edge { fill: none; }
+}
+
 /* An open sheet turns off taps everywhere else, but messages have an Undo. */
 [data-sonner-toaster] {
   pointer-events: auto;

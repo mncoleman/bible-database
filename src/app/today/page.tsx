@@ -7,9 +7,10 @@ import { toast } from "sonner";
 import { ChapterLink } from "@/components/simple/chapter-link";
 import { Book } from "@/components/simple/icons";
 import { LogReading } from "@/components/simple/log-form";
-import { Night, nightButton } from "@/components/simple/night";
-import { Week } from "@/components/simple/week";
+import { nightButton } from "@/components/simple/night";
+import { TabbedSurface } from "@/components/simple/tabbed-surface";
 import { CheckCircle, List, Row, Shortcuts, Surface } from "@/components/simple/ui";
+import { Week } from "@/components/simple/week";
 import { useChapterUrl } from "@/hooks/use-chapter-url";
 import { useReading } from "@/hooks/use-reading";
 import { useSaveReadingPlan } from "@/hooks/use-reading-plan";
@@ -40,7 +41,7 @@ const longDate = (n: number) => {
 /** Home: what to read now, and one button. */
 export default function TodayPage() {
   const r = useReading();
-  const { data: social, isPending } = useSocial();
+  const { data: social } = useSocial();
   const { data: settings } = useUserSettings();
   const router = useRouter();
   const { join, busy: joining } = useJoinChallenge();
@@ -50,26 +51,16 @@ export default function TodayPage() {
     // An invite they opened comes first.
     if (isNew && !keptInvite()) router.replace("/start");
   }, [isNew, router]);
-  const name = social?.profile.name?.split(/\s+/)[0];
   return (
-    <div className="mx-auto w-full max-w-xl space-y-6">
-      <header className="mt-3 lg:mt-4">
-        <h1 className="min-h-9 text-3xl font-bold tracking-tight">{isPending ? "" : name ? `Hey ${name}!` : "Hey!"}</h1>
-        <div className="mt-1 flex min-h-11 items-center justify-between gap-3">
-          <p className="whitespace-nowrap text-muted-foreground">
-            {r.today !== null && (
-              <>
-                <span className="max-[374px]:hidden">{WEEKDAYS[dateOf(r.today).w]}, {shortDate(r.today)}</span>
-                <span className="min-[375px]:hidden">{WEEKDAYS[dateOf(r.today).w].slice(0, 3)}, {shortDate(r.today)}</span>
-              </>
-            )}
-          </p>
-          {r.today !== null && !r.loading && !isNew && <LogReading today={r.today} />}
-        </div>
-      </header>
-      {!r.loading && !isNew && r.today !== null && <Week r={r} today={r.today} />}
+    <div className="mx-auto mt-3 w-full max-w-xl space-y-6 lg:mt-4">
       {r.loading || isNew || r.today === null ? (
-        <div role="status" aria-label="Loading" className="h-96 animate-pulse rounded-[20px] bg-skeleton" />
+        <div role="status" aria-label="Loading">
+          {/* As wide as the edge will be, so nothing moves. */}
+          <div className="pr-[calc(8.52rem+15px)]">
+            <Greeting today={r.today} />
+          </div>
+          <div className="h-96 animate-pulse rounded-[20px] bg-skeleton" />
+        </div>
       ) : !r.plan || r.over || r.waiting || !r.day ? (
         <NoPlan r={r} />
       ) : (
@@ -93,21 +84,50 @@ export default function TodayPage() {
 
 type R = ReturnType<typeof useReading>;
 
-/** The book, what to read, and the way in. */
-function Hero({ over, title, children }: { over?: string; title: string; children: React.ReactNode }) {
-  const long = title.length > 28;
+/** The name, and the date centered over the card's open edge. A longer name
+ *  runs on above the tab. */
+function Greeting({ today }: { today: number | null }) {
+  const { data: social, isPending } = useSocial();
+  const name = social?.profile.name?.split(/\s+/)[0];
   return (
-    <Night className="p-6">
-      <div className="flex items-center justify-between gap-5">
-        <div className="min-w-0">
-          {over && <p className="mb-1 text-white/75">{over}</p>}
-          {/* A long day's reading is smaller, so no book's name is cut in two. */}
-          <h2 className={cn("font-bold tracking-tight break-words", long ? "text-xl leading-snug" : "text-[1.75rem] leading-[1.12] text-balance")}>{title}</h2>
-        </div>
-        <Book className={cn("-mr-1", long ? "h-18 w-18 max-[359px]:hidden" : "h-22 w-22")} />
+    <div className="flex flex-col">
+      <h1 className="mb-2.5 min-h-9 w-max max-w-[calc(100vw-3rem)] min-w-full pl-1.5 text-3xl font-bold tracking-tight break-words lg:max-w-xl">{isPending ? "" : name ? `Hey ${name}!` : "Hey!"}</h1>
+      <div className="flex h-11 items-center justify-center text-[0.875rem] whitespace-nowrap text-muted-foreground lg:justify-start lg:pl-1.5">
+        {today !== null && (
+          <p>
+            <span className="max-[359px]:hidden">{longDate(today)}</span>
+            <span className="min-[360px]:hidden">{WEEKDAYS[dateOf(today).w].slice(0, 3)}, {shortDate(today)}</span>
+          </p>
+        )}
       </div>
-      <div className="mt-6">{children}</div>
-    </Night>
+    </div>
+  );
+}
+
+/** The book, what to read, and the way in, with the week under it. */
+function Hero({ r, over, title, children }: { r: R; over?: string; title: string; children: React.ReactNode }) {
+  const long = title.length > 28;
+  const today = r.today!;
+  return (
+    <>
+      <TabbedSurface beside={<Greeting today={today} />} tab={<LogReading today={today} />} className="rounded-[20px] p-6 text-white">
+        <div className="flex items-center justify-between gap-5">
+          <div className="min-w-0">
+            {over && <p className="mb-1 text-white/75">{over}</p>}
+            {/* A long day's reading is smaller, so no name is cut in two. */}
+            <h2 className={cn("font-bold tracking-tight break-words", long ? "text-xl leading-snug" : "text-[1.75rem] leading-[1.12] text-balance")}>{title.split(", ").map((part, i, all) => (
+                // Each reading stays on one line when it fits.
+                <span key={i}>
+                  <span className={long ? "inline-block" : undefined}>{part}{i < all.length - 1 && ","}</span>{" "}
+                </span>
+              ))}</h2>
+          </div>
+          <Book className={cn("-mr-1", long ? "h-18 w-18 max-[359px]:hidden" : "h-22 w-22")} />
+        </div>
+        <div className="mt-6">{children}</div>
+      </TabbedSurface>
+      <Week r={r} today={today} />
+    </>
   );
 }
 
@@ -140,6 +160,7 @@ function Reading({ r, day }: { r: R; day: PlanDay }) {
   return (
     <>
       <Hero
+        r={r}
         over={first === undefined ? (r.done ? title : undefined) : `${day.d === r.today ? "" : `${longDate(day.d)} · `}${minutes}${started ? " left" : ""}`}
         title={r.done && first === undefined ? "All done for today" : title}
       >
@@ -213,6 +234,7 @@ function NoPlan({ r }: { r: R }) {
   return (
     <>
       <Hero
+        r={r}
         over={r.waiting && r.day ? dayText(r.day) : undefined}
         title={r.waiting ? `Your plan starts ${shortDate(r.plan!.start)}` : r.over ? "You finished your plan dates" : "What would you like to read?"}
       >
