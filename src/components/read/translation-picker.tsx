@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, ChevronDown, ExternalLink } from "lucide-react";
+import { InfoTip } from "@/components/simple/info-tip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -73,7 +74,12 @@ export function TranslationPicker({
           aria-label="Find a translation"
         />
         <div className="mt-2 max-h-[min(24rem,50vh)] overflow-y-auto overscroll-contain">
-          {shownHere.length > 0 && <p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">Read here</p>}
+          {shownHere.length > 0 && (
+            <div className="flex items-center gap-0.5 px-2 py-1.5 text-xs font-medium text-muted-foreground">
+              Read here
+              <InfoTip label="About translations">Not every translation is in this app. The others open on Bible Gateway.</InfoTip>
+            </div>
+          )}
           {shownHere.map((t) => (
             <button key={t.id} type="button" onClick={() => choose(t.id)} aria-pressed={t.id === current.id} className={rowClass}>
               <span className="w-18 shrink-0 font-medium">{t.short}</span>

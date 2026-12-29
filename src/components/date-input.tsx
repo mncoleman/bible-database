@@ -18,17 +18,18 @@ type Props = {
   value: string;
   onChange: (value: string) => void;
   min?: string;
+  className?: string;
 };
 
 /** A date box: the app's own calendar with a mouse, the device's by touch. */
 export function DateInput(props: Props) {
   const mouse = useMouse();
   if (mouse) return <DatePicker {...props} />;
-  const { id, value, onChange, min } = props;
-  return <Input id={id} type="date" value={value} min={min} onChange={(e) => onChange(e.target.value)} />;
+  const { id, value, onChange, min, className } = props;
+  return <Input id={id} type="date" value={value} min={min} onChange={(e) => onChange(e.target.value)} className={className} />;
 }
 
-function DatePicker({ id, value, onChange, min }: Props) {
+function DatePicker({ id, value, onChange, min, className }: Props) {
   const [open, setOpen] = useState(false);
   const chosen = value && isValid(parseISO(value)) ? parseISO(value) : null;
   const pick = (v: string) => {
@@ -41,7 +42,7 @@ function DatePicker({ id, value, onChange, min }: Props) {
         <button
           id={id}
           type="button"
-          className="border-input dark:bg-input/30 dark:hover:bg-input/50 focus-visible:border-ring focus-visible:ring-ring/50 relative z-10 flex h-9 w-full items-center justify-between gap-2 rounded-md border bg-transparent px-3 text-left text-sm shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px]"
+          className={cn("border-input dark:bg-input/30 dark:hover:bg-input/50 focus-visible:border-ring focus-visible:ring-ring/50 relative z-10 flex h-9 w-full items-center justify-between gap-2 rounded-md border bg-transparent px-3 text-left text-sm shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px]", className)}
         >
           <span className={cn(!chosen && "text-muted-foreground")}>
             {chosen ? format(chosen, "EEE, MMM d, yyyy") : "Choose a date"}

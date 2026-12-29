@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-react";
 import { Icon } from "@/components/simple/icons";
 import { toast } from "sonner";
-import { LogEntryForm } from "@/components/forms/log-entry-form";
+import { LogForm } from "@/components/simple/log-form";
 import { BigButton, List, Loading, Page, Row, Sheet, Surface } from "@/components/simple/ui";
 import { Night } from "@/components/simple/night";
 import { useCreateLogEntry, useDeleteLogEntry, useLogEntries, useUpdateLogEntry } from "@/hooks/use-log-entries";
@@ -54,6 +54,7 @@ export default function YouPage() {
 
       <List>
         <Row lead={<Icon name="plan" />} label="Reading plan" value={r.plan ? planTitle(r.plan).replace(/ \(.*/, "") : "None"} href="/plan" />
+        <Row lead={<Icon name="chart" />} label="Metrics" href="/metrics/charts" />
         <Row lead={<Icon name="settings" />} label="Settings" href="/settings" />
         {reply && <Row lead={<Icon name="reply" />} label="Your feedback has a reply" href={`/settings/feedback#${reply.name}`} />}
       </List>
@@ -171,19 +172,19 @@ function Day({ at, today, entries, onClose }: { at: number; today: number; entri
         )}
         <BigButton onClick={() => setForm("new")}>Add reading</BigButton>
       </Sheet>
-      <LogEntryForm
-        key={form === "new" ? "new" : form?.id}
-        open={!!form}
-        onOpenChange={(o) => !o && setForm(null)}
-        editing={form !== "new" && !!form}
-        hideDate
-        initialValues={form === "new" || !form ? { date, start_verse_id: 0, end_verse_id: 0 } : form}
-        onSubmit={(entry) => {
-          if (form && form !== "new") update.mutate({ id: form.id, ...entry }, failed);
-          else create.mutate(entry, failed);
-          setForm(null);
-        }}
-      />
+      {form && (
+        <LogForm
+          date={date}
+          dayFixed
+          entry={form === "new" ? undefined : form}
+          onClose={() => setForm(null)}
+          onSave={(entry) => {
+            if (form === "new") create.mutate(entry, failed);
+            else update.mutate({ id: form.id, ...entry }, failed);
+            setForm(null);
+          }}
+        />
+      )}
     </>
   );
 }

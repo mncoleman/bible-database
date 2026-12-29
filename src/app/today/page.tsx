@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ChapterLink } from "@/components/simple/chapter-link";
 import { Book } from "@/components/simple/icons";
-import { LogReading } from "@/components/simple/log-reading";
+import { LogReading } from "@/components/simple/log-form";
 import { Night, nightButton } from "@/components/simple/night";
 import { CheckCircle, List, Row, Shortcuts, Surface } from "@/components/simple/ui";
 import { useChapterUrl } from "@/hooks/use-chapter-url";

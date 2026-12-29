@@ -7,6 +7,8 @@ import { ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { FeedbackButton } from "@/components/feedback-button";
 import { PasswordCard } from "@/components/password-card";
+import { InfoTip } from "@/components/simple/info-tip";
+import { TranslationChoices } from "@/components/simple/translation-choices";
 import { Choice, List, Loading, Page, Row, Segmented, Sheet, rowClass } from "@/components/simple/ui";
 import { ProfileForm } from "@/components/social/profile-form";
 import { Notifications, clock } from "@/components/simple/notifications";
@@ -20,10 +22,10 @@ import { useSocial } from "@/hooks/use-social";
 import { useTelegramIdentity, useUnlinkTelegram } from "@/hooks/use-telegram-identity";
 import { useUserSettings } from "@/hooks/use-user-settings";
 import Bible from "@/lib/bible/bible";
-import { bibleAppLabels, bibleVersionLabels } from "@/lib/bible/bible-apps";
+import { bibleAppLabels } from "@/lib/bible/bible-apps";
 import { download } from "@/lib/plan/export";
 import { removeDevice } from "@/lib/push-device";
-import { getTranslation, TRANSLATIONS } from "@/lib/read/translations";
+import { getTranslation } from "@/lib/read/translations";
 
 type Part = "profile" | "translation" | "app" | "notifications" | "telegram" | "password";
 
@@ -104,6 +106,11 @@ export default function SettingsPage() {
         />
       </section>
 
+      <List>
+        <Row lead={<Icon name="plan" />} label="Reading plan" href="/plan" />
+        <Row lead={<Icon name="chart" />} label="Metrics" href="/metrics/charts" />
+      </List>
+
       <List title="Account">
         <Row lead={<Icon name="telegram" />} label="Telegram" value={telegram ? "Linked" : "Not linked"} onClick={() => setPart("telegram")} />
         {me?.email && <Row lead={<Icon name="lock" />} label="Password" onClick={() => setPart("password")} />}
@@ -142,16 +149,18 @@ export default function SettingsPage() {
       <Sheet open={part === "profile"} onClose={close} title="Profile">
         {social && <ProfileForm profile={social.profile} submit="Save" onSaved={() => { toast.success("Saved"); close(); }} />}
       </Sheet>
-      <Sheet open={part === "translation"} onClose={close} title="Translation">
-        <List>
-          {ours
-            ? TRANSLATIONS.map((t) => (
-                <Choice key={t.id} on={prefs.translation === t.id} label={t.short} note={t.name} disabled={busy} onClick={() => { save({ translation: t.id }); close(); }} />
-              ))
-            : (Object.keys(bibleVersionLabels) as (keyof typeof bibleVersionLabels)[]).map((v) => (
-                <Choice key={v} on={prefs.version === v} label={bibleVersionLabels[v]} disabled={busy} onClick={() => { save({ version: v }); close(); }} />
-              ))}
-        </List>
+      <Sheet
+        calm
+        open={part === "translation"}
+        onClose={close}
+        title="Translation"
+        info={
+          <InfoTip label="About translations">
+            Not every translation is in this app. If you don&apos;t see yours, choose another app under Read in.
+          </InfoTip>
+        }
+      >
+        <TranslationChoices prefs={prefs} busy={busy} save={(c) => { save(c); close(); }} />
       </Sheet>
       <Sheet open={part === "app"} onClose={close} title="Read in">
         <List>

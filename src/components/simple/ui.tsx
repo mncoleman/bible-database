@@ -192,6 +192,7 @@ export function Sheet({
   open,
   onClose,
   title,
+  info,
   note,
   calm,
   children,
@@ -199,6 +200,8 @@ export function Sheet({
   open: boolean;
   onClose: () => void;
   title: string;
+  /** An InfoTip, beside the title. */
+  info?: React.ReactNode;
   note?: string;
   /** Doesn't start in the first field, which would bring up a phone's keyboard. */
   calm?: boolean;
@@ -212,7 +215,10 @@ export function Sheet({
         className="flex max-h-[88dvh] flex-col gap-0 overflow-hidden rounded-[20px] bg-background p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:data-[state=open]:slide-in-from-bottom-10 sm:max-w-md [&_[data-slot=dialog-close]]:top-6 [&_[data-slot=dialog-close]]:right-5 [&_[data-slot=dialog-close]_svg]:size-5"
       >
         <div className="px-5 pt-6 pr-14 pb-4">
-          <DialogTitle className="text-xl font-bold break-words">{title}</DialogTitle>
+          <div className="flex items-center gap-0.5">
+            <DialogTitle className="min-w-0 text-xl font-bold break-words">{title}</DialogTitle>
+            {info}
+          </div>
           {note && <DialogDescription className="mt-1">{note}</DialogDescription>}
         </div>
         <div className="min-h-0 space-y-5 overflow-y-auto overscroll-contain px-5 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom))]">

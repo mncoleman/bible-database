@@ -95,7 +95,8 @@ function Request({ person: r }: { person: Named }) {
   const { run, busy } = useSocialAction();
   return (
     <Row
-      lead={<Avatar name={r.name} />}
+      // The smallest phones need the room for the name.
+      lead={<span className="max-[359px]:hidden"><Avatar name={r.name} /></span>}
       label={r.name}
       trail={
         <span className="-mr-2.5 flex shrink-0 items-center">

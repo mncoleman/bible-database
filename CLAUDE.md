@@ -201,7 +201,7 @@ src/
 │   ├── books/                    # Book list + [bookIndex] detail
 │   ├── checklist/                # Accordion checklist with chapter squares
 │   ├── calendar/                 # Month calendar with mini progress bars + editing
-│   ├── metrics/                  # Dashboard: completion, streaks, pace, charts (/progress redirects here)
+│   ├── metrics/                  # You: ring, streak, month; charts/ has completion, pace and graphs (/progress redirects here)
 │   ├── settings/                 # Reading plan, bible prefs, colors, import/export
 │   │   └── users/                # Admin-only user management + invite UI
 │   ├── signup/[token]/           # Invite redemption flow
@@ -253,7 +253,7 @@ Caddy serves `_next/static/*` with `Cache-Control: public, max-age=31536000, imm
 - **Tracker pages are `"use client"`** — React Query requires client components. (Exception: `/settings/users` and `/signup/[token]` are server components that render client children, since they need server-side admin gates / token validation.)
 - **Verse ranges are always within a single book** — `validateRange()` enforces this.
 - **Total verse count:** 66 books, 1189 chapters, 31,102 verses (KJV numbering).
-- **Pickers:** with a mouse, use the app's own (`DateInput`, `NumberSelect`, `ColorPicker`); by touch the same components show the device's. Never use a bare `type="date"`, `<select>`, `type="color"` or `confirm()` (use `ConfirmButton`).
+- **Pickers:** with a mouse, use the app's own (`DateInput`, `Pick`, `ColorPicker`); by touch the same components show the device's. Never use a bare `type="date"`, `<select>`, `type="color"` or `confirm()` (use `ConfirmButton`).
 
 ## Style Guidelines
 
