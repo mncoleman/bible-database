@@ -32,7 +32,8 @@ export default function YouPage() {
   const [open, setOpen] = useState<number | null>(null);
 
   if (r.loading || r.today === null) return <Page title="You"><Loading /></Page>;
-  const percent = (r.read.size / CHAPTERS.length) * 100;
+  // A plan that starts later has nothing read yet, whatever came before it.
+  const percent = r.waiting ? 0 : (r.read.size / CHAPTERS.length) * 100;
   const streak = streakOf(days, r.today);
 
   return (
@@ -45,8 +46,8 @@ export default function YouPage() {
             <dd className="whitespace-nowrap text-2xl font-bold tabular-nums">{count(streak, "day")}</dd>
           </div>
           <div className="flex flex-col-reverse">
-            <dt className="text-sm text-muted-foreground">{r.plan ? "Plan ends" : "Chapters read"}</dt>
-            <dd className="whitespace-nowrap text-2xl font-bold tabular-nums">{r.plan ? shortDate(r.plan.end) : r.read.size.toLocaleString()}</dd>
+            <dt className="text-sm text-muted-foreground">{r.waiting ? "Plan starts" : r.plan ? "Plan ends" : "Chapters read"}</dt>
+            <dd className="whitespace-nowrap text-2xl font-bold tabular-nums">{r.waiting ? shortDate(r.plan!.start) : r.plan ? shortDate(r.plan.end) : r.read.size.toLocaleString()}</dd>
           </div>
         </dl>
       </Surface>

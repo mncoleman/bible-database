@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { isAdminEmail } from "@/lib/admin";
+import { isAdmin } from "@/lib/admin";
 import { getSessionUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
 import { FEEDBACK_KINDS, type FeedbackKind } from "@/lib/feedback-kinds";
@@ -15,7 +15,7 @@ const when = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", date
 export default async function FeedbackPage() {
   const user = await getSessionUser();
   if (!user) redirect("/login?next=/settings/feedback");
-  const isAdmin = isAdminEmail(user.email);
+  const admin = await isAdmin(user);
   const { rows } = await db.query<{
     id: string;
     kind: FeedbackKind;
@@ -34,19 +34,19 @@ export default async function FeedbackPage() {
      left join user_settings s on s.user_id = f.user_id
      where $2 or f.user_id = $1
      order by f.created_at desc`,
-    [user.id, isAdmin]
+    [user.id, admin]
   );
   return (
     <FeedbackClient
-      isAdmin={isAdmin}
+      isAdmin={admin}
       items={rows.map((r) => ({
         id: r.id,
         kind: FEEDBACK_KINDS[r.kind].label,
         message: r.message,
         page: r.page,
         when: when.format(new Date(r.created_at)),
-        name: isAdmin ? (r.name ?? (r.kind === "resource" ? "a visitor" : "Deleted account")) : null,
-        canReply: isAdmin && r.has_account,
+        name: admin ? (r.name ?? (r.kind === "resource" ? "a visitor" : "Deleted account")) : null,
+        canReply: admin && r.has_account,
         reply: r.reply,
         repliedWhen: r.replied_at && when.format(new Date(r.replied_at)),
       }))}

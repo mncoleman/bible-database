@@ -13,7 +13,8 @@ create table if not exists users (
   created_at timestamptz not null default now(),
   last_sign_in_at timestamptz,
   -- Older sessions stop working (password change, sign out everywhere).
-  sessions_valid_from timestamptz not null default '-infinity'
+  sessions_valid_from timestamptz not null default '-infinity',
+  is_admin boolean not null default false                    -- made one by the owner (ADMIN_EMAIL)
 );
 
 create unique index if not exists users_email_lower_idx on users (lower(email));

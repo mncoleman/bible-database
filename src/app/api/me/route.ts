@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/lib/auth/session";
 import { getSessionUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
-import { isAdminEmail } from "@/lib/admin";
+import { isAdmin } from "@/lib/admin";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +26,6 @@ export async function GET(request: NextRequest) {
     email: user.email,
     name: rows[0]?.name ?? "",
     hasTelegram: rows[0]?.telegram ?? false,
-    isAdmin: isAdminEmail(user.email),
+    isAdmin: await isAdmin(user),
   });
 }

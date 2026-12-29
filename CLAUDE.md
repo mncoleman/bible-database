@@ -116,13 +116,14 @@ All self-contained in `src/lib/auth/`:
 
 ## Admin + invite system
 
-**Admin gate is hardcoded** to `mncoleman003@gmail.com` in:
-- `src/lib/admin.ts` — `ADMIN_EMAIL`, `requireAdmin()` for server actions
-- Client UI checks use `useIsAdmin()` (`src/hooks/use-is-admin.ts`), which reads `GET /api/me`
+**Owner and admins.** The owner is `ADMIN_EMAIL` (`src/lib/admin.ts`), always an admin, and the only one who can make or remove others, on the Users page (`users.is_admin`, `setAdmin()`).
 
-To change admins: edit `src/lib/admin.ts`. To support multiple admins later, migrate to a `user_roles` table.
+- Pages and actions call `requireAdmin()`, or `requireOwner()` for what only the owner may do. Elsewhere use `await isAdmin(user)`. It reads the database each time, so removing someone works at once. Never compare emails for admin rights, except to tell the owner apart.
+- Admins can't change the owner's or another admin's account: with someone's email, you could sign in as them. `target()` in `users/actions.ts` checks that, so every action on an account must go through it.
+- The browser only uses `useIsAdmin()` (`GET /api/me`) to show links.
+- Bible Bot's approve and deny buttons still go to `TELEGRAM_ADMIN_ID` alone.
 
-**Users page** (`/settings/users`): list beside details, with what's open in the address (`#<id>`). The admin can change a name or email (which signs them out), send a password reset, sign someone out, unlink Telegram or delete the account. Every action checks `requireAdmin()` itself and refuses to touch the admin's own email or account.
+**Users page** (`/settings/users`): list beside details, with what's open in the address (`#<id>`). The admin can change a name or email (which signs them out), send a password reset, sign someone out, unlink Telegram or delete the account. Every action checks for itself and refuses to touch the owner's email or account.
 
 **Invite flow** (`/settings/users` admin page → `/signup/[token]` for recipients):
 - Invites are rows in `invites` with token, optional bound email, expiry, and used state
