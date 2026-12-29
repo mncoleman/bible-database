@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ChapterLink } from "@/components/simple/chapter-link";
-import { AnimatedBibleLogo } from "@/components/bible/animated-bible-logo";
 import { bigButton } from "@/components/simple/classes";
 import { LogReading } from "@/components/simple/log-form";
 import { TabbedSurface } from "@/components/simple/tabbed-surface";
@@ -103,24 +102,19 @@ function Greeting({ today }: { today: number | null }) {
   );
 }
 
-/** The book, what to read, and the way in. */
+/** What to read, and the way in. */
 function Hero({ today, over, title, children }: { today: number; over?: string; title: string; children: React.ReactNode }) {
   const long = title.length > 28;
   return (
     <TabbedSurface beside={<Greeting today={today} />} tab={<LogReading today={today} />} className="p-6">
-      <div className="flex items-center justify-between gap-5">
-        <div className="min-w-0">
-          {over && <p className="mb-1 text-muted-foreground">{over}</p>}
-          {/* A long day's reading is smaller, so no name is cut in two. */}
-          <h2 className={cn("font-bold tracking-tight break-words", long ? "text-xl leading-snug" : "text-[1.75rem] leading-[1.12] text-balance")}>{title.split(", ").map((part, i, all) => (
-              // Each reading stays on one line when it fits.
-              <span key={i}>
-                <span className={long ? "inline-block" : undefined}>{part}{i < all.length - 1 && ","}</span>{" "}
-              </span>
-            ))}</h2>
-        </div>
-        <AnimatedBibleLogo className={cn("-mr-2 shrink-0", long ? "h-18 w-18 max-[359px]:hidden" : "h-22 w-22")} />
-      </div>
+      {over && <p className="mb-1 text-muted-foreground">{over}</p>}
+      {/* A long day's reading is smaller, so no name is cut in two. */}
+      <h2 className={cn("font-bold tracking-tight break-words", long ? "text-xl leading-snug" : "text-[1.75rem] leading-[1.12] text-balance")}>{title.split(", ").map((part, i, all) => (
+          // Each reading stays on one line when it fits.
+          <span key={i}>
+            <span className={long ? "inline-block" : undefined}>{part}{i < all.length - 1 && ","}</span>{" "}
+          </span>
+        ))}</h2>
       <div className="mt-6">{children}</div>
     </TabbedSurface>
   );
