@@ -3,13 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { LogEntryForm } from "@/components/forms/log-entry-form";
 import { ChapterLink } from "@/components/simple/chapter-link";
 import { ReadingSource } from "@/components/simple/reading-source";
 import { DayChapters } from "@/components/plan/day-card";
 import { AnimatedBibleLogo } from "@/components/bible/animated-bible-logo";
-import { BigButton, List, Row, Shortcuts, Surface, bigButton } from "@/components/simple/ui";
+import { BigButton, List, Row, Shortcuts, Surface, TextButton, bigButton } from "@/components/simple/ui";
 import { useChapterUrl } from "@/hooks/use-chapter-url";
 import { useReading } from "@/hooks/use-reading";
 import { usePlanSchedule, useSaveReadingPlan } from "@/hooks/use-reading-plan";
@@ -44,7 +45,10 @@ export default function TodayPage() {
   return (
     <div className="mx-auto w-full max-w-xl space-y-6">
       <header className="mt-3 lg:mt-4">
-        <h1 className="min-h-9 text-3xl font-bold tracking-tight">{isPending ? "" : name ? `Hey ${name}!` : "Hey!"}</h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="min-w-0 min-h-9 text-3xl font-bold tracking-tight break-words">{isPending ? "" : name ? `Hey ${name}!` : "Hey!"}</h1>
+          <LogReading today={r.today} />
+        </div>
         <p className="min-h-6 text-muted-foreground">{r.today !== null && longDate(r.today)}</p>
       </header>
       {r.loading || r.today === null ? (
@@ -55,7 +59,6 @@ export default function TodayPage() {
         <Reading r={r} day={r.day} />
       )}
       {social?.challenge && <JoinGroup social={social} />}
-      <OtherReading today={r.today} />
       <Shortcuts
         items={[
           { href: "/plan", label: "My plan", icon: "plan" },
@@ -83,14 +86,16 @@ function JoinGroup({ social }: { social: Social }) {
   );
 }
 
-/** Anything read outside the plan, down to a few verses. */
-function OtherReading({ today }: { today: number | null }) {
+/** Logs anything, in the plan or not, down to a few verses. */
+function LogReading({ today }: { today: number | null }) {
   const [open, setOpen] = useState(false);
   const create = useCreateLogEntry();
   if (today === null) return null;
   return (
-    <List>
-      <Row label="Log other reading" onClick={() => setOpen(true)} />
+    <>
+      <TextButton className="h-10 shrink-0 gap-1.5 px-3 text-sm" onClick={() => setOpen(true)}>
+        <Plus aria-hidden className="h-4 w-4" /> Log reading
+      </TextButton>
       <LogEntryForm
         key={String(open)}
         open={open}
@@ -101,7 +106,7 @@ function OtherReading({ today }: { today: number | null }) {
           setOpen(false);
         }}
       />
-    </List>
+    </>
   );
 }
 
