@@ -8,9 +8,10 @@ import { toast } from "sonner";
 import { LogEntryForm } from "@/components/forms/log-entry-form";
 import { ChapterLink } from "@/components/simple/chapter-link";
 import { ReadingSource } from "@/components/simple/reading-source";
+import { TabbedSurface } from "@/components/simple/tabbed-surface";
 import { DayChapters } from "@/components/plan/day-card";
 import { AnimatedBibleLogo } from "@/components/bible/animated-bible-logo";
-import { BigButton, List, Row, Shortcuts, Surface, TextButton, bigButton } from "@/components/simple/ui";
+import { BigButton, List, Row, Shortcuts, Surface, bigButton } from "@/components/simple/ui";
 import { useChapterUrl } from "@/hooks/use-chapter-url";
 import { useReading } from "@/hooks/use-reading";
 import { usePlanSchedule, useSaveReadingPlan } from "@/hooks/use-reading-plan";
@@ -44,15 +45,12 @@ export default function TodayPage() {
   const name = social?.profile.name?.split(/\s+/)[0];
   return (
     <div className="mx-auto w-full max-w-xl space-y-6">
-      <header className="mt-3 lg:mt-4">
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="min-w-0 min-h-9 text-3xl font-bold tracking-tight break-words">{isPending ? "" : name ? `Hey ${name}!` : "Hey!"}</h1>
-          <LogReading today={r.today} />
-        </div>
+      <header className="mt-3 -mb-1 lg:mt-4">
+        <h1 className="min-h-9 text-3xl font-bold tracking-tight break-words">{isPending ? "" : name ? `Hey ${name}!` : "Hey!"}</h1>
         <p className="min-h-6 text-muted-foreground">{r.today !== null && longDate(r.today)}</p>
       </header>
       {r.loading || r.today === null ? (
-        <div role="status" aria-label="Loading" className="h-96 animate-pulse rounded-xl bg-skeleton" />
+        <div role="status" aria-label="Loading" className="mt-11 h-96 animate-pulse rounded-xl bg-skeleton" />
       ) : !r.plan || r.over || r.waiting || !r.day ? (
         <NoPlan r={r} />
       ) : (
@@ -93,9 +91,13 @@ function LogReading({ today }: { today: number | null }) {
   if (today === null) return null;
   return (
     <>
-      <TextButton className="h-10 shrink-0 gap-1.5 px-3 text-sm" onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="flex h-11 items-center gap-1.5 rounded-xl pr-5 pl-4 text-sm font-semibold whitespace-nowrap text-primary outline-none transition-opacity hover:opacity-75 active:opacity-60 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
         <Plus aria-hidden className="h-4 w-4" /> Log reading
-      </TextButton>
+      </button>
       <LogEntryForm
         key={String(open)}
         open={open}
@@ -113,9 +115,9 @@ function LogReading({ today }: { today: number | null }) {
 const quiet = "border border-border bg-(--glass-bg) text-foreground";
 
 /** The book, what to read, and the way in. */
-function Hero({ over, title, children }: { over?: string; title: string; children: React.ReactNode }) {
+function Hero({ today, over, title, children }: { today: number | null; over?: string; title: string; children: React.ReactNode }) {
   return (
-    <Surface className="p-6">
+    <TabbedSurface tab={<LogReading today={today} />} className="p-6">
       <div className="flex items-center justify-between gap-5">
         <div className="min-w-0">
           {over && <p className="mb-1 text-muted-foreground">{over}</p>}
@@ -124,7 +126,7 @@ function Hero({ over, title, children }: { over?: string; title: string; childre
         <AnimatedBibleLogo className="-mr-2 h-24 w-24 shrink-0" />
       </div>
       <div className="mt-6">{children}</div>
-    </Surface>
+    </TabbedSurface>
   );
 }
 
@@ -156,7 +158,7 @@ function Reading({ r, day }: { r: R; day: PlanDay }) {
 
   return (
     <>
-      <Surface className="space-y-5 p-6">
+      <TabbedSurface tab={<LogReading today={r.today} />} className="space-y-5 p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-xl font-bold tracking-tight">
@@ -191,7 +193,7 @@ function Reading({ r, day }: { r: R; day: PlanDay }) {
             </ChapterLink>
           ) : null}
         </div>
-      </Surface>
+      </TabbedSurface>
 
       {r.behind > 0 && (
         <List>
@@ -224,6 +226,7 @@ function NoPlan({ r }: { r: R }) {
   return (
     <>
       <Hero
+        today={r.today}
         over={r.waiting && r.day ? dayText(r.day) : undefined}
         title={r.waiting ? `Your plan starts ${shortDate(r.plan!.start)}` : r.over && queue[0] ? `Your next plan starts ${shortDate(queue[0].start)}` : r.over ? "You finished your plan dates" : "What would you like to read?"}
       >
