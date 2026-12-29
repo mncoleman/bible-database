@@ -24,15 +24,15 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "48x48" },
-      { url: "/icon.svg", type: "image/svg+xml", sizes: "any" },
+      { url: "/icon.svg?v=2", type: "image/svg+xml", sizes: "any" },
     ],
-    apple: "/apple-icon.png",
+    apple: "/apple-icon.png?v=2",
   },
   // No title or description here, so each page's own are used.
   openGraph: {
     siteName: "Bible Tracker",
     type: "website",
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Bible Tracker" }],
+    images: [{ url: "/og.png?v=2", width: 1200, height: 630, alt: "Bible Tracker" }],
   },
   twitter: { card: "summary_large_image" },
   appleWebApp: {

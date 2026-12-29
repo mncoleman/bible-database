@@ -528,7 +528,7 @@
 }
 .bible-page-flip {
   transform-box: view-box;
-  transform-origin: 512px 470px;
+  transform-origin: 32px 32px;
   animation: bible-page-flip 6s ease-in-out infinite both;
 }
 @media (prefers-reduced-motion: reduce) {
