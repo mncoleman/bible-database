@@ -126,7 +126,8 @@ export function VersionsClient() {
 
 const NAMES = { simple: "Simple", teo: "Teo's", earlier: "Earlier version" } as const;
 type Side = keyof typeof NAMES;
-const has = (name: string) => (previews as string[]).includes(name);
+const SIZES = previews as unknown as Record<string, [width: number, height: number]>;
+const has = (name: string) => name in SIZES;
 
 function Preview({ f }: { f: Feature }) {
   const sides = (["simple", "teo", "earlier"] as Side[]).filter((s) => has(`${f.n}-${s}`));
@@ -156,8 +157,8 @@ function Preview({ f }: { f: Feature }) {
           key={file}
           src={`/previews/${file}.webp`}
           alt={`${f.name}${side ? `, ${NAMES[side]}` : ""}`}
-          width={file === "65" ? 1024 : 585}
-          height={file === "65" ? 700 : 1266}
+          width={SIZES[file][0]}
+          height={SIZES[file][1]}
           className="mx-auto h-auto max-h-[calc(100dvh-13rem)] w-auto max-w-full rounded-xl border border-border bg-skeleton max-lg:max-h-none max-lg:w-full"
         />
       ) : (

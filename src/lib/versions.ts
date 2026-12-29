@@ -91,6 +91,7 @@ export const FEATURES: { area: string; list: Feature[] }[] = [
       both(48, "Bible ring, streak and month"),
       both(49, "Add or fix reading on a past day"),
       both(50, "Metrics: charts, pace and streaks"),
+      teo(67, "Metrics as a wide dashboard on computers"),
       neither(51, "Calendar with the plan's readings"),
     ],
   },

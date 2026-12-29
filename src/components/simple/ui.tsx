@@ -14,16 +14,19 @@ export function Page({
   note,
   back,
   action,
+  wide,
   children,
 }: {
   title: string;
   note?: React.ReactNode;
   back?: { href: string; label: string };
   action?: React.ReactNode;
+  /** Uses the whole width of a computer screen. */
+  wide?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <div className="mx-auto w-full max-w-xl">
+    <div className={cn("mx-auto w-full max-w-xl", wide && "lg:max-w-7xl")}>
       {back && (
         <Link
           href={back.href}
