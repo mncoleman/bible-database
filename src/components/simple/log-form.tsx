@@ -80,7 +80,7 @@ export function LogForm({
   const chapters = book ? Bible.getBookChapterCount(book) : 0;
   const last = book ? Bible.getChapterVerseCount(book, to) : 0;
   const end = verseTo ?? last;
-  const backwards = from === to && verseFrom > end;
+  const backwards = book > 0 && from === to && verseFrom > end;
 
   return (
     <Sheet calm open onClose={onClose} title={entry ? "Change reading" : "Log reading"}>
