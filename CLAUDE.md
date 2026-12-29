@@ -140,7 +140,7 @@ All self-contained in `src/lib/auth/`:
 
 - `/plan` works signed out (progress in localStorage, `src/lib/plan/device.ts`) and signed in.
 - A plan chosen signed out is kept (`keepPlan`). After any sign-in, `KeptPlanSync` saves it if they pressed the button for that, and otherwise only offers to, because on a shared device it may be someone else's. It never replaces a saved plan: `/plan` offers to switch. Asking for an account by email also stores it in `account_requests.plan`, and approving saves it, because that email may be opened on another device.
-- **Scheduled plans** (`src/lib/plan/schedule.ts`, `/api/plan/schedule`): `reading_plans.queue` holds up to 10, soonest first. Each takes over on its start date, when the scheduler ticks or the person opens the app. Stopping a plan moves the next one up, and the synced calendar carries on through them. Choosing a later plan while one is going on asks whether to schedule it or replace the current one.
+- **Scheduled plans** (`src/lib/plan/schedule.ts`, `/api/plan/schedule`): `reading_plans.queue` holds up to 10, soonest first. Each takes over on its start date, when the scheduler ticks or the person opens the app. Stopping a plan moves the next one up, and the synced calendar carries on through them. Choosing a later plan while one is going on asks whether to schedule it or replace the current one. Saves send `was` (`planId()` of the plan being replaced) and get a 409 if another has taken over since, so a page left open overnight can't overwrite it. Saving a plan drops anything scheduled to start before it.
 - `/plan/days` is the full builder, for every day of the plan; `/plan` is the short version of the same choices.
 - Following a plan, nothing asks to be saved until an option is changed, and then Save shows up in that sheet. (`useAutoSavePlan`, which saves by itself with Undo, is only used by the full builder.)
 - You and the Bible pages show progress in the running plan only (`progress` from `useReading()`): empty before it starts, after it ends, and without one.
@@ -174,16 +174,16 @@ The tab is called Groups. `/friends`, `/groups`, `/groups/[id]`, `/invite#f.<tok
 - `telegram_identities.telegram_id` is the sign-in id, different for every app. Bots only know `chat_user_id`; use that to ask about the group chat.
 - **Notifications on a device** (`src/lib/push.ts`, `/api/push`, `use-push.ts`): `tell()` sends to Telegram and to every device in `push_subscriptions`. The keys are made once and kept in `push_keys`; replacing them turns every device off. iPhones only allow this from the Home Screen app. Signing out removes the device, and only addresses of the known push services are accepted.
 - **Synced calendar** (`/api/calendar/<token>.ics`): public by its private address in `calendar_feeds`, and holds only the reading plan.
-- What's new (`getNotices`: the dot on Friends, and messages while the app is open) is worked out from friendships and memberships; only `notifications_seen_at` is stored.
+- What's new (`getNotices`: the dot on Groups, and messages while the app is open) is worked out from friendships and memberships; only `notifications_seen_at` is stored.
 - **Chapter buttons** (`ChapterButton`) open on a tap and toggle on a swipe, on Teo's home page and the signed-out plan page. With `holds` (Teo's only) holding one toggles it too. `SelectChapters` marks many at once: nothing is saved until Done, and clearing goes through `unmarkChapters`, which keeps the rest of a longer entry. Unmarking one chapter of a longer entry saves the rest first, then deletes the original. iPhones have no vibration for web pages, so `src/lib/drag-haptic.ts` lays one invisible Safari switch over all of them; read its notes before changing touch handling, and test on a real iPhone, because simulators don't show the problems.
 - On a plan, a day's goal is the verses in that day's reading (`useDayGoals`). `daily_verse_count_goal` is the average, used without a plan and on Metrics.
 - Teo's home page cards and their order live in `user_settings.dashboard`; the list is `src/lib/dashboard.ts`.
 
 ## Navigation
 
-`TABS` in `src/components/simple/shell.tsx` is the signed-in menu: Today, Bible, Friends, You. It highlights a tab as soon as it is tapped and fetches the four pages ahead, so they must not carry data in their server render: load it with a hook. Signed-out pages in `FRONT` (`src/lib/public-pages.ts`) stand alone with a way back; the others get a small header.
+`TABS` in `src/components/simple/shell.tsx` is the signed-in menu: Today, Bible, Groups, You. It highlights a tab as soon as it is tapped and fetches the four pages ahead, so they must not carry data in their server render: load it with a hook. Signed-out pages in `FRONT` (`src/lib/public-pages.ts`) stand alone with a way back; the others get a small header.
 
-The profile picture in the top right corner of every page but a chapter opens Settings (`account-link.tsx`).
+The profile picture opens Settings (`account-link.tsx`): in the top right corner on phones, except on a chapter, and at the bottom of the sidebar on computers, under Feedback.
 
 ## Workflows
 

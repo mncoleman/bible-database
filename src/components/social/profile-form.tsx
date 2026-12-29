@@ -103,7 +103,7 @@ export function ProfileForm({
             maxLength={20}
             pattern="[a-z][a-z0-9_]{2,19}"
             title={USERNAME_RULE}
-            aria-describedby="social-username-status social-username-help"
+            aria-describedby="social-username-status"
             aria-invalid={check.state === "taken" || undefined}
             autoComplete="off"
             autoCapitalize="none"
@@ -132,10 +132,6 @@ export function ProfileForm({
               </button>
             </>
           )}
-        </p>
-        <p id="social-username-help" className="text-xs text-muted-foreground">
-          This isn&apos;t your Telegram username, and you don&apos;t need one of those. It tells people with the same
-          name apart. {USERNAME_RULE}
         </p>
       </div>
       {!ownSwitch && (

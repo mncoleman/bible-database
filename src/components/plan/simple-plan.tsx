@@ -9,6 +9,7 @@ import { DateInput } from "@/components/date-input";
 import { ConfirmButton } from "@/components/social/confirm-button";
 import { BigButton, Bar, CheckCircle, Choice, List, Loading, Page, Row, Sheet, Surface } from "@/components/simple/ui";
 import { useReading } from "@/hooks/use-reading";
+import { useLogEntries } from "@/hooks/use-log-entries";
 import { usePlanSchedule, useRemoveReadingPlan, useSaveReadingPlan } from "@/hooks/use-reading-plan";
 import { Input } from "@/components/ui/input";
 import { finishAt, versesADay } from "@/lib/plan/pace";
@@ -40,6 +41,7 @@ import {
   minutesText,
   nextCycle,
   planTitle,
+  readChapters,
   readingStyle,
   rebalance,
   shortDate,
@@ -73,6 +75,7 @@ type Part = "length" | "order" | "days" | "books" | "share" | "calendar" | "sche
 export function SimplePlan() {
   const r = useReading();
   const router = useRouter();
+  const { data: entries = [] } = useLogEntries();
   const save = useSaveReadingPlan();
   const remove = useRemoveReadingPlan();
   const { queue, change: schedule, busy: scheduling } = usePlanSchedule();
@@ -101,10 +104,11 @@ export function SimplePlan() {
 
   const store = (next: PlanConfig, message = "Plan saved") => {
     // Part way through, only what's still unread is laid out again.
-    const from = toIso(countsFrom(next));
-    const started = !next.rb && today > countsFrom(next) && r.read.size > 0 && toIso(today) >= from;
+    // Read since that plan's own start, which may be earlier than the current one's.
+    const read = readChapters(next, entries);
+    const started = !next.rb && today > countsFrom(next) && read.size > 0;
     save.mutate(
-      { config: (started && rebalance(next, r.read, today)) || next, setGoal: true },
+      { config: (started && rebalance(next, read, today)) || next, setGoal: true },
       {
         onSuccess: () => {
           toast.success(message);
@@ -245,6 +249,9 @@ export function SimplePlan() {
           >
             Replace the current plan now
           </BigButton>
+          {later && queue.some((c) => c.start <= later.start) && (
+            <p className="text-center text-sm text-muted-foreground">Replacing it also takes off what&apos;s scheduled before {shortDate(later.start)}.</p>
+          )}
         </div>
       </Sheet>
       <Sheet open={!!lined} onClose={() => setLined(null)} title={lined ? planTitle(lined).replace(/ \(.*/, "") : ""}>

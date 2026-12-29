@@ -185,7 +185,7 @@ async function reportSilence(row: Row, now: Date) {
 }
 
 export async function tick(now = new Date()): Promise<void> {
-  await startDuePlans();
+  await startDuePlans().catch((e) => console.error("[plan schedule]", e instanceof Error ? e.message : e));
   const { rows } = await db.query<Row>("select * from workflows where enabled");
   for (const row of rows) {
     await reportSilence(row, now);

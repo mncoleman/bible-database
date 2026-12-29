@@ -27,7 +27,8 @@ type Row = {
 /** Whether Settings still has what this plan put there. If not, they set their
  *  own dates and goal, and those stay. */
 function goalsFollow(r: Row, plan: PlanConfig | null) {
-  if (!plan) return true;
+  // Nothing to compare with, so what they have stays.
+  if (!plan) return false;
   const g = planGoals(plan);
   return r.goal === g.daily_verse_count_goal && r.look_back_date === g.look_back_date && r.goal_end_date === g.goal_end_date;
 }
@@ -58,9 +59,13 @@ const saveQueue = (client: PoolClient, userId: string, queue: PlanConfig[]) =>
 
 /** Moves on to the next plan once its start date has come. */
 export async function startDuePlan(userId: string) {
-  // Most people have nothing lined up, so they skip the lock.
-  const { rows } = await db.query("select 1 from reading_plans where user_id = $1 and queue <> '[]'", [userId]);
-  if (!rows[0]) return;
+  // Mostly nothing is due, and then there is no need for the lock.
+  const { rows } = await db.query<{ first: number; timezone: string | null }>(
+    `select (select min((q ->> 'start')::int) from jsonb_array_elements(p.queue) q) as first, s.timezone
+     from reading_plans p left join user_settings s on s.user_id = p.user_id where p.user_id = $1 and p.queue <> '[]'`,
+    [userId]
+  );
+  if (!rows[0] || rows[0].first > todayIn(rows[0].timezone)) return;
   await locked(userId, async (client, r) => {
     if (!r) return;
     const queue = parseQueue(r.queue);

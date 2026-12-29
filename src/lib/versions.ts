@@ -99,6 +99,7 @@ export const FEATURES: { area: string; list: Feature[] }[] = [
     list: [
       both(62, "Guided start: on your own or with a group, plan, reminder"),
       both(52, "Notifications and daily reminder"),
+      both(66, "Public or private profile switch"),
       both(53, "Light, dark or auto"),
       both(54, "Import and export"),
       both(55, "Plans and resources"),

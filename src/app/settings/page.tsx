@@ -7,6 +7,7 @@ import { ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { FeedbackButton } from "@/components/feedback-button";
 import { PasswordCard } from "@/components/password-card";
+import { Visibility } from "@/components/simple/visibility";
 import { InfoTip } from "@/components/simple/info-tip";
 import { TranslationChoices } from "@/components/simple/translation-choices";
 import { Choice, List, Loading, Page, Row, Segmented, Sheet, rowClass } from "@/components/simple/ui";
@@ -80,7 +81,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <Page title="Settings" back={back}>
+    <Page title="Settings" back={back} action={social?.profile.name && <Visibility social={social} />}>
       <List>
         <Row lead={<Icon name="you" />} label="Profile" value={social?.profile.name ?? undefined} onClick={() => setPart("profile")} />
         <Row lead={<Icon name="language" />} label="Translation" value={ours ? getTranslation(prefs.translation)?.short : prefs.version} onClick={() => setPart("translation")} />
@@ -161,8 +162,8 @@ export default function SettingsPage() {
         <Row label="Sign out" danger onClick={() => signOut(false)} />
       </List>
 
-      <Sheet open={part === "profile"} onClose={close} title="Profile">
-        {social && <ProfileForm profile={social.profile} submit="Save" onSaved={() => { toast.success("Saved"); close(); }} />}
+      <Sheet calm open={part === "profile"} onClose={close} title="Profile">
+        {social && <ProfileForm ownSwitch={!!social.profile.name} profile={social.profile} submit="Save" onSaved={() => { toast.success("Saved"); close(); }} />}
       </Sheet>
       <Sheet
         calm
@@ -184,7 +185,7 @@ export default function SettingsPage() {
           ))}
         </List>
       </Sheet>
-      <Sheet open={part === "notifications"} onClose={close} title="Notifications">
+      <Sheet calm open={part === "notifications"} onClose={close} title="Notifications">
         <Notifications telegram={telegram ?? null} />
       </Sheet>
       <Sheet open={part === "telegram"} onClose={close} title="Telegram">
@@ -210,7 +211,7 @@ export default function SettingsPage() {
           <TelegramButton href="/api/auth/telegram/start?link=1&next=/settings">Link Telegram</TelegramButton>
         )}
       </Sheet>
-      <Sheet open={part === "password"} onClose={close} title="Password">
+      <Sheet calm open={part === "password"} onClose={close} title="Password">
         <PasswordCard />
         <ConfirmButton title="Sign out on all devices?" text="You'll need to sign in again everywhere, including here." confirm="Sign out" onConfirm={() => signOut(true)}>
           Sign out on all devices
