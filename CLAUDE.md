@@ -139,6 +139,7 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 
 - `/plan` works signed out (progress in localStorage, `src/lib/plan/device.ts`) and signed in.
 - A plan chosen signed out is kept (`keepPlan`). After any sign-in, `KeptPlanSync` saves it if they pressed the button for that, and otherwise only offers to, because on a shared device it may be someone else's. It never replaces a saved plan: `/plan` offers to switch. Asking for an account by email also stores it in `account_requests.plan`, and approving saves it, because that email may be opened on another device.
+- Following a plan, changes to its options save by themselves (`useAutoSavePlan`, with Undo). Joining the first one, or switching to one from a link, takes a button.
 - Signed in, `reading_plans` holds one small config row per user. Progress is NOT stored: it is derived from `log_entries` dated on or after the plan's start, and marking a day writes ordinary log entries.
 
 ## Friends and groups
@@ -146,7 +147,7 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 `/friends`, `/groups`, `/groups/[id]`, `/invite#f.<token>` or `#g.<token>`, and cards on Today. No messaging, by design.
 
 - `src/lib/social/store.ts` is the only code that reads one person's data for another. It returns people only through an accepted friendship or a shared group, and must never select an email. A Telegram username is only returned with `show_telegram`; the profile (`PersonDialog`) links it to `t.me`, which is how people message each other.
-- Everyone shares name, plan, percent, on track or not, and last day read. Chapters only with `share_chapters`; search only finds `findable` people. Nothing is shared before someone sets `display_name`.
+- Everyone shares name, plan, percent, on track or not, and last day read. Chapters only with `share_chapters`; the people list on Friends shows only `findable` people, by name and username. Nothing is shared before someone sets `display_name`.
 - One profile per account (name, username, what's shown), set once wherever it's first needed and edited in Settings. Joining never depends on Telegram: many people there have no username.
 - `username` is unique and only for telling people apart; everything is keyed by `users.id`, so it can change. Never fill it from an email or Telegram username.
 - Any account can join the challenge group. A friend request needs the other person to be `findable` or in a group with you.
@@ -165,7 +166,7 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 
 ## Navigation
 
-`SECTIONS` in `src/lib/nav-order.ts` is the signed-in menu: Read, Plan, Metrics, Groups, Settings. Each opens on its first page, and its pages are tabs under the header. Add a page there and it shows up in the menu, the tabs and the slide order. Signed-out visitors get Resources, Status (`/challenge`) and Plan.
+`SECTIONS` in `src/lib/nav-order.ts` is the signed-in menu: Read, Plan, Metrics, Groups, Settings. Each opens on its first page, and its pages are tabs under the header. Add a page there and it shows up in the menu, the tabs and the slide order. The menu highlights a page as soon as it is tapped and fetches the pages ahead (`nav.tsx`), so a menu page must not carry data in its server render: load it with a hook, or keep the page under `/settings/`, which is never fetched ahead. Signed-out visitors get Resources, Status (`/challenge`) and Plan.
 
 ## Workflows
 

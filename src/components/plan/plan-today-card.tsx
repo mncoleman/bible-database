@@ -11,7 +11,7 @@ import { usePlanMarks } from "@/hooks/use-plan-marks";
 import { useReadingPlan, useSaveReadingPlan } from "@/hooks/use-reading-plan";
 import { useToday } from "@/hooks/use-today";
 import { standingOf } from "@/lib/plan/status";
-import { buildPlan, count, isDayRead, planTitle, rebalance, shortDate } from "@/lib/plan/plan";
+import { buildPlan, count, isCustomized, isDayRead, planTitle, readingStyle, rebalance, shortDate } from "@/lib/plan/plan";
 
 /** Today's reading from the saved plan. Shows nothing without one. */
 export function PlanTodayCard() {
@@ -40,7 +40,10 @@ export function PlanTodayCard() {
     <Card>
       <CardContent className="space-y-4">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">{planTitle(config)}</h2>
+          <div>
+            <h2 className="text-lg font-semibold">{planTitle(config)}</h2>
+            {isCustomized(config) && <p className="text-sm text-muted-foreground">{readingStyle(config)}</p>}
+          </div>
           <Button asChild variant="ghost" size="sm" className="relative z-10">
             <Link href="/plan">See the plan</Link>
           </Button>

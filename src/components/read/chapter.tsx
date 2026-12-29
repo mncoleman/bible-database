@@ -120,11 +120,14 @@ export async function Chapter({ params, searchParams, inDialog = false }: Chapte
     >
       <header className="space-y-3 border-b pb-6">
         {!inDialog && (
-          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-            <Link href="/read" className="hover:text-foreground">Bible</Link>
-            <span aria-hidden>/</span>
-            <Link href={`/read#${book.id}`} className="hover:text-foreground">{book.name}</Link>
-          </nav>
+          <div className="flex min-h-8 items-center justify-between gap-3">
+            <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+              <Link href="/read" className="hover:text-foreground">Bible</Link>
+              <span aria-hidden>/</span>
+              <Link href={`/read#${book.id}`} className="hover:text-foreground">{book.name}</Link>
+            </nav>
+            <PreferencesLink />
+          </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-3xl font-bold tracking-tight">{label}</h1>
@@ -184,7 +187,6 @@ export async function Chapter({ params, searchParams, inDialog = false }: Chapte
         <Step to={next} dir="next" inDialog={inDialog} />
       </nav>
       <Credits t={t} />
-      {!inDialog && <PreferencesLink />}
     </article>
   );
 }

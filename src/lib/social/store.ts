@@ -9,7 +9,7 @@ import { loadPlans } from "@/lib/plan/store";
 import { cleanText } from "@/lib/public-forms";
 import { rateLimit } from "@/lib/rate-limit";
 import { tally } from "@/lib/social/tally";
-import type { GroupDetail, GroupSummary, InvitePreview, Named, Notice, Person, Social } from "@/lib/social/types";
+import type { GroupDetail, GroupSummary, InvitePreview, Listed, Named, Notice, PeoplePage, Person, Social } from "@/lib/social/types";
 import { USERNAME, USERNAME_RULE, usernameFrom } from "@/lib/social/username";
 import { keepUsernamesFresh, refreshTelegramUsername, tell } from "@/lib/telegram-user";
 
@@ -380,6 +380,29 @@ export async function search(me: string, q: unknown): Promise<Named[]> {
     [me, `%${text.replace(/[\\%_]/g, "\\$&")}%`]
   );
   return rows;
+}
+
+const PAGE = 50;
+
+/** Everyone who chose to be listed, a page at a time, narrowed by what's typed.
+ *  Only what tells people apart: progress needs a friendship or a group. */
+export async function people(me: string, q: unknown, skip: unknown): Promise<PeoplePage> {
+  const text = cleanText(typeof q === "string" ? q.normalize("NFKC") : "", 40).replace(/^@/, "");
+  const offset = Number.isInteger(skip) ? Math.min(Math.max(skip as number, 0), 100_000) : 0;
+  const { rows } = await db.query<Listed>(
+    // A declined request still looks sent to whoever asked, and like nothing to
+    // whoever declined it.
+    `select u.id, s.display_name as name, s.username,
+            case when f.status = 'accepted' then 'friend' when f.requested_by = $1 then 'sent'
+                 when f.status = 'pending' then 'received' end as link
+     from user_settings s join users u on u.id = s.user_id
+     left join friendships f on f.user_a = least(u.id, $1::uuid) and f.user_b = greatest(u.id, $1::uuid)
+     where s.findable and s.display_name is not null and u.id <> $1
+       and (s.display_name ilike $2 or s.username ilike $2)
+     order by lower(s.display_name), u.id limit ${PAGE + 1} offset $3`,
+    [me, `%${text.replace(/[\\%_]/g, "\\$&")}%`, offset]
+  );
+  return { people: rows.slice(0, PAGE), next: rows.length > PAGE ? offset + PAGE : null };
 }
 
 export async function requestFriend(me: string, other: string) {

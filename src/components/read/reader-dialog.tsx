@@ -31,6 +31,9 @@ export function ReaderDialog({ children }: { children: React.ReactNode }) {
       >
         <DialogTitle className="sr-only">Bible chapter</DialogTitle>
         <div className="flex shrink-0 items-center justify-end gap-1 border-b px-3 py-2">
+          <span className="mr-auto">
+            <PreferencesLink />
+          </span>
           {/* The address is already this chapter's, so loading it again gives the full page. */}
           <Button variant="ghost" size="sm" onClick={() => window.location.reload()}>
             <Maximize2 className="h-4 w-4" />
@@ -45,7 +48,6 @@ export function ReaderDialog({ children }: { children: React.ReactNode }) {
         <div ref={scroller} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-8 py-6 outline-none">
           {children}
         </div>
-        <PreferencesLink className="shrink-0 border-t px-3 py-2 text-center" />
       </DialogContent>
     </Dialog>
   );

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useRef, useState } from "react";
 import {
   BookOpen,
   Flag,
@@ -69,6 +70,30 @@ function ThemeToggle() {
   );
 }
 
+/** The page to show as open: the one just tapped, before it has arrived. */
+function useTappedPath() {
+  const pathname = usePathname();
+  const [tapped, setTapped] = useState<{ to: string; from: string } | null>(null);
+  // It arrived, or they went somewhere else.
+  if (tapped && tapped.from !== pathname) setTapped(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  return {
+    path: tapped?.from === pathname ? tapped.to : pathname,
+    tap: (to: string) => {
+      setTapped({ to, from: pathname });
+      // If it never comes, the menu goes back to the page that's really open.
+      // Not null: React has already seen null while preparing the page that
+      // never came, and would skip it as no change.
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setTapped({ to: "", from: "" }), 8000);
+    },
+  };
+}
+
+/** Menu pages are fetched ahead, so a tap opens them without waiting. They hold
+ *  no data of their own. The admin's pages do, and must be fresh. */
+const ahead = (href: string) => (href.startsWith("/settings/") ? undefined : true);
+
 const bottomClass = (active: boolean) =>
   cn(
     "flex flex-1 max-w-20 flex-col items-center gap-0.5 py-1.5 rounded-lg",
@@ -76,7 +101,7 @@ const bottomClass = (active: boolean) =>
     active ? "text-foreground" : "text-muted-foreground active:opacity-60"
   );
 
-function BottomNav({ items }: { items: Item[] }) {
+function BottomNav({ items, tap }: { items: Item[]; tap: (to: string) => void }) {
   return (
     <nav
       aria-label="Main"
@@ -94,6 +119,8 @@ function BottomNav({ items }: { items: Item[] }) {
           <Link
             key={item.href}
             href={item.href}
+            prefetch={ahead(item.href)}
+            onNavigate={() => tap(item.href)}
             data-guide={`nav-${item.label.toLowerCase()}`}
             aria-current={item.active ? "true" : undefined}
             className={bottomClass(item.active)}
@@ -116,7 +143,7 @@ const topClass = (active: boolean) =>
   );
 
 /** The pages inside the current section. */
-function SectionTabs({ pathname, isAdmin }: { pathname: string; isAdmin: boolean }) {
+function SectionTabs({ pathname, isAdmin, tap }: { pathname: string; isAdmin: boolean; tap: (to: string) => void }) {
   const here = placeOf(pathname);
   const section = SECTIONS.find((s) => s.label === here.section);
   const pages = section?.pages.filter((p) => isAdmin || !("admin" in p)) ?? [];
@@ -130,6 +157,8 @@ function SectionTabs({ pathname, isAdmin }: { pathname: string; isAdmin: boolean
             <Link
               key={p.href}
               href={p.href}
+              prefetch={ahead(p.href)}
+              onNavigate={() => tap(p.href)}
               aria-current={active ? "page" : undefined}
               className={cn(
                 "relative flex-1 px-1 py-3 text-center text-sm whitespace-nowrap transition-colors lg:flex-none lg:px-4",
@@ -149,7 +178,7 @@ function SectionTabs({ pathname, isAdmin }: { pathname: string; isAdmin: boolean
 }
 
 export function Nav() {
-  const pathname = usePathname();
+  const { path: pathname, tap } = useTappedPath();
   const { data: me } = useMe();
   // Until we know, assume from the page: the tracker is only shown to people
   // who are signed in.
@@ -191,6 +220,8 @@ export function Nav() {
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={ahead(item.href)}
+                  onNavigate={() => tap(item.href)}
                   data-guide={`nav-${item.label.toLowerCase()}`}
                   aria-current={item.active ? "true" : undefined}
                   className={topClass(item.active)}
@@ -218,9 +249,10 @@ export function Nav() {
       {/* Holds the header's place. */}
       <div aria-hidden className="h-[calc(3.5rem+1px)] print:hidden" />
 
-      {signedIn && <SectionTabs pathname={pathname} isAdmin={me?.isAdmin ?? false} />}
+      {signedIn && <SectionTabs pathname={pathname} isAdmin={me?.isAdmin ?? false} tap={tap} />}
 
       <BottomNav
+        tap={tap}
         items={signedIn ? items : [...items, { href: "/login", label: "Sign in", icon: LogIn, active: pathname === "/login" }]}
       />
     </>

@@ -1,20 +1,20 @@
 "use client";
 
+import { SlidersHorizontal } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useMe } from "@/hooks/use-me";
 
 /** Where someone picks the app their chapters open in. */
-export function PreferencesLink({ className }: { className?: string }) {
+export function PreferencesLink() {
   const { data: me } = useMe();
   if (!me) return null;
   return (
-    <p className={className}>
+    <Button asChild variant="outline" size="sm">
       {/* A full load, because moving within the app would leave the reader window open over Settings. */}
-      <a
-        href="/settings#bible-preferences"
-        className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-      >
-        Adjust Bible preferences
+      <a href="/settings#bible-preferences">
+        <SlidersHorizontal className="h-4 w-4" />
+        Bible preferences
       </a>
-    </p>
+    </Button>
   );
 }

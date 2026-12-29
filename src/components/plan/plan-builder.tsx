@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -16,6 +17,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { Box, CheckRow } from "@/components/check-row";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { DateButton } from "@/components/plan/date-button";
@@ -25,6 +27,7 @@ import { useChapterUrl } from "@/hooks/use-chapter-url";
 import { useMe, type Me } from "@/hooks/use-me";
 import { usePlanMarks } from "@/hooks/use-plan-marks";
 import {
+  useAutoSavePlan,
   useReadingPlan,
   useRemoveReadingPlan,
   useSaveReadingPlan,
@@ -62,6 +65,7 @@ import {
   minutesText,
   nextCycle,
   planTitle,
+  readingStyle,
   rebalance,
   runText,
   shortDate,
@@ -158,7 +162,8 @@ export function PlanBuilder() {
       today={today}
       me={me ?? null}
       saved={saved ?? null}
-      shared={link.cfg}
+      // A plain link to the plan they're already in opens their own version.
+      shared={link.cfg && saved && link.cfg.k === saved.k && inGroupPlan(saved) && !isCustomized(link.cfg) ? null : link.cfg}
     />
   );
 }
@@ -190,9 +195,14 @@ function Builder({
     if (shared) return same(shared, saved) ? null : shared;
     return saved ? null : local.cur ? local.plans[local.cur].cfg : null;
   });
+  /** The plan as it was when the page opened, to go back to. */
+  const [original] = useState(saved);
+  // A plan from a link isn't theirs until they switch to it.
+  const [linked, setLinked] = useState(!!shared && !same(shared, saved));
   const [focus, setFocus] = useState<number | null>(null);
   const [view, setView] = useState<"list" | "calendar">("list");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const options = useRef<HTMLDivElement>(null);
   const [booksOpen, setBooksOpen] = useState(false);
   const [setGoal, setSetGoal] = useState(true);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -207,6 +217,7 @@ function Builder({
 
   const chapterUrl = useChapterUrl();
   const save = useSaveReadingPlan();
+  const autoSave = useAutoSavePlan();
   const remove = useRemoveReadingPlan();
   const createEntries = useBulkCreateLogEntries();
   const qc = useQueryClient();
@@ -225,7 +236,13 @@ function Builder({
 
   const change = (next: PlanConfig) => {
     setFocus(null);
-    if (me) return setDraft(same(next, saved) ? null : next);
+    if (me) {
+      // Until the log is here, a catch-up can't be worked out again.
+      const saves = !!saved && !linked && !marks.isLoading && buildPlan(next).days.length > 0;
+      setDraft(saves || same(next, saved) ? null : next);
+      if (saves && !same(next, saved)) autoSave(saved, next);
+      return;
+    }
     keepPlan(next, false);
     setLocal((l) => ({
       cur: next.k,
@@ -242,7 +259,7 @@ function Builder({
     // A different plan keeps the way they like to read.
     const { order, days, psalm, proverb } = cfg;
     const fresh = { ...freshConfig(cycleByKey(key)!), order, days, psalm, proverb };
-    change((me ? (saved?.k === key ? saved : null) : local.plans[key]?.cfg) ?? fresh);
+    change((me ? [saved, original].find((c) => c?.k === key) : local.plans[key]?.cfg) ?? fresh);
   };
 
   const toggle = (day: PlanDay) => {
@@ -279,6 +296,7 @@ function Builder({
         saveLocal(next);
       }
       setDraft(null);
+      setLinked(false);
       toast.success("Plan saved");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Your plan could not be saved.");
@@ -296,6 +314,8 @@ function Builder({
 
   const { days } = plan;
   const staying = !!saved && saved.k === cfg.k && inGroupPlan(saved) && inGroupPlan(cfg);
+  // Same plan and same dates: only the way of reading it differs.
+  const sameDates = staying && cfg.start === saved.start && cfg.end === saved.end;
   const words = (list: number[]) => list.reduce((s, x) => s + CHAPTERS[x].w, 0);
   const total = words(plan.all);
   const got = words(plan.all.filter((x) => read.has(x)));
@@ -312,6 +332,14 @@ function Builder({
       : (days.findIndex((d) => d.d >= today) + days.length) % Math.max(1, days.length)
   );
   const focusDay = days[fi];
+
+  /** Opens the options on a phone. On a computer they're already beside the
+   *  plan, so this points them out. */
+  const showOptions = () => {
+    flushSync(() => setSettingsOpen(true));
+    options.current?.focus({ preventScroll: true });
+    options.current?.scrollIntoView({ block: "start" });
+  };
 
   const copyLink = async () => {
     const url = `${window.location.origin}/plan#${toHash(cfg)}`;
@@ -348,7 +376,11 @@ function Builder({
 
       <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start">
         {/* The wrapper sticks, not the card: globals.css sets cards to relative. */}
-        <div className={cn("rounded-xl lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto", !settingsOpen && "hidden lg:block")}>
+        <div
+          ref={options}
+          tabIndex={-1}
+          className={cn("scroll-mt-20 rounded-xl outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-blue-500 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto", !settingsOpen && "hidden lg:block")}
+        >
           <Card>
             <CardContent>
               <Settings
@@ -358,6 +390,7 @@ function Builder({
                 setBooksOpen={setBooksOpen}
                 choose={choose}
                 edit={edit}
+                note={saved && !linked ? "Changes are saved as you make them." : null}
               />
             </CardContent>
           </Card>
@@ -365,12 +398,17 @@ function Builder({
 
         <div className="min-w-0 space-y-6">
           <div>
-            <h2 className="text-xl font-semibold">{planTitle(cfg)}</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-xl font-semibold">{planTitle(cfg)}</h2>
+              {me && (tracking || staying) && cfg.end >= today && (
+                <Badge>{inGroupPlan(cfg) ? "You're in this plan" : "You're following this plan"}</Badge>
+              )}
+            </div>
             <p className="text-sm text-muted-foreground">
               {shortDate(cfg.start, true)} to {shortDate(cfg.end, true)}, {count(days.length, "reading day")}
               {cfg.rb && " left"}
             </p>
-            <p className="text-sm text-muted-foreground">{ORDERS[cfg.order]}</p>
+            <p className="text-sm text-muted-foreground">{readingStyle(cfg)}</p>
           </div>
 
           {!me && (
@@ -401,9 +439,15 @@ function Builder({
                 <p className="text-sm">
                   {saved
                     ? staying
-                      ? `You'll still be in the group's ${planTitle(cfg)}, and what you've already read still counts.`
+                      ? `You're already in the group's ${planTitle(cfg)}. ${
+                          sameDates
+                            ? `This link only changes how you read it: ${readingStyle(cfg)}. You read it now as: ${readingStyle(saved)}.`
+                            : `This link has other dates: ${shortDate(cfg.start)} to ${shortDate(cfg.end, true)}. Yours are ${shortDate(saved.start)} to ${shortDate(saved.end, true)}.`
+                        }`
                       : `You're following ${inGroupPlan(saved) ? `the group's ${planTitle(saved)}` : "your own plan"}. Save to switch to this one. What you've already read stays in your log.`
-                    : "Save this plan to follow it day by day. Marking a day as read adds it to your reading log."}
+                    : inGroupPlan(cfg) && isCustomized(cfg)
+                      ? `You'll be in the group's ${planTitle(cfg)}, reading it your way: ${readingStyle(cfg)}.`
+                      : "Save this plan to follow it day by day. Marking a day as read adds it to your reading log."}
                 </p>
                 <CheckRow on={setGoal} onChange={setSetGoal} label="Use this plan for the dates and daily goal in Settings" />
                 <div className="flex flex-wrap gap-2">
@@ -411,16 +455,19 @@ function Builder({
                     {save.isPending
                       ? "Saving…"
                       : staying
-                        ? "Save changes"
+                        ? sameDates ? "Read it this way" : "Use these dates"
                         : saved
                           ? "Switch to this plan"
                           : inGroupPlan(cfg)
                             ? `Join the ${planTitle(cfg)}`
                             : "Follow this plan"}
                   </Button>
+                  <Button className="relative z-10" variant="outline" onClick={showOptions}>
+                    Edit plan
+                  </Button>
                   {saved && (
-                    <Button className="relative z-10" variant="outline" onClick={() => setDraft(null)}>
-                      Back to the saved plan
+                    <Button className="relative z-10" variant="outline" onClick={() => { setDraft(null); setLinked(false); }}>
+                      {staying ? "Keep it as it is" : `Stay on ${inGroupPlan(saved) ? `the ${planTitle(saved)}` : "your own plan"}`}
                     </Button>
                   )}
                 </div>
@@ -604,6 +651,7 @@ function Settings({
   setBooksOpen,
   choose,
   edit,
+  note,
 }: {
   cfg: PlanConfig;
   today: number;
@@ -611,6 +659,7 @@ function Settings({
   setBooksOpen: (v: boolean) => void;
   choose: (key: string) => void;
   edit: (patch: Partial<PlanConfig>) => void;
+  note: string | null;
 }) {
   const cyc = cycleByKey(cfg.k)!;
   const inGroup = inGroupPlan(cfg);
@@ -630,7 +679,10 @@ function Settings({
   return (
     <div className="space-y-6">
       <section data-guide="plan" className="space-y-3">
-        <h2 className="text-base font-semibold">Group plan</h2>
+        <div>
+          <h2 className="text-base font-semibold">Group plan</h2>
+          {note && <p className="text-sm text-muted-foreground">{note}</p>}
+        </div>
         {/* Three across, with the last row filled. */}
         <div role="group" aria-label="Plan" className="grid grid-cols-6 gap-1.5">
           {plans.map((p, i) => (

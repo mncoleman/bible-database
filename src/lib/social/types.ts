@@ -14,6 +14,10 @@ export type Person = ReadingStatus & {
 /** Someone in a list, without their progress. */
 export type Named = { id: string; name: string; username: string | null };
 
+/** Someone in the people list, and how they're connected to whoever looks. */
+export type Listed = Named & { link: "friend" | "sent" | "received" | null };
+export type PeoplePage = { people: Listed[]; next: number | null };
+
 export type GroupSummary = {
   id: string;
   name: string;

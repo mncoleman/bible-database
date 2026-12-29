@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { UserMinus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Search as SearchIcon, UserMinus } from "lucide-react";
 import { ConfirmButton } from "@/components/social/confirm-button";
 import { LinkBox } from "@/components/social/link-box";
 import { PersonRow } from "@/components/social/person-row";
@@ -10,9 +10,8 @@ import { SocialPage, WHAT_THEY_SEE } from "@/components/social/social-page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { socialCall, useSocialAction } from "@/hooks/use-social";
+import { usePeople, useSocialAction } from "@/hooks/use-social";
 import { inviteUrl } from "@/lib/social/invite";
 import type { Named, Social } from "@/lib/social/types";
 
@@ -91,9 +90,11 @@ function Connected({ data }: { data: Social }) {
         </CardContent>
       </Card>
 
+      <People />
+
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Add a friend</CardTitle>
+          <CardTitle className="text-base">Invite a friend</CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="space-y-3">
@@ -115,7 +116,11 @@ function Connected({ data }: { data: Social }) {
               {link ? "Make another link" : "Make an invite link"}
             </Button>
           </div>
-          <Search sent={data.sent} />
+          {data.sent.length > 0 && (
+            <p className="text-sm text-muted-foreground">
+              Waiting for an answer from {data.sent.map((s) => (s.username ? `${s.name} (@${s.username})` : s.name)).join(", ")}.
+            </p>
+          )}
         </CardContent>
       </Card>
 
@@ -129,7 +134,8 @@ function Connected({ data }: { data: Social }) {
           </p>
           <p className="text-sm">
             You appear as <span className="font-medium">{data.profile.name}</span>
-            {data.profile.username && ` (@${data.profile.username})`}.
+            {data.profile.username && ` (@${data.profile.username})`}. Your profile is{" "}
+            {data.profile.findable ? "public" : "private"}.
           </p>
           <div className="relative z-10 flex flex-wrap gap-2">
             <Button asChild size="sm">
@@ -162,77 +168,86 @@ const Who = ({ person: p }: { person: Named }) => (
   </span>
 );
 
-function Search({ sent }: { sent: Named[] }) {
+/** Everyone who chose to be listed, to look through or search. */
+function People() {
   const { run, busy } = useSocialAction();
+  const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
-  const [found, setFound] = useState<Named[] | null>(null);
-  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setQ(typed.trim()), 250);
+    return () => clearTimeout(t);
+  }, [typed]);
+  const { data, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = usePeople(q);
+  const people = data?.pages.flatMap((p) => p.people);
 
   return (
-    <div className="space-y-3">
-      <form
-        className="space-y-2"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setSearching(true);
-          try {
-            setFound(await socialCall<Named[]>("search", { q }));
-          } catch (err) {
-            toast.error(err instanceof Error ? err.message : "The search didn't work");
-          } finally {
-            setSearching(false);
-          }
-        }}
-      >
-        <Label htmlFor="friend-search">Or search by name or username</Label>
-        <div className="relative z-10 flex gap-2">
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Find people</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="relative">
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            id="friend-search"
             type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            minLength={3}
+            aria-label="Search people"
+            placeholder="Name or username"
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
             maxLength={40}
-            required
+            className="pl-9"
           />
-          <Button type="submit" variant="outline" disabled={searching}>
-            Search
-          </Button>
         </div>
-      </form>
-      <div aria-live="polite">
-        {found &&
-          (found.length ? (
-            <ul className="divide-y">
-              {found.map((p) => (
-                <li key={p.id} className="flex items-center justify-between gap-3 py-2">
+        <div aria-live="polite">
+          {people?.length ? (
+            <ul className="max-h-96 divide-y overflow-y-auto overscroll-contain">
+              {people.map((p) => (
+                <li key={p.id} className="flex min-h-14 items-center justify-between gap-3 py-2">
                   <Who person={p} />
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="relative z-10"
-                    disabled={busy}
-                    onClick={async () => {
-                      if (await run("request", { user: p.id })) {
-                        setFound(found.filter((x) => x.id !== p.id));
-                        toast.success("Request sent");
-                      }
-                    }}
-                  >
-                    Send request
-                  </Button>
+                  {p.link === "friend" || p.link === "sent" ? (
+                    <span className="shrink-0 text-sm text-muted-foreground">{p.link === "friend" ? "Friend" : "Request sent"}</span>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="shrink-0"
+                      disabled={busy}
+                      onClick={async () => {
+                        const asked = p.link === "received";
+                        const done = asked
+                          ? await run("answer", { user: p.id, accept: true })
+                          : await run("request", { user: p.id });
+                        if (done) toast.success(asked ? `You and ${p.name} are friends` : "Request sent");
+                      }}
+                    >
+                      {p.link === "received" ? "Accept request" : "Add friend"}
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>
+          ) : error ? (
+            <p className="text-sm">
+              The list didn&apos;t load.{" "}
+              <button type="button" className="underline underline-offset-4" onClick={() => refetch()}>
+                Try again
+              </button>
+            </p>
           ) : (
             <p className="text-sm text-muted-foreground">
-              Nobody found. Only people who chose to be found show up here, so an invite link may work better. You can also add people from a group you&apos;re both in.
+              {!people ? "Loading…" : q ? "No public profile matches that." : "No public profiles yet."}
             </p>
-          ))}
-      </div>
-      {sent.length > 0 && (
-        <p className="text-sm text-muted-foreground">Waiting for an answer from {sent.map((s) => (s.username ? `${s.name} (@${s.username})` : s.name)).join(", ")}.</p>
-      )}
-    </div>
+          )}
+        </div>
+        {hasNextPage && (
+          <Button variant="outline" size="sm" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>
+            Show more
+          </Button>
+        )}
+        <p className="text-sm text-muted-foreground">
+          Only people with a public profile are here.
+        </p>
+      </CardContent>
+    </Card>
   );
 }

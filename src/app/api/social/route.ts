@@ -24,6 +24,7 @@ export async function GET(request: Request) {
 const HOUR = 3600_000;
 const LIMITS = new Map<string, [max: number, ms: number]>(Object.entries({
   search: [60, HOUR],
+  people: [600, HOUR],
   request: [20, 24 * HOUR],
   "friend-link": [30, 24 * HOUR],
   preview: [60, HOUR],
@@ -68,6 +69,8 @@ export async function POST(request: Request) {
     switch (action) {
       case "search":
         return json(await store.search(me, body.q));
+      case "people":
+        return json(await store.people(me, body.q, body.skip));
       case "request":
         await store.requestFriend(me, id("user"));
         break;
