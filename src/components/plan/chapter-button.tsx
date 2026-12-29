@@ -199,10 +199,21 @@ export function ChapterButton({
     };
     const move = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" || !start) return;
+      // The release never came: another button was pressed, or a menu took it.
+      if (!(e.buttons & 1)) return end(true);
       if (dragging || Math.hypot(e.clientX - start.x, e.clientY - start.y) >= 5) drag(e.clientX, e.clientY);
     };
     const up = (e: PointerEvent) => e.pointerType === "mouse" && end(true);
     const cancel = (e: PointerEvent) => e.pointerType === "mouse" && end(false);
+    // Nothing more will be heard of this drag, so the button goes back. After a
+    // normal release there's nothing left to do here.
+    const lost = (e: PointerEvent) => e.pointerType === "mouse" && start && end(false);
+    const away = () => start && end(false);
+    // Anywhere on the page, in case the button itself isn't told.
+    const released = (e: PointerEvent) => e.pointerType === "mouse" && start && end(true);
+    window.addEventListener("pointerup", released);
+    window.addEventListener("mouseup", away);
+    window.addEventListener("blur", away);
 
     const click = (e: MouseEvent) => {
       if (!skipClick) return;
@@ -230,6 +241,7 @@ export function ChapterButton({
       ["pointermove", move],
       ["pointerup", up],
       ["pointercancel", cancel],
+      ["lostpointercapture", lost],
       ["click", click],
       ["contextmenu", menu],
       ["keydown", key],
@@ -237,6 +249,9 @@ export function ChapterButton({
     on.forEach(([type, fn, options]) => el.addEventListener(type, fn as EventListener, options));
     return () => {
       on.forEach(([type, fn, options]) => el.removeEventListener(type, fn as EventListener, options));
+      window.removeEventListener("pointerup", released);
+      window.removeEventListener("mouseup", away);
+      window.removeEventListener("blur", away);
       [unskip, done, shoot, hold].forEach(clearTimeout);
       stop();
     };
