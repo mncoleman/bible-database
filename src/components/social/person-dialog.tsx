@@ -38,7 +38,7 @@ export function PersonDialog({ person: p, you }: { person: Person; you: boolean 
             <span className={cn("font-medium", s.tone ?? "text-muted-foreground")}>{s.text}</span>
             <span className="text-muted-foreground tabular-nums">{p.percent}% read</span>
           </div>
-          <Progress value={p.percent} className="h-1.5 bg-muted" aria-label={`${p.percent}% read`} />
+          <Progress value={p.percent} className="h-1.5" aria-label={`${p.percent}% read`} />
           <p className="text-sm text-muted-foreground">{p.plan ? `${p.plan}. ${lastRead(p)}` : lastRead(p)}</p>
         </div>
         {p.chapters && (

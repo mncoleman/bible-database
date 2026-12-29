@@ -12,6 +12,7 @@ const noop = () => () => {};
  *  open links by themselves and would use up a one-time link. */
 export default function SignInPage() {
   const token = useSyncExternalStore(noop, () => window.location.hash.slice(1), () => null);
+  const reset = useSyncExternalStore(noop, () => new URLSearchParams(window.location.search).has("reset"), () => false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const problem = error || (token === "" ? "This link is incomplete." : "");
@@ -22,7 +23,7 @@ export default function SignInPage() {
       await api("/api/auth/link/redeem", { method: "POST", body: JSON.stringify({ token }) });
       navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_AUTH_CACHE" });
       navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_PAGE_CACHES" });
-      window.location.replace("/today");
+      window.location.replace(reset ? "/settings#password" : "/today");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sign-in failed");
       setBusy(false);
@@ -47,7 +48,7 @@ export default function SignInPage() {
             </>
           ) : (
             <Button className="w-full" onClick={signIn} disabled={busy || !token}>
-              {busy ? "Signing in…" : "Sign in"}
+              {busy ? "Signing in…" : reset ? "Sign in and set a password" : "Sign in"}
             </Button>
           )}
         </CardContent>

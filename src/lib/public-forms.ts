@@ -40,3 +40,7 @@ export function cleanText(v: unknown, max: number, multiline = false): string {
   // Invisible and direction-changing characters can disguise what is shown.
   return t.replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, "").trim().slice(0, max);
 }
+
+/** Plain ASCII only: look-alike letters could pass for a friend's address. */
+export const isEmail = (v: string) =>
+  v.length <= 254 && /^[\x21-\x7e]+$/.test(v) && /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(v);

@@ -22,7 +22,7 @@ export function SegmentBar({ segments, className, height = "h-2" }: Props) {
           <div
             key={i}
             className={cn(
-              segment.read ? "bg-primary" : "bg-muted"
+              segment.read ? "bg-primary" : "bg-[var(--track)]"
             )}
             style={{ width: `${widthPercent}%` }}
           />

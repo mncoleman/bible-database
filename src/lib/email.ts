@@ -76,3 +76,15 @@ export async function sendSignInEmail(to: string, url: string) {
     `${body.replace("the button", "the link")}\n\n${url}\n\n${note}`
   );
 }
+
+/** Sent by the admin, for someone who can't get in. */
+export async function sendPasswordResetEmail(to: string, url: string) {
+  const body = "Use the button below to sign in to Bible Tracker and set a new password.";
+  const note = "The link works once and expires in 24 hours. If you don't need it, you can ignore this email.";
+  await send(
+    to,
+    "Set a new password for Bible Tracker",
+    layout("Set a new password", [body], "Set a new password", url, note),
+    `${body.replace("the button", "the link")}\n\n${url}\n\n${note}`
+  );
+}

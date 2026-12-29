@@ -50,16 +50,16 @@
   --popover-foreground: 0 0% 3.9%;
   --primary: 0 0% 9%;
   --primary-foreground: 0 0% 98%;
-  --secondary: 0 0% 96.1%;
+  --secondary: 0 0% 90%;
   --secondary-foreground: 0 0% 9%;
-  --muted: 0 0% 96.1%;
+  --muted: 0 0% 90%;
   --muted-foreground: 0 0% 38%;
   --accent: 0 0% 96.1%;
   --accent-foreground: 0 0% 9%;
   --destructive: 0 84.2% 60.2%;
   --destructive-foreground: 0 0% 98%;
-  --border: 0 0% 89.8%;
-  --input: 0 0% 89.8%;
+  --border: 0 0% 82%;
+  --input: 0 0% 76%;
   --ring: 0 0% 3.9%;
   --radius: 0.625rem;
   --chart-1: 12 76% 61%;
@@ -83,6 +83,8 @@
   --glass-border: rgba(255, 255, 255, 0.40);
   --glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
   --glass-shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  --control-border: hsl(var(--border));
+  --track: rgba(0, 0, 0, 0.12);
   --glass-highlight: linear-gradient(135deg, rgba(255,255,255,0.35) 0%, rgba(255,255,255,0.06) 50%, transparent 100%);
 
 }
@@ -128,6 +130,8 @@
   --glass-border: rgba(255, 255, 255, 0.10);
   --glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.30);
   --glass-shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --control-border: var(--glass-border);
+  --track: rgba(255, 255, 255, 0.12);
   --glass-highlight: linear-gradient(135deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.01) 50%, transparent 100%);
 
 }
@@ -238,9 +242,11 @@
     0 8px 8px rgba(0, 0, 0, 0.06),
     0 16px 16px rgba(0, 0, 0, 0.04);
 }
+/* Behind the content: on top, it bleaches the text and bars near the corner. */
 [data-slot="card"]::after {
   content: '';
   position: absolute;
+  z-index: -1;
   inset: 0;
   border-radius: inherit;
   background: var(--glass-highlight);
@@ -254,14 +260,14 @@
 [data-slot="button"][data-variant="outline"],
 [data-slot="button"][data-variant="secondary"] {
   background: var(--glass-bg);
-  border-color: var(--glass-border);
+  border-color: var(--control-border);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06), var(--glass-shadow-inset);
 }
 
 /* Liquid Glass select trigger */
 [data-slot="select-trigger"] {
   background: var(--glass-bg);
-  border-color: var(--glass-border);
+  border-color: var(--control-border);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06), var(--glass-shadow-inset);
 }
 
@@ -411,8 +417,7 @@
 
 /* Liquid Glass progress bar */
 [data-slot="progress"] {
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
+  background: var(--track);
 }
 
 /* Prevent scroll chaining on select dropdowns */

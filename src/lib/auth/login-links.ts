@@ -8,7 +8,7 @@ const hash = (token: string) => crypto.createHash("sha256").update(token).digest
 
 /** Creates a single-use sign-in link. The token sits after the # so it never
  *  reaches server logs or Referer headers. */
-export async function createLoginLink(userId: string, minutes: number): Promise<string> {
+export async function createLoginLink(userId: string, minutes: number, reset = false): Promise<string> {
   const token = crypto.randomBytes(32).toString("base64url");
   // Housekeeping: old links are useless, so the table stays tiny.
   await db.query("delete from login_tokens where expires_at < now() - interval '1 day'");
@@ -17,7 +17,8 @@ export async function createLoginLink(userId: string, minutes: number): Promise<
      values ($1, $2, now() + make_interval(mins => $3))`,
     [hash(token), userId, minutes]
   );
-  return `${siteOrigin()}/sign-in#${token}`;
+  // `reset` lands on the password form instead of Today.
+  return `${siteOrigin()}/sign-in${reset ? "?reset" : ""}#${token}`;
 }
 
 export async function redeemLoginToken(

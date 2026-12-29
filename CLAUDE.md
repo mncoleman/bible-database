@@ -122,6 +122,8 @@ All self-contained in `src/lib/auth/`:
 
 To change admins: edit `src/lib/admin.ts`. To support multiple admins later, migrate to a `user_roles` table.
 
+**Users page** (`/settings/users`): list beside details, with what's open in the address (`#<id>`). The admin can change a name or email (which signs them out), send a password reset, sign someone out, unlink Telegram or delete the account. Every action checks `requireAdmin()` itself and refuses to touch the admin's own email or account.
+
 **Invite flow** (`/settings/users` admin page → `/signup/[token]` for recipients):
 - Invites are rows in `invites` with token, optional bound email, expiry, and used state
 - Token is `crypto.randomBytes(24).toString("base64url")` — 192-bit, single-use, generated server-side

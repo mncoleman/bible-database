@@ -242,7 +242,7 @@ export default function ChecklistPage() {
             {todayVerseCount} / {dailyGoal} verses ({dailyProgress.toFixed(0)}%)
           </span>
         </div>
-        <Progress value={dailyProgress} aria-label="Daily goal" className="bg-muted" />
+        <Progress value={dailyProgress} aria-label="Daily goal" />
       </div>
 
       <Accordion type="multiple" className="w-full">

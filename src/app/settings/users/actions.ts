@@ -1,7 +1,14 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { requireAdmin } from "@/lib/admin";
+import { ADMIN_EMAIL, isAdminEmail, requireAdmin } from "@/lib/admin";
+import { createLoginLink } from "@/lib/auth/login-links";
+import { endSessions } from "@/lib/auth/server";
+import { findUserById, unlinkTelegram, type DbUser } from "@/lib/auth/users";
+import { sendPasswordResetEmail } from "@/lib/email";
+import { cycleByKey, inGroupPlan, parseConfig } from "@/lib/plan/plan";
+import { loadPlans } from "@/lib/plan/store";
+import { cleanText, isEmail } from "@/lib/public-forms";
 import { decideRequest, emailApproval, type AccountRequest } from "@/lib/account-requests";
 import crypto from "crypto";
 import { revalidatePath } from "next/cache";
@@ -10,10 +17,30 @@ export type AdminUser = {
   id: string;
   email: string | null;
   name: string | null;
+  /** What friends and groups see, once they've set it up. */
+  display_name: string | null;
+  username: string | null;
+  has_password: boolean;
+  has_telegram: boolean;
   telegram_username: string | null;
   created_at: string;
   last_sign_in_at: string | null;
+  last_read: string | null;
+  groups: string[];
+  plan: string | null;
+  isAdmin: boolean;
 };
+
+export type Result = { ok: boolean; message: string };
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const GONE: Result = { ok: false, message: "That user no longer exists." };
+
+/** The account to change, after checking who's asking. */
+async function target(id: string): Promise<DbUser | null> {
+  await requireAdmin();
+  return typeof id === "string" && UUID.test(id) ? findUserById(id) : null;
+}
 
 export type Invite = {
   id: string;
@@ -29,11 +56,23 @@ export type Invite = {
 
 export async function listUsers(): Promise<AdminUser[]> {
   await requireAdmin();
-  const { rows } = await db.query<AdminUser>(
-    `select u.id, u.email, u.name, t.telegram_username, u.created_at, u.last_sign_in_at
-     from users u left join telegram_identities t on t.user_id = u.id order by u.created_at`
+  await loadPlans();
+  const { rows } = await db.query<Omit<AdminUser, "plan" | "isAdmin"> & { config: unknown }>(
+    `select u.id, u.email, u.name, s.display_name, s.username, u.password_hash is not null as has_password,
+            t.user_id is not null as has_telegram, t.telegram_username, u.created_at, u.last_sign_in_at, p.config,
+            (select max(date) from log_entries l where l.user_id = u.id) as last_read,
+            array(select g.name from group_members m join groups g on g.id = m.group_id
+                  where m.user_id = u.id order by g.is_challenge desc, g.name) as groups
+     from users u
+     left join user_settings s on s.user_id = u.id
+     left join telegram_identities t on t.user_id = u.id
+     left join reading_plans p on p.user_id = u.id
+     order by lower(coalesce(nullif(u.name, ''), s.display_name, u.email)), u.created_at`
   );
-  return rows;
+  return rows.map(({ config, ...u }) => {
+    const c = parseConfig(config);
+    return { ...u, plan: c && (inGroupPlan(c) ? cycleByKey(c.k)!.plan.name : "Own plan"), isAdmin: isAdminEmail(u.email) };
+  });
 }
 
 export async function listPendingRequests(): Promise<AccountRequest[]> {
@@ -44,7 +83,7 @@ export async function listPendingRequests(): Promise<AccountRequest[]> {
   return rows;
 }
 
-export async function decide(id: string, approve: boolean): Promise<{ ok: boolean; message: string }> {
+export async function decide(id: string, approve: boolean): Promise<Result> {
   await requireAdmin();
   const r = await decideRequest(id, approve);
   revalidatePath("/settings/users");
@@ -54,20 +93,77 @@ export async function decide(id: string, approve: boolean): Promise<{ ok: boolea
 }
 
 /** For someone who was approved but hasn't managed to sign in. */
-export async function resendWelcome(id: string): Promise<{ ok: boolean; message: string }> {
-  await requireAdmin();
-  const { rows } = await db.query<{ email: string | null; name: string | null }>(
-    "select email, name from users where id = $1",
-    [id]
+export async function resendWelcome(id: string): Promise<Result> {
+  const user = await target(id);
+  if (!user) return GONE;
+  return email(user, (to) => emailApproval(user.id, to, user.name || "there"), "Welcome email sent");
+}
+
+export async function sendPasswordReset(id: string): Promise<Result> {
+  const user = await target(id);
+  if (!user) return GONE;
+  return email(
+    user,
+    async (to) => sendPasswordResetEmail(to, await createLoginLink(user.id, 24 * 60, true)),
+    "Password reset email sent"
   );
-  if (!rows[0]) return { ok: false, message: "That user no longer exists." };
-  if (!rows[0].email) return { ok: false, message: "This account signs in with Telegram." };
+}
+
+async function email(user: DbUser, send: (to: string) => Promise<void>, done: string): Promise<Result> {
+  if (!user.email) return { ok: false, message: "This account has no email address." };
   try {
-    await emailApproval(id, rows[0].email, rows[0].name ?? "there");
-    return { ok: true, message: "Sign-in email sent" };
+    await send(user.email);
+    return { ok: true, message: `${done} to ${user.email}` };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "The email could not be sent" };
   }
+}
+
+export async function updateAccount(id: string, v: { name: string; email: string }): Promise<Result> {
+  const user = await target(id);
+  if (!user) return GONE;
+  const name = cleanText(v?.name, 80).toWellFormed();
+  const address = cleanText(v?.email, 255).toLowerCase();
+  const changed = address !== (user.email ?? "").toLowerCase();
+  if (changed) {
+    if (isAdminEmail(user.email) || address === ADMIN_EMAIL.toLowerCase()) {
+      return { ok: false, message: "The admin's email address can't be changed here." };
+    }
+    if (!address) return { ok: false, message: "An email address can be changed, but not removed." };
+    if (!isEmail(address)) return { ok: false, message: "Enter a valid email address." };
+  }
+  try {
+    await db.query("update users set name = $2, email = $3 where id = $1", [id, name || null, changed ? address : user.email]);
+  } catch (e) {
+    if ((e as { code?: string }).code === "23505") {
+      return { ok: false, message: "Another account already uses that email address." };
+    }
+    throw e;
+  }
+  if (changed) {
+    // Links already sent went to the old address, and sessions hold it too.
+    await db.query("delete from login_tokens where user_id = $1", [id]);
+    await endSessions(id);
+  }
+  revalidatePath("/settings/users");
+  return { ok: true, message: changed ? "Saved. They need to sign in again." : "Saved" };
+}
+
+export async function signOutUser(id: string): Promise<Result> {
+  const user = await target(id);
+  if (!user) return GONE;
+  await db.query("delete from login_tokens where user_id = $1", [id]);
+  await endSessions(id);
+  return { ok: true, message: "Signed out on every device" };
+}
+
+export async function unlinkUserTelegram(id: string): Promise<Result> {
+  const user = await target(id);
+  if (!user) return GONE;
+  if (!user.email) return { ok: false, message: "Telegram is the only way into this account. Add an email address first." };
+  await unlinkTelegram(id);
+  revalidatePath("/settings/users");
+  return { ok: true, message: "Telegram unlinked" };
 }
 
 export async function listInvites(): Promise<Invite[]> {
@@ -107,10 +203,12 @@ export async function revokeInvite(id: string) {
   revalidatePath("/settings/users");
 }
 
-export async function deleteUser(id: string) {
-  const me = await requireAdmin();
-  if (me.id === id) throw new Error("Cannot delete yourself");
+export async function deleteUser(id: string): Promise<Result> {
+  const user = await target(id);
+  if (!user) return GONE;
+  if (isAdminEmail(user.email)) return { ok: false, message: "The admin's account can't be deleted here." };
   // log_entries / user_settings / telegram_identities all cascade on delete.
   await db.query("delete from users where id = $1", [id]);
   revalidatePath("/settings/users");
+  return { ok: true, message: "User deleted" };
 }

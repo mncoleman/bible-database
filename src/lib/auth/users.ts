@@ -30,3 +30,10 @@ export async function findUserById(id: string): Promise<DbUser | null> {
 export async function touchLastSignIn(id: string): Promise<void> {
   await db.query("update users set last_sign_in_at = now() where id = $1", [id]);
 }
+
+/** Only for accounts with an email address: without one, Telegram is the only way in. */
+export async function unlinkTelegram(id: string): Promise<void> {
+  await db.query("delete from telegram_identities where user_id = $1", [id]);
+  // These were for the account that was linked.
+  await db.query("update user_settings set telegram_notify = false, show_telegram = false where user_id = $1", [id]);
+}

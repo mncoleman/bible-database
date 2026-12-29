@@ -12,11 +12,6 @@ export default async function UsersPage() {
     listPendingRequests(),
   ]);
   return (
-    <UsersPageClient
-      key={`${users.length}-${requests.length}`}
-      initialUsers={users}
-      initialInvites={invites}
-      requests={requests}
-    />
+    <UsersPageClient users={users} invites={invites} requests={requests} />
   );
 }

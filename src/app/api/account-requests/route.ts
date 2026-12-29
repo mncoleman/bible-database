@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { findUserByEmail } from "@/lib/auth/users";
 import { createLoginLink, mayEmailLink } from "@/lib/auth/login-links";
 import { sendSignInEmail } from "@/lib/email";
-import { cleanText, readPublicForm } from "@/lib/public-forms";
+import { cleanText, isEmail, readPublicForm } from "@/lib/public-forms";
 import { escapeHtml, notifyAdmin } from "@/lib/telegram-bot";
 
 export const dynamic = "force-dynamic";
@@ -15,8 +15,7 @@ export async function POST(request: Request) {
   const email = cleanText(read.form.email, 254).toLowerCase();
   const message = cleanText(read.form.message, 1000, true);
   if (!name) return NextResponse.json({ error: "Enter your name." }, { status: 400 });
-  // Plain ASCII only: look-alike letters could pass for a friend's address.
-  if (!/^[\x21-\x7e]+$/.test(email) || !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(email)) {
+  if (!isEmail(email)) {
     return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
   }
 

@@ -9,6 +9,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+/** Password reset emails lead here, and the card loads after the page does. */
+const showIfAsked = (card: HTMLDivElement | null) => {
+  if (card && window.location.hash === "#password") card.scrollIntoView();
+};
+
 export function PasswordCard() {
   const qc = useQueryClient();
   const { data } = useQuery({
@@ -41,7 +46,7 @@ export function PasswordCard() {
   };
 
   return (
-    <Card>
+    <Card id="password" className="scroll-mt-20" ref={showIfAsked}>
       <CardHeader>
         <CardTitle className="text-base">Password</CardTitle>
       </CardHeader>

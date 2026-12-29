@@ -1,5 +1,6 @@
 import Bible from "@/lib/bible/bible";
 import { BOOK_WORDS } from "./book-words";
+import { CHRONOLOGICAL } from "./chronological";
 
 // The reading plan engine. Dates are whole-day numbers (days since 1970-01-01
 // UTC), so time zones and daylight saving never shift a day.
@@ -7,6 +8,7 @@ import { BOOK_WORDS } from "./book-words";
 /** How the books are laid out. None of these change what counts as done. */
 export const ORDERS = {
   bible: "Bible order",
+  chrono: "Chronological",
   nt: "New Testament first",
   both: "Old and New each day",
   three: "Old, New and Psalms/Proverbs",
@@ -71,6 +73,17 @@ const HEBREW_ORDER =
 function bookIndex(osis: string) {
   return BOOK_WORDS.findIndex(([id]) => id === osis);
 }
+
+/** Chapter indexes, worked out the first time someone uses this order. */
+let chronological: number[] | null = null;
+export const chronologicalOrder = () =>
+  (chronological ??= CHRONOLOGICAL.split(";").flatMap((part) => {
+    const [book, ...chapters] = part.trim().split(" ");
+    return chapters.flatMap((t) => {
+      const [a, z = a] = t.split("-").map(Number);
+      return range(a, z + 1).map((c) => BOOK_START[bookIndex(book)] + c - 1);
+    });
+  }));
 
 export const bookName = (b: number) => Bible.getBookName(b + 1);
 
@@ -364,7 +377,8 @@ export function buildPlan(c: PlanConfig): BuiltPlan {
         : c.books;
   const chaptersOf = (list: number[]) =>
     list.flatMap((b) => BOOK_WORDS[b][1].map((_, i) => BOOK_START[b] + i));
-  const all = chaptersOf(books);
+  const all =
+    c.order === "chrono" ? chronologicalOrder().filter((x) => chosen.has(CHAPTERS[x].b)) : chaptersOf(books);
   const base = new Set(c.rb ? fromRanges(c.rb.base) : []);
 
   const dates: [day: number, index: number][] = [];
@@ -386,7 +400,7 @@ export function buildPlan(c: PlanConfig): BuiltPlan {
             left(books.filter((b) => b >= 39)),
             left(books.filter(wisdom)),
           ]
-        : [left(books)];
+        : [all.filter((x) => !base.has(x))];
   const parts = dates.length ? tracks.map((t) => split(t, dates.length)) : [];
 
   const days = dates.map(([d, n], i) => {

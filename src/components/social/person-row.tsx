@@ -43,7 +43,7 @@ export function PersonRow({
           {action}
         </div>
       </div>
-      <Progress value={p.percent} className="h-1.5 bg-muted" aria-label={`${p.name}: ${p.percent}% read`} />
+      <Progress value={p.percent} className="h-1.5" aria-label={`${p.name}: ${p.percent}% read`} />
       {details && p.chapters && (
         <details className="relative z-10 text-sm">
           <summary className="w-fit cursor-pointer text-xs text-muted-foreground hover:text-foreground">
