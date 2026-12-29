@@ -45,7 +45,7 @@ function useTappedPath() {
   };
 }
 
-const METRICS: (typeof TABS)[number] = { href: "/metrics/charts", label: "Metrics", icon: "chart", also: ["/books"] };
+const METRICS: (typeof TABS)[number] = { href: "/metrics/charts", label: "Metrics", icon: "chart", also: ["/books", "/read"] };
 
 /** Four places, always in the same spot: a bar on phones, a sidebar on computers. */
 export function Shell({ children }: { children: React.ReactNode }) {

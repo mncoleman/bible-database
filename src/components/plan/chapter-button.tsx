@@ -53,13 +53,15 @@ function sparkle(el: HTMLElement) {
 }
 
 /** A chapter of the day's reading. A tap opens it. Dragging it any way and
- *  letting go, or holding it, marks it as read, or as unread if it already was. */
+ *  letting go marks it as read, or as unread if it already was. So does holding
+ *  it, where `holds` is on. */
 export function ChapterButton({
   url,
   label,
   read,
   onToggle,
   children,
+  holds = false,
 }: {
   url: string;
   label: string;
@@ -67,7 +69,11 @@ export function ChapterButton({
   /** Returns false when it can't be marked, so nothing should fill. */
   onToggle: () => boolean;
   children: React.ReactNode;
+  /** Holding it marks it too. */
+  holds?: boolean;
 }) {
+  // In this app it opens without a page load.
+  const inApp = holds && url.startsWith("/");
   const ref = useRef<HTMLAnchorElement>(null);
   const [fill, setFill] = useState<{ to: boolean; from: Pull } | null>(null);
   const latest = useRef({ read, onToggle });
@@ -103,7 +109,7 @@ export function ChapterButton({
       pull = { x: 0, y: 0 };
       dragging = skipClick = out = held = false;
       clearTimeout(hold);
-      hold = setTimeout(() => {
+      if (holds) hold = setTimeout(() => {
         if (!start || dragging) return;
         held = true;
         start = null;
@@ -234,12 +240,12 @@ export function ChapterButton({
       [unskip, done, shoot, hold].forEach(clearTimeout);
       stop();
     };
-  }, []);
+    // The other kind of link is another element, which needs its own listeners.
+  }, [holds, inApp]);
 
   const filled = fill ? fill.to : read;
   const far = fill ? Math.hypot(fill.from.x, fill.from.y) || 1 : 1;
-  // In this app it opens without a page load.
-  const Tag = url.startsWith("/") ? Link : "a";
+  const Tag = inApp ? Link : "a";
   return (
     <Tag
       ref={ref}
@@ -247,7 +253,7 @@ export function ChapterButton({
       draggable={false}
       aria-label={`Read ${label}${read ? ", marked as read" : ""}`}
       aria-keyshortcuts="Space"
-      title={`Click to open. Hold or swipe to mark as ${read ? "unread" : "read"}.`}
+      title={`Click to open. ${holds ? "Hold or swipe" : "Drag"} to mark as ${read ? "unread" : "read"}.`}
       className={cn(
         "relative z-10 flex h-9 min-w-9 touch-none select-none items-center justify-center rounded-md border px-2 text-sm tabular-nums transition-[background-color,border-color,box-shadow] [-webkit-touch-callout:none]",
         "data-dragging:z-20 data-dragging:cursor-grabbing data-dragging:shadow-lg data-ready:ring-2 data-ready:ring-foreground/70",

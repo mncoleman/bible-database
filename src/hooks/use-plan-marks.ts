@@ -165,7 +165,14 @@ export function usePlanMarks(config: PlanConfig | null, today: number | null, en
   /** Marks and unmarks many chapters in one go. False when nothing was saved. */
   const setChapters = useCallback(
     async (on: number[], off: number[]): Promise<boolean> => {
-      if (!config || today === null || saving.current.size || create.isPending) return false;
+      if (!config || today === null) return false;
+      const wait = () => toast.message("Still saving. Try again in a moment.");
+      // Chapters tapped just before this get to finish.
+      for (let i = 0; saving.current.size && i < 40; i++) await new Promise((r) => setTimeout(r, 100));
+      if (saving.current.size || create.isPending) {
+        wait();
+        return false;
+      }
       const since = countsFrom(config);
       if (today < since) {
         toast.error("You can mark readings once the plan starts.");
@@ -174,17 +181,23 @@ export function usePlanMarks(config: PlanConfig | null, today: number | null, en
       try {
         if (on.length) await create.mutateAsync(entriesFor(on, toIso(today)));
         if (!off.length) return true;
-        const { gone, rest, early } = unmarkChapters(
+        const { gone, rest, early, waiting } = unmarkChapters(
           qc.getQueryData<LogEntry[]>(["log-entries"]) ?? [],
           off,
           toIso(since),
           toIso(config.start)
         );
+        if (waiting) {
+          wait();
+          return false;
+        }
         if (gone.length) {
           // Saved first, so a lost connection can't lose reading.
           if (rest.length) await api("/api/log-entries/bulk", { method: "POST", body: JSON.stringify({ entries: rest }) });
-          await Promise.all(gone.map((id) => api(`/api/log-entries/${id}`, { method: "DELETE" })));
+          const deleted = await Promise.allSettled(gone.map((id) => api(`/api/log-entries/${id}`, { method: "DELETE" })));
+          // Fetched again first, so another try sees what's already saved.
           await qc.invalidateQueries({ queryKey: ["log-entries"] });
+          if (deleted.some((d) => d.status === "rejected")) throw new Error("Some of that didn't save. Try again.");
         }
         if (early) {
           toast.message("Some of this was logged before you joined the plan", {

@@ -42,12 +42,15 @@ export function DayChapters({
   read,
   chapterUrl,
   onToggleChapter,
+  holds,
 }: {
   day: PlanDay;
   read: ReadonlySet<number>;
   chapterUrl: (x: number) => string;
   /** Returns false when the chapter can't be marked. */
   onToggleChapter: (x: number) => boolean;
+  /** Holding a chapter marks it too. */
+  holds?: boolean;
 }) {
   const books = new Map<number, number[]>();
   for (const x of new Set([...day.ch, ...day.extra])) {
@@ -67,6 +70,7 @@ export function DayChapters({
                 url={chapterUrl(x)}
                 label={runText({ a: x, z: x })}
                 read={read.has(x)}
+                holds={holds}
                 onToggle={() => onToggleChapter(x)}
               >
                 {CHAPTERS[x].c}

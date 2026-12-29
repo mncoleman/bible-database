@@ -42,17 +42,25 @@ const smallButton =
 export function TeoHome() {
   const r = useReading();
   const { data: settings } = useUserSettings();
-  const { data: entries } = useLogEntries();
-  const { data: social, isPending: socialPending } = useSocial();
+  const { data: entries, isError, refetch } = useLogEntries();
+  const { data: social, isLoading: socialLoading } = useSocial();
   const router = useRouter();
   const { join, busy: joining } = useJoinChallenge();
   const dashboard = parseDashboard(settings?.dashboard);
 
-  if (r.loading || r.today === null || !entries || socialPending) {
+  if (isError && !entries) {
+    return (
+      <Surface className="mx-auto mt-3 w-full max-w-xl space-y-4 p-6 text-center">
+        <p>This page didn&apos;t load.</p>
+        <BigButton onClick={() => void refetch()}>Try again</BigButton>
+      </Surface>
+    );
+  }
+  if (r.loading || r.today === null || !entries || socialLoading) {
     return (
       <div role="status" aria-label="Loading" className="mx-auto mt-3 w-full max-w-xl lg:mt-4">
         <div className="pr-[calc(8.52rem+15px)]">
-          <Greeting today={r.today} />
+          <Greeting beside today={r.today} />
         </div>
         <div className="h-96 animate-pulse rounded-xl bg-skeleton" />
       </div>
@@ -101,7 +109,7 @@ export function TeoHome() {
       cards[block[0]]
     );
     return first ? (
-      <TabbedSurface key={block[0]} beside={<Greeting today={today} />} tab={<LogReading today={today} />}>{inside}</TabbedSurface>
+      <TabbedSurface key={block[0]} beside={<Greeting beside today={today} />} tab={<LogReading today={today} />}>{inside}</TabbedSurface>
     ) : (
       <Surface key={block[0]} className="overflow-hidden">{inside}</Surface>
     );
@@ -111,7 +119,7 @@ export function TeoHome() {
     <div className="relative mx-auto mt-3 w-full max-w-xl space-y-6 lg:mt-4">
       <Arrange dashboard={dashboard} className="absolute top-0 right-0 z-10" />
       {lead < 0 && (
-        <TabbedSurface beside={<Greeting today={today} />} tab={<LogReading today={today} />} className="p-6">
+        <TabbedSurface beside={<Greeting beside today={today} />} tab={<LogReading today={today} />} className="p-6">
           <Link href="/plan" className={bigButton}>Reading plan</Link>
         </TabbedSurface>
       )}
@@ -194,7 +202,7 @@ function Reading({ r }: { r: R }) {
   if (!r.plan || r.over || r.waiting || !r.day) {
     return (
       <div className="space-y-5 p-6">
-        <h2 className="text-xl font-bold tracking-tight">{r.waiting ? `Your plan starts ${shortDate(r.plan!.start)}` : r.over ? "Plan finished" : "No plan"}</h2>
+        <h2 className="text-xl font-bold tracking-tight">{r.waiting ? `Your plan starts ${shortDate(r.plan!.start)}` : r.plan ? "Plan finished" : "No plan"}</h2>
         <Link href="/plan" className={bigButton}>{r.waiting ? "See your plan" : "Choose a plan"}</Link>
       </div>
     );
@@ -227,7 +235,7 @@ function Reading({ r }: { r: R }) {
           }}
         />
       ) : (
-        <DayChapters day={day} read={r.read} chapterUrl={url} onToggleChapter={r.toggleChapter} />
+        <DayChapters day={day} read={r.read} chapterUrl={url} onToggleChapter={r.toggleChapter} holds />
       )}
       <div className={cn("grid gap-2.5 empty:hidden", selecting && "hidden")}>
         {first !== undefined ? (

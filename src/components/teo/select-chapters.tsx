@@ -18,7 +18,9 @@ export function SelectChapters({
   busy: boolean;
   onDone: (on: number[], off: number[]) => void;
 }) {
-  const [picked, setPicked] = useState(() => new Set(chapters.filter((x) => read.has(x))));
+  /** As it was when they started, so only what they changed is saved. */
+  const [was] = useState(() => new Set(chapters.filter((x) => read.has(x))));
+  const [picked, setPicked] = useState<ReadonlySet<number>>(was);
   const box = useRef<HTMLDivElement>(null);
   /** The first box decides whether the stroke fills or clears. */
   const stroke = useRef<{ fill: boolean; x: number; y: number } | null>(null);
@@ -44,13 +46,13 @@ export function SelectChapters({
         ref={box}
         role="group"
         aria-label="Chapters"
-        className="touch-none space-y-3 select-none [-webkit-touch-callout:none]"
+        className="space-y-3 select-none [-webkit-touch-callout:none]"
         onPointerDown={(e) => {
           if (busy || e.button !== 0 || !e.isPrimary) return;
           const first = at(e.clientX, e.clientY);
-          // Starting between the boxes fills whatever it reaches.
-          stroke.current = { fill: first === null || !picked.has(first), x: e.clientX, y: e.clientY };
-          if (first !== null) paint([first], stroke.current.fill);
+          if (first === null) return;
+          stroke.current = { fill: !picked.has(first), x: e.clientX, y: e.clientY };
+          paint([first], stroke.current.fill);
           e.currentTarget.setPointerCapture(e.pointerId);
         }}
         onPointerMove={(e) => {
@@ -72,7 +74,8 @@ export function SelectChapters({
         {[...books].map(([b, list]) => (
           <div key={b} className="space-y-1.5">
             <p className="text-sm font-medium">{bookName(b)}</p>
-            <div className="flex flex-wrap gap-1.5">
+            {/* The page still scrolls from beside or between the rows. */}
+            <div className="flex w-fit touch-none flex-wrap gap-1.5">
               {list.map((x) => {
                 const on = picked.has(x);
                 return (
@@ -101,7 +104,7 @@ export function SelectChapters({
       </div>
       <BigButton
         disabled={busy}
-        onClick={() => onDone(chapters.filter((x) => picked.has(x) && !read.has(x)), chapters.filter((x) => !picked.has(x) && read.has(x)))}
+        onClick={() => onDone(chapters.filter((x) => picked.has(x) && !was.has(x) && !read.has(x)), chapters.filter((x) => !picked.has(x) && was.has(x) && read.has(x)))}
       >
         Done
       </BigButton>
