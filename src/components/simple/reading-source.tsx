@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { SlidersHorizontal } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
 import { Choice, List, Segmented, Sheet } from "@/components/simple/ui";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useMe } from "@/hooks/use-me";
 import { useEditReadingPreferences, useReadingPreferences, type ReadingPreferences } from "@/hooks/use-reading-preferences";
 import { bibleAppLabels, bibleVersionLabels, type BibleApp, type BibleVersion } from "@/lib/bible/bible-apps";
@@ -22,18 +23,46 @@ export const AppChoices = ({ prefs, busy, save }: { prefs: ReadingPreferences; b
   </List>
 );
 
-/** The ones that open in the app they chose. */
-export const TranslationChoices = ({ prefs, busy, save }: { prefs: ReadingPreferences; busy: boolean; save: Save }) => (
-  <List title="Translation">
-    {prefs.app === "BIBLETRACKER"
-      ? TRANSLATIONS.map((t) => (
-          <Choice key={t.id} on={prefs.translation === t.id} label={t.short} note={t.name} disabled={busy} onClick={() => save({ translation: t.id })} />
-        ))
-      : (Object.keys(bibleVersionLabels) as BibleVersion[]).map((v) => (
-          <Choice key={v} on={prefs.version === v} label={bibleVersionLabels[v]} disabled={busy} onClick={() => save({ version: v })} />
-        ))}
-  </List>
-);
+/** The ones that open in the app they chose, found by name or letters like "esv". */
+export function TranslationChoices({ prefs, busy, save }: { prefs: ReadingPreferences; busy: boolean; save: Save }) {
+  const [typed, setTyped] = useState("");
+  const all =
+    prefs.app === "BIBLETRACKER"
+      ? TRANSLATIONS.map((t) => ({ key: t.id, short: t.short, name: t.name, on: prefs.translation === t.id, pick: () => save({ translation: t.id }) }))
+      : (Object.keys(bibleVersionLabels) as BibleVersion[]).map((v) => ({ key: v, short: v, name: bibleVersionLabels[v], on: prefs.version === v, pick: () => save({ version: v }) }));
+  const words = typed.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = all.filter((t) => words.every((w) => `${t.short} ${t.name}`.toLowerCase().includes(w)));
+  return (
+    <section className="space-y-2.5">
+      <h2 className="text-lg font-semibold tracking-tight">Translation</h2>
+      <div className="relative">
+        <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="search"
+          aria-label="Search translations"
+          placeholder="Search translations"
+          autoComplete="off"
+          autoCorrect="off"
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          className="h-11 pl-10 text-base"
+        />
+      </div>
+      {/* Keeps its height, so the sheet doesn't jump while typing. */}
+      <div aria-live="polite" className="min-h-64">
+        {found.length ? (
+          <List>
+            {found.map((t) => (
+              <Choice key={t.key} on={t.on} label={t.short} note={t.name} disabled={busy} onClick={t.pick} />
+            ))}
+          </List>
+        ) : (
+          <p className="py-6 text-center text-muted-foreground">No translation matches that.</p>
+        )}
+      </div>
+    </section>
+  );
+}
 
 /** Which Bible chapters open in, changed without leaving the page. */
 export function ReadingSource({ name = false }: { /** Says the translation on the button. */ name?: boolean }) {
