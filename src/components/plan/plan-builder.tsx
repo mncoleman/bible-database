@@ -372,7 +372,7 @@ function Builder({
           onClick={() => setSettingsOpen(!settingsOpen)}
         >
           <SlidersHorizontal className="h-4 w-4" />
-          {settingsOpen ? "Hide options" : "Change plan"}
+          {settingsOpen ? "Hide options" : "Adjust Plan"}
         </Button>
       </div>
 
