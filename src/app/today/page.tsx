@@ -162,6 +162,9 @@ function Reading({ r, day }: { r: R; day: PlanDay }) {
                 {started && " left"}
               </p>
             )}
+            {r.chapters.length > 0 && (
+              <p className="mt-1 text-sm text-muted-foreground">Hold or swipe boxes to check off. Click to open.</p>
+            )}
           </div>
           <AnimatedBibleLogo className="-mt-1 -mr-1 h-14 w-14 shrink-0" />
         </div>
