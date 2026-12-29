@@ -42,6 +42,7 @@ export type Social = {
     findable: boolean;
     shareChapters: boolean;
     showTelegram: boolean;
+    /** Has a Telegram username to show. Many people have none. */
     hasTelegram: boolean;
   };
   friends: Person[];

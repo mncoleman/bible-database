@@ -36,19 +36,17 @@ export function SocialPage({
         ) : (
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">{group ? `Join ${group.name}` : "Read with other people"}</CardTitle>
+              <CardTitle className="text-base">Set up your profile</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-sm text-muted-foreground">
-                {group
-                  ? "Choose the name the group will see. "
-                  : "Add friends and join groups to see how each other's reading is going. "}
-                Friends and people in your groups can see {WHAT_THEY_SEE}. Nobody else can
+                {group && `You'll join ${group.name} when you save. `}
+                You do this once, for friends and groups. They can see {WHAT_THEY_SEE}. Nobody else can
                 {group ? "." : ", and nothing is shared until you add a friend or join a group."}
               </p>
               <ProfileForm
                 profile={data.profile}
-                submit={group ? "Join the group" : "Continue"}
+                submit={group ? "Save and join" : "Save profile"}
                 pending={busy}
                 onSaving={group ? () => setHeld(group) : undefined}
                 onSaved={

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useMe } from "@/hooks/use-me";
+import { useUserSettings } from "@/hooks/use-user-settings";
 import { api } from "@/lib/api";
 import { forgetKeptPlan, keepPlan, keptPlan, loadLocal, saveLocal } from "@/lib/plan/device";
 import { chaptersRead, countsFrom, entriesFor, localToday, planTitle, toHash, toIso, type PlanConfig } from "@/lib/plan/plan";
@@ -12,13 +13,17 @@ import { chaptersRead, countsFrom, entriesFor, localToday, planTitle, toHash, to
 const noop = () => () => {};
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-/** On the pages for getting an account: says the plan they chose is coming
- *  along. In a form it also goes with the request, because the email that
- *  answers it may be opened on another device. */
+/** Says the plan they chose is coming along. In the request form it also goes
+ *  with the request, because the email that answers it may be opened on another
+ *  device. When signing in it only shows for a plan they asked to save. */
 export function KeptPlanNote({ field = false }: { field?: boolean }) {
-  // A string, so it's the same value on every render.
-  const hash = useSyncExternalStore(noop, () => { const k = keptPlan(); return k ? toHash(k.cfg) : ""; }, () => "");
-  const title = useSyncExternalStore(noop, () => { const k = keptPlan(); return k ? planTitle(k.cfg) : ""; }, () => "");
+  const read = (show: (cfg: PlanConfig) => string) => () => {
+    const kept = keptPlan();
+    return kept && (field || kept.asked) ? show(kept.cfg) : "";
+  };
+  // Strings, so they're the same value on every render.
+  const hash = useSyncExternalStore(noop, read(toHash), () => "");
+  const title = useSyncExternalStore(noop, read(planTitle), () => "");
   if (!hash) return null;
   return (
     <>
@@ -30,51 +35,81 @@ export function KeptPlanNote({ field = false }: { field?: boolean }) {
   );
 }
 
-/** Saves the plan someone chose while signed out, once they're in. */
+async function save(cfg: PlanConfig) {
+  const settings = await api<{ goal_end_date?: string | null } | null>("/api/settings");
+  // Dates and a goal they set themselves stay.
+  await api("/api/plan", { method: "PUT", body: JSON.stringify({ config: cfg, setGoal: !settings?.goal_end_date }) });
+}
+
+/** Logs what was ticked off on this device before signing in. */
+async function bringProgress(cfg: PlanConfig) {
+  const local = loadLocal();
+  const done = local.plans[cfg.k]?.done ?? [];
+  if (done.length && localToday() >= cfg.start) {
+    const log = await api<Parameters<typeof chaptersRead>[0]>("/api/log-entries");
+    const read = chaptersRead(log, countsFrom(cfg));
+    const entries = entriesFor(done.filter((x) => !read.has(x)), toIso(localToday()));
+    if (entries.length) await api("/api/log-entries/bulk", { method: "POST", body: JSON.stringify({ entries }) });
+  }
+  delete local.plans[cfg.k];
+  saveLocal({ cur: null, plans: local.plans });
+}
+
+/** Once someone signs in, saves the plan they asked to save while signed out.
+ *  One that was only looked at is offered instead: on a shared device it may
+ *  be someone else's. */
 export function KeptPlanSync() {
   const { data: me } = useMe();
   const router = useRouter();
   const qc = useQueryClient();
+  const { data: settings } = useUserSettings();
+  const toured = settings?.guide_done === true;
   const tried = useRef(false);
 
   useEffect(() => {
-    if (!me || tried.current) return;
-    tried.current = true;
+    if (!me || settings === undefined || tried.current) return;
     const kept = keptPlan();
-    if (!kept) return;
+    // The first-time tour covers the page, so a question waits until it's done.
+    if (!kept || (!kept.asked && !toured)) return;
+    tried.current = true;
     // Taken first, so two open tabs can't both save it.
     forgetKeptPlan();
-    void (async () => {
-      const { config: current } = await api<{ config: PlanConfig | null }>("/api/plan");
-      if (current && !same(current, kept.cfg)) {
-        // Never replaced without asking: the plan page offers to switch.
-        if (kept.asked) router.push(`/plan#${toHash(kept.cfg)}`);
-        return;
-      }
-      if (!current) await api("/api/plan", { method: "PUT", body: JSON.stringify({ config: kept.cfg, setGoal: true }) });
-
-      // Bring along what was ticked off on this device.
-      const local = loadLocal();
-      const done = local.plans[kept.cfg.k]?.done ?? [];
-      if (done.length && localToday() >= kept.cfg.start) {
-        const log = await api<Parameters<typeof chaptersRead>[0]>("/api/log-entries");
-        const read = chaptersRead(log, countsFrom(kept.cfg));
-        const entries = entriesFor(done.filter((x) => !read.has(x)), toIso(localToday()));
-        if (entries.length) await api("/api/log-entries/bulk", { method: "POST", body: JSON.stringify({ entries }) });
-      }
-      delete local.plans[kept.cfg.k];
-      saveLocal({ cur: null, plans: local.plans });
-
+    const { cfg, asked } = kept;
+    const saved = () => {
       for (const key of ["reading-plan", "user-settings", "log-entries"]) void qc.invalidateQueries({ queryKey: [key] });
-      toast.success(`${planTitle(kept.cfg)} saved to your account`, {
+      toast.success(`${planTitle(cfg)} saved to your account`, {
         duration: 8000,
         action: { label: "See the plan", onClick: () => router.push("/plan") },
       });
-    })().catch(() => {
-      keepPlan(kept.cfg, kept.asked);
+    };
+    const failed = () => {
+      keepPlan(cfg, asked);
       toast.error("The plan you chose couldn't be saved yet. Reload the page to try again.", { duration: 8000 });
-    });
-  }, [me, router, qc]);
+    };
+    void (async () => {
+      const { config: current } = await api<{ config: PlanConfig | null }>("/api/plan");
+      if (current) {
+        // Never replaced without asking: the plan page offers to switch.
+        if (!asked) return;
+        if (same(current, cfg)) await bringProgress(cfg);
+        else if (toured) router.push(`/plan#${toHash(cfg)}`);
+        else {
+          // The tour is on, so after that.
+          keepPlan(cfg, asked);
+          tried.current = false;
+        }
+      } else if (asked) {
+        await save(cfg);
+        await bringProgress(cfg);
+        saved();
+      } else {
+        toast(`Save the ${planTitle(cfg)} you were looking at?`, {
+          duration: 20000,
+          action: { label: "Save it", onClick: () => void save(cfg).then(saved).catch(failed) },
+        });
+      }
+    })().catch(failed);
+  }, [me, settings, toured, router, qc]);
 
   return null;
 }

@@ -28,7 +28,7 @@ export default async function FeedbackPage() {
     has_account: boolean;
   }>(
     `select f.id, f.kind, f.message, f.page, f.created_at, f.reply, f.replied_at,
-            coalesce(s.display_name, u.name, u.email, f.sender_name) as name, u.id is not null as has_account
+            coalesce(s.display_name, u.name, u.email, f.sender_name || ' (not signed in)') as name, u.id is not null as has_account
      from feedback f
      left join users u on u.id = f.user_id
      left join user_settings s on s.user_id = f.user_id

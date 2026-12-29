@@ -1,11 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { UserMinus } from "lucide-react";
 import { ConfirmButton } from "@/components/social/confirm-button";
 import { LinkBox } from "@/components/social/link-box";
 import { PersonRow } from "@/components/social/person-row";
-import { ProfileForm } from "@/components/social/profile-form";
 import { SocialPage, WHAT_THEY_SEE } from "@/components/social/social-page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -127,21 +127,28 @@ function Connected({ data }: { data: Social }) {
           <p className="text-sm text-muted-foreground">
             Friends and people in your groups can see {WHAT_THEY_SEE}. They never see your email, or your Telegram username unless you choose to show it.
           </p>
-          <ProfileForm profile={data.profile} submit="Save" onSaved={() => toast.success("Saved")} />
-          <ConfirmButton
-            className="relative z-10"
-            title="Cancel your invite links?"
-            text="Any friend invite links you've sent that haven't been used will stop working."
-            confirm="Cancel links"
-            onConfirm={async () => {
-              if (await run("cancel-links")) {
-                setLink("");
-                toast.success("Your unused links no longer work");
-              }
-            }}
-          >
-            Cancel unused invite links
-          </ConfirmButton>
+          <p className="text-sm">
+            You appear as <span className="font-medium">{data.profile.name}</span>
+            {data.profile.username && ` (@${data.profile.username})`}.
+          </p>
+          <div className="relative z-10 flex flex-wrap gap-2">
+            <Button asChild size="sm">
+              <Link href="/settings#profile">Edit profile</Link>
+            </Button>
+            <ConfirmButton
+              title="Cancel your invite links?"
+              text="Any friend invite links you've sent that haven't been used will stop working."
+              confirm="Cancel links"
+              onConfirm={async () => {
+                if (await run("cancel-links")) {
+                  setLink("");
+                  toast.success("Your unused links no longer work");
+                }
+              }}
+            >
+              Cancel unused invite links
+            </ConfirmButton>
+          </div>
         </CardContent>
       </Card>
     </>

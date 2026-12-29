@@ -34,6 +34,8 @@ export function saveLocal(v: Local) {
    button for it, rather than only choosing a plan. */
 const KEPT = "plan-to-save";
 const KEPT_DAYS = 60;
+/** After this, someone else may be signing in here, so it's only offered. */
+const ASKED_DAYS = 1;
 export type Kept = { cfg: PlanConfig; asked: boolean };
 
 export function keepPlan(cfg: PlanConfig, asked: boolean) {
@@ -47,7 +49,7 @@ export function keptPlan(): Kept | null {
     const raw = JSON.parse(localStorage.getItem(KEPT) ?? "null");
     if (!raw || !(Date.now() - raw.at < KEPT_DAYS * 864e5)) return null;
     const cfg = parseConfig(raw.cfg);
-    return cfg && { cfg, asked: raw.asked === true };
+    return cfg && { cfg, asked: raw.asked === true && Date.now() - raw.at < ASKED_DAYS * 864e5 };
   } catch {
     return null;
   }

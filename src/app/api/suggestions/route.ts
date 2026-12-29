@@ -17,16 +17,20 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Describe the resource first." }, { status: 400 });
   }
   const user = await getSessionUser();
-  const { rows } = await db.query<{ id: string }>(
+  // A typed name could be anyone's, so an account's own comes first.
+  const { rows } = await db.query<{ id: string; account: string | null }>(
     `insert into feedback (user_id, sender_name, kind, message, page)
-     values ((select id from users where id = $1), $2, 'resource', $3, '/resources') returning id`,
+     values ((select id from users where id = $1), $2, 'resource', $3, '/resources')
+     returning id, (select coalesce(s.display_name, u.name, u.email) from users u
+                    left join user_settings s on s.user_id = u.id where u.id = $1) as account`,
     [user?.id ?? null, name || null, text]
   );
+  const from = rows[0].account ?? (name && `${name} (not signed in)`);
   // It's saved, so a problem at Telegram doesn't lose it.
   after(async () => {
     try {
       await notifyAdmin(
-        `<b>Resource suggestion</b>${name ? ` from ${escapeHtml(name)}` : ""}\n\n${escapeHtml(text)}`,
+        `<b>Resource suggestion</b>${from ? ` from ${escapeHtml(from)}` : ""}\n\n${escapeHtml(text)}`,
         [[{ text: "Open", url: `${siteOrigin()}/settings/feedback#${rows[0].id}` }]]
       );
     } catch (e) {

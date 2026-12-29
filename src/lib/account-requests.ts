@@ -65,8 +65,8 @@ export async function decideRequest(id: string, approve: boolean): Promise<Decis
         "insert into user_settings (user_id) values ($1) on conflict do nothing",
         [userId]
       );
-      const plan = made[0] && request.plan ? fromHash(request.plan) : null;
-      if (plan && buildPlan(plan).days.length) await savePlan(client, userId, plan, true);
+      const plan = made[0] ? planFrom(request.plan) : null;
+      if (plan) await savePlan(client, userId, plan, true);
     }
     const { rows: updated } = await client.query<AccountRequest>(
       "update account_requests set status = $2, decided_at = now() where id = $1 returning *",
@@ -90,6 +90,16 @@ export async function decideRequest(id: string, approve: boolean): Promise<Decis
     }
   }
   return { ok: true, request, emailError };
+}
+
+/** Anyone can send this, so a bad one is left out rather than blocking approval. */
+function planFrom(text: string | null) {
+  try {
+    const plan = text ? fromHash(text) : null;
+    return plan && buildPlan(plan).days.length ? plan : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function emailApproval(userId: string, email: string, name: string) {

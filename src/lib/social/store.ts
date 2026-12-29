@@ -146,7 +146,7 @@ export async function getSocial(me: string): Promise<Social | null> {
   }>(
     `select case when not exists (select 1 from telegram_identities t
                 where t.user_id = u.id and t.telegram_username = u.name) then u.name end as account_name, s.display_name, s.username, s.findable, s.share_chapters, s.show_telegram,
-            exists (select 1 from telegram_identities t where t.user_id = u.id) as has_telegram
+            exists (select 1 from telegram_identities t where t.user_id = u.id and t.telegram_username is not null) as has_telegram
      from users u left join user_settings s on s.user_id = u.id where u.id = $1`,
     [me]
   );
@@ -313,9 +313,9 @@ export async function saveProfile(me: string, v: { name: unknown; username: unkn
   if (name.length < 2) throw new SocialError("Enter the name you want others to see, not an email address.");
   const username = typeof v.username === "string" ? v.username.trim().replace(/^@/, "").toLowerCase() : "";
   if (username && !USERNAME.test(username)) throw new SocialError(`That username won't work. ${USERNAME_RULE}`);
-  if (v.showTelegram === true && !(await refreshTelegramUsername(me))) {
-    throw new SocialError("Your Telegram account has no username to show. Choose one in Telegram, then try again.");
-  }
+  // Many people have no Telegram username. That must never stop them from
+  // saving a profile or joining a group.
+  const showTelegram = v.showTelegram === true && !!(await refreshTelegramUsername(me));
   try {
     await db.query(
       // Left blank, they keep the one they have.
@@ -324,7 +324,7 @@ export async function saveProfile(me: string, v: { name: unknown; username: unkn
          display_name = excluded.display_name, findable = excluded.findable, share_chapters = excluded.share_chapters,
          show_telegram = excluded.show_telegram,
          username = case when $6 then excluded.username else coalesce(user_settings.username, excluded.username) end`,
-      [me, name, v.findable === true, v.shareChapters === true, username || (await freeUsername(usernameFrom(name))), !!username, v.showTelegram === true]
+      [me, name, v.findable === true, v.shareChapters === true, username || (await freeUsername(usernameFrom(name))), !!username, showTelegram]
     );
   } catch (e) {
     if ((e as { constraint?: string }).constraint === "user_settings_username_idx") {

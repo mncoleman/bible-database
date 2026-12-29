@@ -62,7 +62,7 @@ export function ProfileForm({
         />
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="social-username">Username</Label>
+        <Label htmlFor="social-username">Bible Tracker username</Label>
         <div className="relative">
           <span aria-hidden className="absolute inset-y-0 left-3 flex items-center text-muted-foreground">
             @
@@ -111,7 +111,8 @@ export function ProfileForm({
           )}
         </p>
         <p id="social-username-help" className="text-xs text-muted-foreground">
-          Only you can have this one, so people with the same name can be told apart. {USERNAME_RULE}
+          This isn&apos;t your Telegram username, and you don&apos;t need one of those. It tells people with the same
+          name apart. {USERNAME_RULE}
         </p>
       </div>
       <div className="space-y-1">
