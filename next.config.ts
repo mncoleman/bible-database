@@ -9,6 +9,8 @@ const withSerwist = withSerwistInit({
   // files) and scripts only very old browsers load.
   exclude: [/\.map$/, /^manifest.*\.js$/, /chunks\/(framework|main|polyfills)-/],
   maximumFileSizeToCacheInBytes: 300_000,
+  // Everything in public but the pictures for the admin's Versions page.
+  globPublicPatterns: ["*", "resources/**/*"],
   disable: process.env.NODE_ENV === "development",
 });
 
