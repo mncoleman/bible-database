@@ -271,7 +271,7 @@ Caddy serves `_next/static/*` with `Cache-Control: public, max-age=31536000, imm
 ## Style Guidelines
 
 - Labels name the thing or the action ("Customize order"), never the user talking about themselves ("How I read it", "My plan"). Sentences to the reader say "you". The app speaks as the platform, never as one person: no "I", "we" or Matthew's name.
-- Glass cards (`Surface`) on the fixed gradient (`BeamsBackground`), rounded rectangles instead of pills. Icons are outlines from `components/simple/icons.tsx`, each yellow, blue or green and nothing else; `IconMotion` plays their small movement.
+- Glass cards (`Surface`) on the fixed gradient (`BeamsBackground`), rounded rectangles instead of pills. The simple version's reading card on Today is the one in color: `night` on `TabbedSurface`, which also recolors what stands on it. Icons are outlines from `components/simple/icons.tsx`, each yellow, blue or green and nothing else; `IconMotion` plays their small movement.
 - `text-muted-foreground` for secondary text, `text-primary` for emphasis.
 - Progress indicators: `<Progress>` for percentages, `<SegmentBar>` for read/unread.
 - Toast via `sonner` for success/error feedback.
