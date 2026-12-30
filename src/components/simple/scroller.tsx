@@ -7,9 +7,9 @@ import { cn } from "@/lib/utils";
 const ID = "scroller";
 
 /** Back to the top, wherever the page scrolls. */
-export function scrollToTop() {
-  document.getElementById(ID)?.scrollTo(0, 0);
-  window.scrollTo(0, 0);
+export function scrollToTop(behavior: ScrollBehavior = "auto") {
+  document.getElementById(ID)?.scrollTo({ top: 0, behavior });
+  window.scrollTo({ top: 0, behavior });
 }
 
 const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;

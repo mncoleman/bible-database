@@ -4,14 +4,14 @@ A personal Bible reading tracker built with Next.js, React, and Postgres. Track 
 
 ## Features
 
-- **Daily Tracking** — Log Bible reading passages with book/chapter/verse selects, see daily progress toward your verse goal
-- **Books Overview** — Visual segment bars for all 66 books showing read vs. unread portions
-- **Chapter Detail** — Drill into any book to see verse-level completion per chapter
-- **Checklist** — Expandable accordion view with color-coded chapter grid
-- **Progress Stats** — Overall completion percentage, verses read/remaining, estimated days to finish
-- **Calendar** — Month grid with daily reading indicators and date detail panel
-- **Metrics** — Recharts visualizations (daily, cumulative, weekly, monthly)
-- **Settings** — Configurable daily goal, preferred Bible version and app, custom colors
+- **Two versions** — A simple one for everyone, and Teo's version with more on the screen, switched in Settings ([guide](docs/versions.md))
+- **Today** — What to read, with one tap to open or check off a chapter, and a form to log anything else
+- **Reading plans** — Group plans or your own dates, order, reading days and books, with catch-up, sharing, and a calendar that stays in sync
+- **Bible** — All 66 books filling up as they're read, and a built-in reader
+- **Friends and groups** — See who has read today and how everyone is doing
+- **You** — Bible completion, streak and a month of reading, with charts and pace under Metrics
+- **Notifications** — On a device or through Telegram, with a daily reminder
+- **Settings** — Translation, Bible app, version, light or dark, import and export
 - **Open in Bible App** — Deep links to Bible Gateway, YouVersion, Blue Letter Bible, Olive Tree, Bible.com
 - **Authentication** — Email/password + Telegram OIDC; Telegram group members get in automatically, others request an account
 - **Admin** — User management page with invite link creation (bound to email or open one-time)
@@ -39,7 +39,7 @@ Internet (TCP+UDP 443)
             └─ bible-db (postgres:17-alpine, compose network only)
 ```
 
-Two containers total. The app's API route handlers and server actions query Postgres directly; sessions are a signed JWT cookie. No CORS, no cross-origin cookies, tight CSP.
+The app runs as two copies, so a release never interrupts anyone, plus the database. The app's API route handlers and server actions query Postgres directly; sessions are a signed JWT cookie. No CORS, no cross-origin cookies, tight CSP.
 
 ## Getting Started
 
@@ -114,11 +114,11 @@ src/
 ├── app/                          # Next.js App Router pages
 │   ├── today/                    # Daily reading dashboard
 │   ├── books/                    # Book overview + [bookIndex] detail
-│   ├── checklist/                # Chapter completion checklist
-│   ├── calendar/                 # Monthly calendar view
+│   ├── checklist/                # Redirects to /books
+│   ├── calendar/                 # Redirects to /metrics
 │   ├── progress/                 # Statistics and progress
-│   ├── metrics/                  # Recharts visualizations
-│   ├── settings/                 # User preferences
+│   ├── metrics/                  # You, with charts under charts/
+│   ├── settings/                 # Preferences, account and admin pages
 │   │   └── users/                # Admin: user management + invites
 │   ├── signup/[token]/           # Invite redemption
 │   ├── login/                    # Authentication
@@ -152,7 +152,7 @@ This allows efficient range queries and segment generation across all 31,102 ver
 
 ## Authentication
 
-**Email/password** + **Telegram OIDC**. Public signup is disabled — accounts can only be created through an invite link issued from the `/settings/users` admin page.
+**Email/password** + **Telegram OIDC**. There is no open signup: members of the challenge group on Telegram get an account by signing in, and everyone else needs an approved request or an invite link from `/settings/users`.
 
 Admin is hardcoded to `mncoleman003@gmail.com` (see `src/lib/admin.ts`). To change: edit that file.
 

@@ -6,16 +6,19 @@ import { Ellipsis } from "lucide-react";
 import { toast } from "sonner";
 import { PersonSheet } from "@/components/simple/person-sheet";
 import { PersonRow, byToday } from "@/components/simple/people";
-import { BigButton, List, Loading, Page, Sheet, Surface } from "@/components/simple/ui";
+import { BigButton, List, Loading, Page, Segmented, Sheet, Surface } from "@/components/simple/ui";
+import { PlanRounds } from "@/components/social/plan-rounds";
 import { ConfirmButton } from "@/components/social/confirm-button";
 import { LinkBox } from "@/components/social/link-box";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useGroup, useSocialAction } from "@/hooks/use-social";
 import { inviteUrl } from "@/lib/social/invite";
+import { CHALLENGE_PLANS } from "@/lib/plan/plan";
+import { cn } from "@/lib/utils";
 import type { GroupDetail } from "@/lib/social/types";
 
-const back = { href: "/groups", label: "Friends" };
+const back = { href: "/groups", label: "Groups" };
 
 export function GroupView({ id }: { id: string }) {
   const { data, error } = useGroup(id);
@@ -30,6 +33,11 @@ export function GroupView({ id }: { id: string }) {
 function Group({ group: g }: { group: GroupDetail }) {
   const [person, setPerson] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
+  const [view, setView] = useState<"people" | "status">("people");
+  const [plan, setPlan] = useState<string | null>(null);
+  // "yr-2027-1" is a round of the plan "yr".
+  const inPlan = (id: string) => g.people.filter((p) => p.groupPlan?.split("-")[0] === id);
+  const people = plan ? inPlan(plan) : g.people;
   return (
     <Page
       title={g.name}
@@ -39,17 +47,59 @@ function Group({ group: g }: { group: GroupDetail }) {
           type="button"
           aria-label="Group options"
           onClick={() => setManaging(true)}
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-card text-primary shadow-(--card-shadow) outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="flex h-11 w-11 items-center justify-center rounded-lg bg-(--glass-bg) text-primary shadow-(--card-shadow) outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <Ellipsis className="h-5 w-5" />
         </button>
       }
     >
-      <List title={`${g.readToday} of ${g.members} read today`}>
-        {byToday(g.people).map((p) => (
-          <PersonRow key={p.id} person={p} you={p.id === g.me} onOpen={() => setPerson(p.id)} />
-        ))}
-      </List>
+      {g.isChallenge && (
+        <Segmented
+          label="Show"
+          value={view}
+          options={[
+            { value: "people", label: "People" },
+            { value: "status", label: "Status" },
+          ]}
+          onChange={setView}
+        />
+      )}
+      {g.isChallenge && view === "status" ? (
+        <PlanRounds />
+      ) : (
+        <>
+          {g.isChallenge && (
+            <div role="group" aria-label="Plan" className="grid grid-cols-3 gap-2">
+              {[{ id: null, name: "Everyone", n: g.people.length }, ...CHALLENGE_PLANS.map((p) => ({ id: p.id, name: p.name, n: inPlan(p.id).length }))].map((o) => {
+                const on = plan === o.id;
+                return (
+                  <button
+                    key={o.id ?? "all"}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setPlan(o.id)}
+                    className={cn(
+                      "flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-1.5 text-sm font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                      on ? "bg-primary text-primary-foreground" : "bg-(--glass-bg) shadow-(--card-shadow) hover:bg-muted"
+                    )}
+                  >
+                    {o.name} <span className={cn("tabular-nums", !on && "text-muted-foreground")}>{o.n}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {people.length ? (
+            <List title={`${people.filter((p) => p.readToday).length} of ${people.length} read today`}>
+              {byToday(people).map((p) => (
+                <PersonRow key={p.id} person={p} you={p.id === g.me} onOpen={() => setPerson(p.id)} />
+              ))}
+            </List>
+          ) : (
+            <Surface className="p-6 text-muted-foreground">Nobody is on this plan yet.</Surface>
+          )}
+        </>
+      )}
       <PersonSheet
         person={g.people.find((p) => p.id === person) ?? null}
         link={person ? g.links[person] : undefined}
@@ -92,7 +142,7 @@ function Manage({ group: g, open, onClose }: { group: GroupDetail; open: boolean
           </div>
         </form>
       )}
-      <div className="space-y-2 [&>button]:h-12 [&>button]:w-full [&>button]:rounded-full [&>button]:text-base">
+      <div className="space-y-2 [&>button]:h-12 [&>button]:w-full [&>button]:rounded-lg [&>button]:text-base">
         {g.isOwner && (
           <ConfirmButton
             title="Replace the invite link?"

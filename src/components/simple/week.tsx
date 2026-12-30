@@ -63,7 +63,7 @@ export function Week({ r, today }: { r: ReturnType<typeof useReading>; today: nu
               <span className={cn("text-xs leading-none", d === today ? "font-semibold" : "text-muted-foreground")}>{WEEKDAYS[w].slice(0, 3)}</span>
               <span
                 className={cn(
-                  "flex h-9 w-9 items-center justify-center rounded-full text-sm tabular-nums transition-colors max-[359px]:h-7.5 max-[359px]:w-7.5",
+                  "flex h-9 w-9 items-center justify-center rounded-lg text-sm tabular-nums transition-colors max-[359px]:h-7.5 max-[359px]:w-7.5",
                   on ? "bg-success text-white" : "text-muted-foreground ring-[1.5px] ring-inset ring-foreground/20",
                   d === today && !on && "font-semibold text-foreground ring-2 ring-foreground"
                 )}

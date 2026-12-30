@@ -24,7 +24,7 @@ function outline({ w, h, top, left, r }: Shape) {
   ].join("");
 }
 
-/** A night blue card with a tab growing out of its top right corner. The two are
+/** A glass card with a tab growing out of its top right corner. The two are
  *  drawn as one shape: see-through pieces would show where they overlap. */
 export function TabbedSurface({ tab, beside, className, children }: { tab: React.ReactNode; /** Stands on the open edge next to the tab. */ beside?: React.ReactNode; className?: string; children: React.ReactNode }) {
   const id = useId();

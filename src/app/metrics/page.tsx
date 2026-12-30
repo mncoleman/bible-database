@@ -5,11 +5,12 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Icon } from "@/components/simple/icons";
 import { DaySheet } from "@/components/simple/day-sheet";
 import { List, Loading, Page, Row, Surface } from "@/components/simple/ui";
-import { Night } from "@/components/simple/night";
 import { useLogEntries } from "@/hooks/use-log-entries";
 import { useReading } from "@/hooks/use-reading";
+import { useReadingPreferences } from "@/hooks/use-reading-preferences";
+import { useTeo } from "@/hooks/use-teo";
 import { useNotices } from "@/hooks/use-social";
-import { CHAPTERS, MONTHS, WEEKDAYS, count, dateOf, dayNumber, planTitle, shortDate, toIso } from "@/lib/plan/plan";
+import { MONTHS, WEEKDAYS, count, dateOf, dayNumber, planTitle, shortDate, toIso } from "@/lib/plan/plan";
 import { cn } from "@/lib/utils";
 
 /** Days in a row up to today. Today only counts once something is logged. */
@@ -21,6 +22,9 @@ function streakOf(days: ReadonlySet<string>, today: number) {
 
 export default function YouPage() {
   const r = useReading();
+  const teo = useTeo();
+  // Metrics has its own place in the menu.
+  const tab = useReadingPreferences().app !== "BIBLETRACKER" && teo;
   const { data: entries } = useLogEntries();
   const { data: notices = [] } = useNotices();
   const reply = notices.find((n) => n.kind === "reply" && n.isNew);
@@ -28,30 +32,33 @@ export default function YouPage() {
   const [open, setOpen] = useState<number | null>(null);
 
   if (r.loading || r.today === null) return <Page title="You"><Loading /></Page>;
-  const percent = (r.read.size / CHAPTERS.length) * 100;
+  // Of the running plan's own chapters.
+  const all = (r.running && r.built?.all) || [];
+  const percent = all.length ? (all.filter((x) => r.progress.has(x)).length / all.length) * 100 : 0;
+  const [when, name] = r.waiting ? [shortDate(r.plan!.start), "Plan starts"] : r.running ? [shortDate(r.plan!.end), "Plan ends"] : ["None", "Plan"];
   const streak = streakOf(days, r.today);
 
   return (
     <Page title="You">
-      <Night className="flex items-center gap-6 p-6">
-        <BigRing percent={percent} />
+      <Surface className="flex items-center gap-6 p-6">
+        <BigRing percent={percent} of={r.running && r.plan!.books.length < 66 ? "your plan" : "the Bible"} />
         <dl className="min-w-0 space-y-4">
           <div className="flex flex-col-reverse">
-            <dt className="text-sm text-white/75">Streak</dt>
+            <dt className="text-sm text-muted-foreground">Streak</dt>
             <dd className="whitespace-nowrap text-2xl font-bold tabular-nums">{count(streak, "day")}</dd>
           </div>
           <div className="flex flex-col-reverse">
-            <dt className="text-sm text-white/75">{r.plan ? "Plan ends" : "Chapters read"}</dt>
-            <dd className="whitespace-nowrap text-2xl font-bold tabular-nums">{r.plan ? shortDate(r.plan.end) : r.read.size.toLocaleString()}</dd>
+            <dt className="text-sm text-muted-foreground">{name}</dt>
+            <dd className="whitespace-nowrap text-2xl font-bold tabular-nums">{when}</dd>
           </div>
         </dl>
-      </Night>
+      </Surface>
 
       <Month today={r.today} days={days} onOpen={setOpen} />
 
       <List>
-        <Row lead={<Icon name="plan" />} label="Reading plan" value={r.plan ? planTitle(r.plan).replace(/ \(.*/, "") : "None"} href="/plan" />
-        <Row lead={<Icon name="chart" />} label="Metrics" href="/metrics/charts" />
+        <Row lead={<Icon name="plan" />} label="Reading plan" value={r.plan && !r.over ? planTitle(r.plan).replace(/ \(.*/, "") : "None"} href="/plan" />
+        {!tab && <Row lead={<Icon name="chart" />} label="Metrics" href="/metrics/charts" />}
         <Row lead={<Icon name="settings" />} label="Settings" href="/settings" />
         {reply && <Row lead={<Icon name="reply" />} label="Your feedback has a reply" href={`/settings/feedback#${reply.name}`} />}
       </List>
@@ -61,20 +68,20 @@ export default function YouPage() {
   );
 }
 
-/** How much of the whole Bible they've read. */
-function BigRing({ percent }: { percent: number }) {
+/** How far they are in the running plan. */
+function BigRing({ percent, of }: { percent: number; of: string }) {
   const around = 2 * Math.PI * 52;
   return (
-    <div className="relative h-36 w-36 shrink-0" role="img" aria-label={`${Math.floor(percent)}% of the Bible read`}>
+    <div className="relative h-36 w-36 shrink-0" role="img" aria-label={`${Math.floor(percent)}% of ${of} read`}>
       <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
-        <circle cx="60" cy="60" r="52" fill="none" strokeWidth="10" stroke="white" strokeOpacity=".16" />
+        <circle cx="60" cy="60" r="52" fill="none" strokeWidth="10" className="stroke-foreground/10" />
         {percent > 0 && (
-          <circle cx="60" cy="60" r="52" fill="none" strokeWidth="10" strokeLinecap="round" stroke="#fdfbf6" strokeDasharray={`${(Math.max(percent, 1) / 100) * around} ${around}`} />
+          <circle cx="60" cy="60" r="52" fill="none" strokeWidth="10" strokeLinecap="round" className="stroke-primary" strokeDasharray={`${(Math.max(percent, 1) / 100) * around} ${around}`} />
         )}
       </svg>
       <span className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-3xl leading-none font-bold tabular-nums">{percent > 0 && percent < 1 ? "<1" : Math.floor(percent)}%</span>
-        <span className="mt-1.5 text-xs text-white/75">of the Bible</span>
+        <span className="mt-1.5 text-xs text-muted-foreground">of {of}</span>
       </span>
     </div>
   );
@@ -86,7 +93,7 @@ function Month({ today, days, onOpen }: { today: number; days: ReadonlySet<strin
   const first = dayNumber(now.y, now.m - back, 1);
   const { y, m, w } = dateOf(first);
   const length = dayNumber(y, m + 1, 1) - first;
-  const arrow = "flex h-11 w-11 items-center justify-center rounded-full text-primary outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-25";
+  const arrow = "flex h-11 w-11 items-center justify-center rounded-lg text-primary outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-25";
   return (
     <Surface className="px-4 pt-4 pb-5">
       <div className="mb-2 flex items-center justify-between">
@@ -110,7 +117,7 @@ function Month({ today, days, onOpen }: { today: number; days: ReadonlySet<strin
               onClick={() => onOpen(d)}
               aria-label={`${shortDate(d)}${on ? ", read" : ""}`}
               className={cn(
-                "flex h-9 w-9 items-center justify-center rounded-full text-sm tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:text-muted-foreground/50",
+                "flex h-9 w-9 items-center justify-center rounded-lg text-sm tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:text-muted-foreground/50",
                 on ? "bg-primary font-semibold text-primary-foreground" : "enabled:hover:bg-muted",
                 d === today && !on && "ring-2 ring-inset ring-primary font-semibold"
               )}

@@ -43,7 +43,7 @@ export default function RequestAccountPage() {
           <Label htmlFor="message">
             Message <span className="font-normal text-muted-foreground">(optional)</span>
           </Label>
-          <Textarea id="message" name="message" maxLength={1000} className="rounded-xl bg-card px-4 py-3 text-base" />
+          <Textarea id="message" name="message" maxLength={1000} className="rounded-xl bg-(--glass-bg) px-4 py-3 text-base" />
         </div>
       </PublicForm>
       <p className="text-center text-sm text-muted-foreground">Someone approves each request, then you get an email.</p>

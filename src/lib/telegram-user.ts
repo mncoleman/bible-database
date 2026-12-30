@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { wants, type NotifyKind, type NotifyPrefs } from "@/lib/notify-prefs";
 import { push } from "@/lib/push";
 import { siteOrigin } from "@/lib/site";
 import { announce } from "@/lib/live";
@@ -9,22 +10,34 @@ import { botCall, escapeHtml } from "@/lib/telegram-bot";
 const cantWrite = (e: unknown) =>
   e instanceof Error && /can't initiate|chat not found|blocked by the user|user is deactivated|PEER_ID_INVALID/i.test(e.message);
 
-const send = (chat: string, text: string, button?: { text: string; path: string }) =>
+/** `inApp` opens the page inside Telegram and signs them in there. A plain link
+ *  would open a browser that may not know them. */
+type Button = { text: string; path: string; inApp?: boolean };
+
+const send = (chat: string, text: string, button?: Button) =>
   botCall("sendMessage", {
     chat_id: chat,
     text,
     parse_mode: "HTML",
     link_preview_options: { is_disabled: true },
-    ...(button && { reply_markup: { inline_keyboard: [[{ text: button.text, url: `${siteOrigin()}${button.path}` }]] } }),
+    ...(button && { reply_markup: { inline_keyboard: [[{ text: button.text, ...(button.inApp ? { web_app: { url: `${siteOrigin()}${button.path}` } } : { url: `${siteOrigin()}${button.path}` }) }]] } }),
   });
 
+/** What they chose to get. Read this way so it also works before the column is added. */
+export const notifyPrefs = async (userId: string) =>
+  (await db.query<{ prefs: NotifyPrefs | null }>("select to_jsonb(s) -> 'notify_prefs' as prefs from user_settings s where user_id = $1", [userId])).rows[0]?.prefs ?? null;
+
 /** Sends a notification: to the app if it's open, and to Telegram and their
- *  devices where they turned that on. Runs in the background and never fails the thing that caused it.
+ *  devices where they turned that on, if they want that kind there. Runs in the background and never fails the thing that caused it.
  *  `text` is plain, not HTML. */
-export function tell(userId: string, text: string, button: { text: string; path: string }) {
+export function tell(userId: string, kind: NotifyKind, text: string, button: { text: string; path: string }) {
   announce(userId);
-  void push(userId, text, button.path).catch((e) => console.error("[push]", e instanceof Error ? e.message : e));
-  void message(userId, text, button).catch((e) => console.error("[telegram notify]", e instanceof Error ? e.message : e));
+  void notifyPrefs(userId)
+    .then((prefs) => {
+      if (wants(prefs, "app", kind)) void push(userId, text, button.path).catch((e) => console.error("[push]", e instanceof Error ? e.message : e));
+      if (wants(prefs, "telegram", kind)) void message(userId, text, button).catch((e) => console.error("[telegram notify]", e instanceof Error ? e.message : e));
+    })
+    .catch((e) => console.error("[notify]", e instanceof Error ? e.message : e));
 }
 
 /** Writes to them through Bible Bot, if they turned that on. */
@@ -55,7 +68,7 @@ export async function turnOnNotifications(userId: string): Promise<{ on: boolean
   );
   if (!rows[0]?.chat) return { on: false };
   try {
-    await send(rows[0].chat, "Bible Tracker notifications are on. Send /stop to turn them off.");
+    await send(rows[0].chat, "Notifications have started. Tap Continue to go back to Bible Tracker.\n\nSend /stop to turn them off.", { text: "Continue", path: "/today", inApp: true });
   } catch (e) {
     if (!cantWrite(e)) throw e;
     botName ??= (await botCall<{ username: string }>("getMe", {})).username;

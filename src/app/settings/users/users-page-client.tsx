@@ -24,6 +24,7 @@ import {
   resendWelcome,
   revokeInvite,
   sendPasswordReset,
+  setAdmin,
   signOutUser,
   unlinkUserTelegram,
   updateAccount,
@@ -43,6 +44,7 @@ const EXPIRY = { "1": "1 day", "7": "7 days", "30": "30 days", "0": "Never" };
 const when = (at: string) => format(new Date(at), "MMM d, yyyy, h:mm a");
 const nameOf = (u: AdminUser) =>
   u.name || u.display_name || u.email || (u.telegram_username ? `@${u.telegram_username}` : "Telegram account");
+const roleOf = (u: AdminUser) => (u.isOwner ? "Owner" : u.isAdmin ? "Admin" : null);
 const contactOf = (u: AdminUser) =>
   u.email ?? (u.telegram_username ? `@${u.telegram_username} on Telegram` : "Signs in with Telegram");
 
@@ -72,10 +74,12 @@ export function UsersPageClient({
   users,
   invites,
   requests,
+  iAmOwner,
 }: {
   users: AdminUser[];
   invites: Invite[];
   requests: AccountRequest[];
+  iAmOwner: boolean;
 }) {
   const router = useRouter();
   const [busy, start] = useTransition();
@@ -99,7 +103,7 @@ export function UsersPageClient({
       .filter((u) =>
         [u.name, u.display_name, u.username, u.email, u.telegram_username].some((v) => v?.toLowerCase().includes(words))
       )
-      .map((u) => ({ id: u.id, title: nameOf(u), text: contactOf(u), badge: u.isAdmin ? "Admin" : u.last_sign_in_at ? null : "Not signed in yet" })),
+      .map((u) => ({ id: u.id, title: nameOf(u), text: contactOf(u), badge: roleOf(u) ?? (u.last_sign_in_at ? null : "Not signed in yet") })),
     requests: requests.map((r) => ({ id: r.id, title: r.name, text: r.email, badge: null })),
     invites: invites.map((i) => ({
       id: i.id,
@@ -211,6 +215,7 @@ export function UsersPageClient({
             <UserDetails
               key={`${shown.user.id}-${shown.user.name}-${shown.user.email}`}
               u={shown.user}
+              iAmOwner={iAmOwner}
               busy={busy}
               act={act}
               close={close}
@@ -272,13 +277,15 @@ function Control({ title, text, children }: { title: string; text: string; child
   );
 }
 
-function UserDetails({ u, busy, act, close }: { u: AdminUser; busy: boolean; act: Act; close: () => void }) {
+function UserDetails({ u, iAmOwner, busy, act, close }: { u: AdminUser; iAmOwner: boolean; busy: boolean; act: Act; close: () => void }) {
   const [name, setName] = useState(u.name ?? "");
   const [email, setEmail] = useState(u.email ?? "");
+  // The server refuses these too.
+  const locked = u.isAdmin && !iAmOwner;
   const changed = name.trim() !== (u.name ?? "") || email.trim() !== (u.email ?? "");
   const waysIn = [u.has_password && "Password", u.email && "Email link", u.has_telegram && "Telegram"].filter(Boolean);
   return (
-    <Details title={nameOf(u)} text={contactOf(u)} badge={u.isAdmin ? "Admin" : null}>
+    <Details title={nameOf(u)} text={contactOf(u)} badge={roleOf(u)}>
       <Facts
         facts={[
           ["Joined", when(u.created_at)],
@@ -292,98 +299,124 @@ function UserDetails({ u, busy, act, close }: { u: AdminUser; busy: boolean; act
         ]}
       />
 
-      <form
-        className="space-y-4 border-t border-foreground/10 pt-6"
-        onSubmit={(e) => {
-          e.preventDefault();
-          act(() => updateAccount(u.id, { name, email }));
-        }}
-      >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="grid gap-2">
-            <Label htmlFor="user-name">Name</Label>
-            <Input id="user-name" value={name} maxLength={80} autoComplete="off" onChange={(e) => setName(e.target.value)} />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="user-email">Email</Label>
-            <Input
-              id="user-email"
-              type="email"
-              value={email}
-              maxLength={254}
-              autoComplete="off"
-              disabled={u.isAdmin}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-        </div>
-        {email.trim() !== (u.email ?? "") && (
-          <p className="text-sm text-muted-foreground">Changing the email signs them out everywhere.</p>
-        )}
-        <Button type="submit" disabled={busy || !changed}>Save</Button>
-      </form>
+      {locked ? (
+        <p className="border-t border-foreground/10 pt-6 text-sm text-muted-foreground">Only the owner can change an admin&apos;s account.</p>
+      ) : (
+        <>
+          <form
+            className="space-y-4 border-t border-foreground/10 pt-6"
+            onSubmit={(e) => {
+              e.preventDefault();
+              act(() => updateAccount(u.id, { name, email }));
+            }}
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-2">
+                <Label htmlFor="user-name">Name</Label>
+                <Input id="user-name" value={name} maxLength={80} autoComplete="off" onChange={(e) => setName(e.target.value)} />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="user-email">Email</Label>
+                <Input
+                  id="user-email"
+                  type="email"
+                  value={email}
+                  maxLength={254}
+                  autoComplete="off"
+                  disabled={u.isOwner}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+            </div>
+            {email.trim() !== (u.email ?? "") && (
+              <p className="text-sm text-muted-foreground">Changing the email signs them out everywhere.</p>
+            )}
+            <Button type="submit" disabled={busy || !changed}>Save</Button>
+          </form>
 
-      <div className="divide-y divide-foreground/10 border-t border-foreground/10">
-        {!u.last_sign_in_at && u.email && (
-          <Control title="Welcome email" text="Sends the account email again, with a sign-in link that works for 7 days.">
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => act(() => resendWelcome(u.id))}>
-              Send again
-            </Button>
-          </Control>
-        )}
-        <Control
-          title="Password reset"
-          text={
-            u.email
-              ? "Emails a link to sign in and set a new password. It works for 24 hours."
-              : "This account has no email address. Add one to send a link."
-          }
-        >
-          <Button variant="outline" size="sm" disabled={busy || !u.email} onClick={() => act(() => sendPasswordReset(u.id))}>
-            Send email
-          </Button>
-        </Control>
-        {!u.isAdmin && (
-          <>
-            <Control title="Sign out" text="Ends every session, on all of their devices.">
-              <ConfirmButton
-                disabled={busy}
-                title={`Sign ${nameOf(u)} out?`}
-                text="They need to sign in again on every device. Nothing they logged is lost."
-                confirm="Sign out"
-                onConfirm={() => act(() => signOutUser(u.id))}
-              >
-                Sign out
-              </ConfirmButton>
-            </Control>
-            {u.has_telegram && u.email && (
-              <Control title="Telegram" text="Removes the link, for when the wrong Telegram account is connected.">
-                <ConfirmButton
-                  disabled={busy}
-                  title={`Unlink Telegram from ${nameOf(u)}?`}
-                  text="They can still sign in by email, and link Telegram again in Settings. Signing in with Telegram before that would create a second account."
-                  confirm="Unlink"
-                  onConfirm={() => act(() => unlinkUserTelegram(u.id))}
-                >
-                  Unlink
-                </ConfirmButton>
+          <div className="divide-y divide-foreground/10 border-t border-foreground/10">
+            {!u.last_sign_in_at && u.email && (
+              <Control title="Welcome email" text="Sends the account email again, with a sign-in link that works for 7 days.">
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => act(() => resendWelcome(u.id))}>
+                  Send again
+                </Button>
               </Control>
             )}
-            <Control title="Delete account" text="Deletes the account and everything they logged, for good.">
-              <ConfirmButton
-                variant="destructive"
-                disabled={busy}
-                title={`Delete ${nameOf(u)}?`}
-                text="Their account and everything they logged are deleted for good."
-                confirm="Delete"
-                onConfirm={() => act(() => deleteUser(u.id), close)}
-              >
-                Delete
-              </ConfirmButton>
+            <Control
+              title="Password reset"
+              text={
+                u.email
+                  ? "Emails a link to sign in and set a new password. It works for 24 hours."
+                  : "This account has no email address. Add one to send a link."
+              }
+            >
+              <Button variant="outline" size="sm" disabled={busy || !u.email} onClick={() => act(() => sendPasswordReset(u.id))}>
+                Send email
+              </Button>
             </Control>
-          </>
-        )}
-      </div>
+            {!u.isOwner && (
+              <>
+                {iAmOwner && (
+                  <Control
+                    title="Admin"
+                    text={u.isAdmin ? "Can use every admin page. Only you can change this." : "Gives them every admin page: users, requests, invites, feedback, plans and workflows."}
+                  >
+                    <ConfirmButton
+                      disabled={busy}
+                      title={u.isAdmin ? `Remove ${nameOf(u)} as an admin?` : `Make ${nameOf(u)} an admin?`}
+                      text={
+                        u.isAdmin
+                          ? "They lose the admin pages right away. Their own account and reading stay as they are."
+                          : "They can see everyone's email and feedback, change or delete accounts, and change what's posted to the group. They can't change your account, another admin's, or who is an admin."
+                      }
+                      confirm={u.isAdmin ? "Remove" : "Make admin"}
+                      onConfirm={() => act(() => setAdmin(u.id, !u.isAdmin))}
+                    >
+                      {u.isAdmin ? "Remove admin" : "Make admin"}
+                    </ConfirmButton>
+                  </Control>
+                )}
+                <Control title="Sign out" text="Ends every session, on all of their devices.">
+                  <ConfirmButton
+                    disabled={busy}
+                    title={`Sign ${nameOf(u)} out?`}
+                    text="They need to sign in again on every device. Nothing they logged is lost."
+                    confirm="Sign out"
+                    onConfirm={() => act(() => signOutUser(u.id))}
+                  >
+                    Sign out
+                  </ConfirmButton>
+                </Control>
+                {u.has_telegram && u.email && (
+                  <Control title="Telegram" text="Removes the link, for when the wrong Telegram account is connected.">
+                    <ConfirmButton
+                      disabled={busy}
+                      title={`Unlink Telegram from ${nameOf(u)}?`}
+                      text="They can still sign in by email, and link Telegram again in Settings. Signing in with Telegram before that would create a second account."
+                      confirm="Unlink"
+                      onConfirm={() => act(() => unlinkUserTelegram(u.id))}
+                    >
+                      Unlink
+                    </ConfirmButton>
+                  </Control>
+                )}
+                <Control title="Delete account" text="Deletes the account and everything they logged, for good.">
+                  <ConfirmButton
+                    variant="destructive"
+                    disabled={busy}
+                    title={`Delete ${nameOf(u)}?`}
+                    text="Their account and everything they logged are deleted for good."
+                    confirm="Delete"
+                    onConfirm={() => act(() => deleteUser(u.id), close)}
+                  >
+                    Delete
+                  </ConfirmButton>
+                </Control>
+              </>
+            )}
+          </div>
+        </>
+      )}
     </Details>
   );
 }

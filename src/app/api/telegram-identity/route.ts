@@ -34,6 +34,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Choose a time." }, { status: 400 });
     }
     await setReminder(user.id, time);
+    // This is the Telegram one, so it's wanted there again.
+    if (time) await db.query(`update user_settings set notify_prefs = notify_prefs #- '{telegram,reading}' where user_id = $1 and notify_prefs is not null`, [user.id]).catch(() => {});
     return NextResponse.json({ reminder: time });
   }
   try {

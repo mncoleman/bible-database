@@ -127,7 +127,7 @@ function LoginInner() {
           />
         </div>
         {error && <p className="text-destructive dark:text-red-400" role="alert">{error}</p>}
-        <BigButton type="submit" disabled={loading} className="bg-card text-foreground shadow-(--card-shadow)">
+        <BigButton type="submit" disabled={loading} className="bg-(--glass-bg) text-foreground shadow-(--card-shadow)">
           {loading ? "Signing in…" : "Sign in"}
         </BigButton>
         {linkState === "sent" ? (

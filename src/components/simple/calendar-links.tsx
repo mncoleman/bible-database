@@ -23,13 +23,13 @@ export function CalendarLinks({ onDownload }: { onDownload: () => void }) {
     onError: (e) => toast.error(e.message),
   });
   if (error) return <BigButton onClick={() => refetch()}>Try again</BigButton>;
-  if (!url) return <div role="status" aria-label="Loading" className="h-60 animate-pulse rounded-[20px] bg-skeleton" />;
+  if (!url) return <div role="status" aria-label="Loading" className="h-60 animate-pulse rounded-xl bg-skeleton" />;
   const webcal = url.replace(/^https?:/, "webcal:");
   return (
     <>
       <List>
         <Row label="Apple or Outlook" onClick={() => window.location.assign(webcal)} />
-        <Row label="Google" note="Works best on a computer" external href={`https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcal)}`} />
+        <Row label="Google" help="Works best on a computer" external href={`https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcal)}`} />
         <Row
           label="Copy the address"
           trail={null}

@@ -13,7 +13,8 @@ create table if not exists users (
   created_at timestamptz not null default now(),
   last_sign_in_at timestamptz,
   -- Older sessions stop working (password change, sign out everywhere).
-  sessions_valid_from timestamptz not null default '-infinity'
+  sessions_valid_from timestamptz not null default '-infinity',
+  is_admin boolean not null default false                    -- made one by the owner (ADMIN_EMAIL)
 );
 
 create unique index if not exists users_email_lower_idx on users (lower(email));
@@ -52,8 +53,10 @@ create table if not exists user_settings (
   telegram_notify boolean not null default false,            -- messages from Bible Bot
   reminder_time text constraint user_settings_reminder_time_format check (reminder_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'), -- NULL = no daily reminder
   reminder_sent date,                                        -- their day it last went out
+  notify_prefs jsonb,                                        -- kinds of notification turned on or off, per place
   timezone text,                                             -- decides when their day starts
   dashboard jsonb,                                           -- order and hidden cards on Today
+  teo_view boolean not null default false,                   -- Teo's version instead of the simple one
   notifications_seen_at timestamptz,
   -- Color customization (HSL format: "220 70% 50%")
   primary_light text,
@@ -139,6 +142,7 @@ create index if not exists login_tokens_user_idx on login_tokens (user_id, creat
 create table if not exists reading_plans (
   user_id uuid primary key references users(id) on delete cascade,
   config jsonb not null,
+  queue jsonb not null default '[]',                         -- plans lined up after it, soonest first
   updated_at timestamptz not null default now()
 );
 

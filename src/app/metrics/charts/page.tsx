@@ -1,13 +1,18 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import Link from "next/link";
 import { addDays, differenceInCalendarDays, format, parseISO, eachDayOfInterval, startOfWeek, subDays } from "date-fns";
 import { AreaChart, Area, LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ResponsiveContainer } from "recharts";
 import { Loading, Page, Segmented, Surface } from "@/components/simple/ui";
+import { textButton } from "@/components/simple/classes";
+import { cn } from "@/lib/utils";
 import { ProgressBar } from "@/components/bible/progress-bar";
 import { SegmentBar } from "@/components/bible/segment-bar";
 import { useLogEntries, useFilteredLogEntries } from "@/hooks/use-log-entries";
 import { useDateVerseCounts, useDateChapterCounts } from "@/hooks/use-date-verse-counts";
+import { useReadingPreferences } from "@/hooks/use-reading-preferences";
+import { useTeo } from "@/hooks/use-teo";
 import { useUserSettings } from "@/hooks/use-user-settings";
 import { useTodayString } from "@/hooks/use-today";
 import { count } from "@/lib/plan/plan";
@@ -22,10 +27,15 @@ const grid = <CartesianGrid vertical={false} stroke={muted} opacity={0.18} />;
 const tip = (
   <Tooltip
     cursor={{ fill: muted, fillOpacity: 0.1 }}
+    labelFormatter={(v) => (isDay(String(v)) ? format(parseISO(String(v)), "MMM d, yyyy") : v)}
+    formatter={(n) => Number(n).toLocaleString()}
     contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 13 }}
   />
 );
-const across = (key: string) => <XAxis dataKey={key} tick={tick} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={24} />;
+// Points are matched by this value, so it has to be the whole date: with more
+// than a year of reading, there's more than one "Jun 25".
+const isDay = (v: string) => /^\d{4}-\d\d-\d\d$/.test(v);
+const across = (key: string, long = false) => <XAxis dataKey={key} tickFormatter={(v: string) => (isDay(v) ? format(parseISO(v), long ? "MMM yyyy" : "MMM d") : v)} tick={tick} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={24} />;
 const up = <YAxis tick={tick} tickLine={false} axisLine={false} width={44} tickFormatter={(n: number) => n.toLocaleString()} />;
 
 const Stat = ({ label, value, note }: { label: string; value: string; note?: string }) => (
@@ -36,23 +46,31 @@ const Stat = ({ label, value, note }: { label: string; value: string; note?: str
   </Surface>
 );
 
-function Block({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+function Block({ title, note, className, children }: { title: string; note?: string; className?: string; children: React.ReactNode }) {
+  const teo = useTeo();
   return (
-    <Surface className="min-w-0 p-5">
+    <Surface className={cn("min-w-0 p-5", className)}>
       <h2 className="font-semibold">{title}</h2>
-      {note && <p className="mt-0.5 text-sm text-muted-foreground">{note}</p>}
+      {note && !teo && <p className="mt-0.5 text-sm text-muted-foreground">{note}</p>}
       <div className="mt-4">{children}</div>
     </Surface>
   );
 }
 
-const Chart = ({ title, note, children }: { title: string; note: string; children: React.ReactElement }) => (
-  <Block title={title} note={note}>
-    <ResponsiveContainer width="100%" height={220}>{children}</ResponsiveContainer>
+const Chart = ({ title, note, empty, children }: { title: string; note: string; empty: boolean; children: React.ReactElement }) => (
+  <Block title={title} note={note} className="lg:col-span-6">
+    {empty ? (
+      <div className="flex h-[220px] items-center justify-center rounded-lg border border-dashed border-foreground/15 text-sm text-muted-foreground">Nothing read yet</div>
+    ) : (
+      <ResponsiveContainer width="100%" height={220}>{children}</ResponsiveContainer>
+    )}
   </Block>
 );
 
 export default function MetricsPage() {
+  const teo = useTeo();
+  // In the menu, in place of the Bible.
+  const tab = useReadingPreferences().app !== "BIBLETRACKER" && teo;
   const { data: settings, isPending: settingsPending } = useUserSettings();
   const { data: allEntries = [], isLoading } = useLogEntries();
   const { data: filteredEntries = [] } = useFilteredLogEntries(settings?.look_back_date);
@@ -88,7 +106,6 @@ export default function MetricsPage() {
     () =>
       dateRange.map((date) => ({
         date,
-        label: format(parseISO(date), "MMM d"),
         count: activeCounts[date] || 0,
       })),
     [dateRange, activeCounts]
@@ -96,7 +113,7 @@ export default function MetricsPage() {
 
   // 2. Cumulative data
   const cumulativeData = useMemo(() => {
-    return dailyData.reduce<Array<{ date: string; label: string; count: number; cumulative: number }>>(
+    return dailyData.reduce<Array<{ date: string; count: number; cumulative: number }>>(
       (acc, d) => {
         const prev = acc.length > 0 ? acc[acc.length - 1].cumulative : 0;
         acc.push({ ...d, cumulative: prev + d.count });
@@ -118,7 +135,7 @@ export default function MetricsPage() {
       weeks[weekStart].days += 1;
     }
     return Object.entries(weeks).map(([week, { total, days }]) => ({
-      week: format(parseISO(week), "MMM d"),
+      week,
       average: Math.round(total / days),
     }));
   }, [dateRange, activeCounts]);
@@ -227,25 +244,30 @@ export default function MetricsPage() {
   });
 
   const back = { href: "/metrics", label: "You" };
-  if (isLoading || settingsPending) return <Page title="Metrics" back={back}><Loading /></Page>;
+  if (isLoading || settingsPending) return <Page title="Metrics" back={tab ? undefined : back}><Loading /></Page>;
+  const long = dateRange.length > 366;
   const chartKey = `${viewMode}-${yAxisUnit}`;
   const goal = yAxisUnit === "verses" && <ReferenceLine y={dailyGoal} stroke={muted} strokeDasharray="4 4" />;
 
   return (
-    <Page title="Metrics" back={back}>
-      {lookBackDate && (
-        <Segmented
-          label="Period"
-          value={viewMode}
-          options={[
-            { value: "lookback", label: `Since ${format(parseISO(lookBackDate), "MMM d, yyyy")}` },
-            { value: "all", label: "All time" },
-          ]}
-          onChange={setViewMode}
-        />
-      )}
+    <Page title="Metrics" back={tab ? undefined : back} wide={teo} action={tab && <Link href="/books" className={textButton}>Books</Link>}>
+      {/* On a computer, Teo's version is a dashboard: everything side by side. */}
+      <div className={cn("space-y-6", teo && "lg:grid lg:grid-cols-12 lg:gap-5 lg:space-y-0")}>
+      <div className={cn("empty:hidden", teo && "lg:order-1 lg:col-span-6")}>
+        {lookBackDate && (
+          <Segmented
+            label="Period"
+            value={viewMode}
+            options={[
+              { value: "lookback", label: `Since ${format(parseISO(lookBackDate), "MMM d, yyyy")}` },
+              { value: "all", label: "All time" },
+            ]}
+            onChange={setViewMode}
+          />
+        )}
+      </div>
 
-      <Block title="Bible completion">
+      <Block title="Bible completion" className={cn("lg:col-span-7", teo && "lg:order-4")}>
         <div className="space-y-4">
           <ProgressBar label="Overall" current={completion.all.read} total={completion.all.total} />
           <ProgressBar label="Old Testament" current={completion.old.read} total={completion.old.total} />
@@ -260,7 +282,7 @@ export default function MetricsPage() {
         </div>
       </Block>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className={cn("grid grid-cols-2 gap-3", teo && "lg:order-3 lg:col-span-12 lg:grid-cols-6")}>
         <Stat label="Current streak" value={count(readingStats.currentStreak, "day")} />
         <Stat label="Longest streak" value={count(readingStats.longestStreak, "day")} />
         <Stat label="Days read" value={`${readingStats.consistency}%`} note={`${readingStats.daysWithReading} of ${readingStats.totalDays} days`} />
@@ -269,7 +291,7 @@ export default function MetricsPage() {
         <Stat label="Verses logged" value={Object.values(verseCounts).reduce((n, v) => n + v, 0).toLocaleString()} note="Rereading included" />
       </div>
 
-      <Block title="Pace" note="When you'd finish the Bible at each rate">
+      <Block className={cn("lg:col-span-5", teo && "lg:order-5")} title="Pace" note="When you'd finish the Bible at each rate">
         <table className="w-full text-sm tabular-nums">
           <thead>
             <tr className="text-xs text-muted-foreground">
@@ -290,8 +312,8 @@ export default function MetricsPage() {
         </table>
       </Block>
 
-      {dateRange.length > 0 && (
-        <>
+      <>
+          <div className={cn(teo && "lg:order-2 lg:col-span-6")}>
           <Segmented
             label="Count"
             value={yAxisUnit}
@@ -301,36 +323,38 @@ export default function MetricsPage() {
             ]}
             onChange={setYAxisUnit}
           />
-          <Chart title="Each day" note={yAxisUnit === "verses" ? `The dashed line is your daily goal, ${dailyGoal} verses` : "Chapters read each day"}>
+          </div>
+          <div className={cn("space-y-6", teo && "lg:order-6 lg:col-span-12 lg:grid lg:grid-cols-12 lg:gap-5 lg:space-y-0")}>
+          <Chart empty={!dateRange.length} title="Each day" note={yAxisUnit === "verses" ? `The dashed line is your daily goal, ${dailyGoal} verses` : "Chapters read each day"}>
             <AreaChart key={chartKey} data={dailyData}>
               {grid}
-              {across("label")}
+              {across("date", long)}
               {up}
               {tip}
               {goal}
               <Area type="monotone" dataKey="count" name={unitLabel} stroke={color} fill={color} fillOpacity={0.12} strokeWidth={2} />
             </AreaChart>
           </Chart>
-          <Chart title="Running total" note={`All ${unitLabel} read so far`}>
+          <Chart empty={!dateRange.length} title="Running total" note={`All ${unitLabel} read so far`}>
             <LineChart key={chartKey} data={cumulativeData}>
               {grid}
-              {across("label")}
+              {across("date", long)}
               {up}
               {tip}
               <Line type="monotone" dataKey="cumulative" name={unitLabel} stroke={color} strokeWidth={2.5} dot={false} />
             </LineChart>
           </Chart>
-          <Chart title="Weekly average" note={`Average ${unitLabel} a day, by week`}>
+          <Chart empty={!dateRange.length} title="Weekly average" note={`Average ${unitLabel} a day, by week`}>
             <BarChart key={chartKey} data={weeklyData}>
               {grid}
-              {across("week")}
+              {across("week", long)}
               {up}
               {tip}
               {goal}
               <Bar dataKey="average" name={unitLabel} fill={color} radius={[4, 4, 0, 0]} maxBarSize={40} />
             </BarChart>
           </Chart>
-          <Chart title="Each month" note={`Total ${unitLabel} a month`}>
+          <Chart empty={!dateRange.length} title="Each month" note={`Total ${unitLabel} a month`}>
             <BarChart key={chartKey} data={monthlyData}>
               {grid}
               {across("month")}
@@ -339,8 +363,9 @@ export default function MetricsPage() {
               <Bar dataKey="total" name={unitLabel} fill={color} radius={[4, 4, 0, 0]} maxBarSize={40} />
             </BarChart>
           </Chart>
-        </>
-      )}
+          </div>
+      </>
+      </div>
     </Page>
   );
 }

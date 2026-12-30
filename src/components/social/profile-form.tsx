@@ -9,6 +9,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useSocialAction } from "@/hooks/use-social";
 import { useUsernameCheck } from "@/hooks/use-username-check";
 import { USERNAME_RULE, usernameFrom } from "@/lib/social/username";
+import { VISIBILITY_TEXT } from "@/lib/social/visibility";
 import type { Social } from "@/lib/social/types";
 
 /** Whether they're in the people list. */
@@ -103,7 +104,7 @@ export function ProfileForm({
             maxLength={20}
             pattern="[a-z][a-z0-9_]{2,19}"
             title={USERNAME_RULE}
-            aria-describedby="social-username-status social-username-help"
+            aria-describedby="social-username-status"
             aria-invalid={check.state === "taken" || undefined}
             autoComplete="off"
             autoCapitalize="none"
@@ -133,19 +134,13 @@ export function ProfileForm({
             </>
           )}
         </p>
-        <p id="social-username-help" className="text-xs text-muted-foreground">
-          This isn&apos;t your Telegram username, and you don&apos;t need one of those. It tells people with the same
-          name apart. {USERNAME_RULE}
-        </p>
       </div>
       {!ownSwitch && (
         <div className="grid gap-2">
           <Label id="social-visibility">Profile</Label>
           <Visibility isPublic={findable} onChange={setFindable} labelledBy="social-visibility" />
           <p className="text-xs text-muted-foreground">
-            {findable
-              ? "Your name and username are in the people list, so anyone here can add you. Only friends and groups see your reading."
-              : "You're not in the people list. Only people in your groups, or with your invite link, can add you."}
+            {VISIBILITY_TEXT[findable ? "public" : "private"]}
           </p>
         </div>
       )}

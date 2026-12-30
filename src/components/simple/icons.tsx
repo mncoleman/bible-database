@@ -1,6 +1,5 @@
 "use client";
 
-import { useId } from "react";
 import { cn } from "@/lib/utils";
 
 /* Outline icons on lucide's 24 grid (ISC). Each has a small movement, the `ic-`
@@ -164,6 +163,36 @@ const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
+/** Yellow, blue or green each, so a row is quicker to find. Written out in
+ *  full, because the build only keeps class names it can read. */
+const yellow = "text-yellow-600 dark:text-yellow-400";
+const blue = "text-blue-600 dark:text-blue-400";
+const green = "text-green-600 dark:text-green-400";
+const COLOR: Record<IconName, string> = {
+  today: yellow,
+  bible: blue,
+  friends: green,
+  you: blue,
+  plan: blue,
+  link: blue,
+  addDate: green,
+  pdf: yellow,
+  sheet: green,
+  calendar: green,
+  chart: green,
+  bell: yellow,
+  invite: green,
+  settings: yellow,
+  language: green,
+  telegram: blue,
+  lock: yellow,
+  bringIn: green,
+  takeOut: blue,
+  library: yellow,
+  feedback: green,
+  reply: blue,
+};
+
 export function Icon({ name, className }: { name: IconName; className?: string }) {
   return (
     <svg
@@ -175,36 +204,9 @@ export function Icon({ name, className }: { name: IconName; className?: string }
       strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={cn("h-5.5 w-5.5 shrink-0 overflow-visible", className)}
+      className={cn("h-5.5 w-5.5 shrink-0 overflow-visible", COLOR[name], className)}
     >
       {ICONS[name]}
     </svg>
   );
 }
-
-/** The book from the app icon, in the same two shapes, with a finished edge. */
-export function Book({ className }: { className?: string }) {
-  const id = useId();
-  const left = "M18 28 L65 41 L65 107 L18 94Z";
-  const right = "M110 28 L63 41 L63 107 L110 94Z";
-  const soft = { strokeWidth: 9, strokeLinejoin: "round" as const };
-  return (
-    <svg viewBox="0 0 128 128" aria-hidden className={cn("shrink-0", className)}>
-      <defs>
-        <linearGradient id={`${id}l`} gradientUnits="userSpaceOnUse" x1="0" y1="24" x2="0" y2="112"><stop stopColor="#E3D6BA" /><stop offset="1" stopColor="#C2B18D" /></linearGradient>
-        <linearGradient id={`${id}r`} gradientUnits="userSpaceOnUse" x1="0" y1="24" x2="0" y2="112"><stop stopColor="#FFFDF7" /><stop offset="1" stopColor="#EFE6D3" /></linearGradient>
-        <mask id={`${id}m`} maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128"><path d={left} fill="#fff" stroke="#fff" {...soft} /></mask>
-      </defs>
-      <path d={left} fill={`url(#${id}l)`} stroke={`url(#${id}l)`} {...soft} />
-      <path d={right} fill={`url(#${id}r)`} stroke={`url(#${id}r)`} {...soft} />
-      <g mask={`url(#${id}m)`}><path d={right} fill="#A08C64" stroke="#A08C64" {...soft} /></g>
-    </svg>
-  );
-}
-
-/** The app icon: the cream book on night blue. */
-export const Brand = ({ className }: { className?: string }) => (
-  <span aria-hidden className={cn("inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-night", className)}>
-    <Book className="h-[74%] w-[74%]" />
-  </span>
-);

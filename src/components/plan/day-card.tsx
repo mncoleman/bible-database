@@ -35,6 +35,54 @@ function Chapters({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** A button for every chapter of a day, by book. Tapping one opens it, and
+ *  swiping marks it. */
+export function DayChapters({
+  day,
+  read,
+  chapterUrl,
+  onToggleChapter,
+  holds,
+}: {
+  day: PlanDay;
+  read: ReadonlySet<number>;
+  chapterUrl: (x: number) => string;
+  /** Returns false when the chapter can't be marked. */
+  onToggleChapter: (x: number) => boolean;
+  /** Holding a chapter marks it too. */
+  holds?: boolean;
+}) {
+  const books = new Map<number, number[]>();
+  for (const x of new Set([...day.ch, ...day.extra])) {
+    const { b } = CHAPTERS[x];
+    books.set(b, [...(books.get(b) ?? []), x]);
+  }
+  if (!books.size) return <p className="text-sm text-muted-foreground">Nothing new to read. Use it to catch up.</p>;
+  return (
+    <Chapters>
+      {[...books].map(([b, list]) => (
+        <div key={b} className="space-y-1.5">
+          <p className="text-sm font-medium">{bookName(b)}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {list.map((x) => (
+              <ChapterButton
+                key={x}
+                url={chapterUrl(x)}
+                label={runText({ a: x, z: x })}
+                read={read.has(x)}
+                holds={holds}
+                onToggle={() => onToggleChapter(x)}
+              >
+                {CHAPTERS[x].c}
+              </ChapterButton>
+            ))}
+          </div>
+        </div>
+      ))}
+    </Chapters>
+  );
+}
+
 /** One day's reading, with a link to every chapter. */
 export function DayCardBody({
   day,
@@ -62,11 +110,6 @@ export function DayCardBody({
   children?: React.ReactNode;
 }) {
   const done = isDayRead(day, read);
-  const books = new Map<number, number[]>();
-  for (const x of new Set([...day.ch, ...day.extra])) {
-    const { b } = CHAPTERS[x];
-    books.set(b, [...(books.get(b) ?? []), x]);
-  }
   const lead = day.d === today ? "Today, " : day.d === today + 1 ? "Tomorrow, " : "";
   const time = minutesText(day.words);
   return (
@@ -83,30 +126,7 @@ export function DayCardBody({
         </div>
         {children}
       </div>
-      {books.size === 0 ? (
-        <p className="text-sm text-muted-foreground">Nothing new to read. Use it to catch up.</p>
-      ) : (
-        <Chapters>
-          {[...books].map(([b, list]) => (
-            <div key={b} className="space-y-1.5">
-              <p className="text-sm font-medium">{bookName(b)}</p>
-              <div className="flex flex-wrap gap-1.5">
-                {list.map((x) => (
-                  <ChapterButton
-                    key={x}
-                    url={chapterUrl(x)}
-                    label={runText({ a: x, z: x })}
-                    read={read.has(x)}
-                    onToggle={() => onToggleChapter(x)}
-                  >
-                    {CHAPTERS[x].c}
-                  </ChapterButton>
-                ))}
-              </div>
-            </div>
-          ))}
-        </Chapters>
-      )}
+      <DayChapters day={day} read={read} chapterUrl={chapterUrl} onToggleChapter={onToggleChapter} />
       {day.ch.length > 0 && (
         <Button
           variant={done ? "outline" : "default"}

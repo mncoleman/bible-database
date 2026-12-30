@@ -7,11 +7,12 @@ import { ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { FeedbackButton } from "@/components/feedback-button";
 import { PasswordCard } from "@/components/password-card";
+import { Visibility } from "@/components/simple/visibility";
 import { InfoTip } from "@/components/simple/info-tip";
 import { TranslationChoices } from "@/components/simple/translation-choices";
 import { Choice, List, Loading, Page, Row, Segmented, Sheet, rowClass } from "@/components/simple/ui";
 import { ProfileForm } from "@/components/social/profile-form";
-import { Notifications, clock } from "@/components/simple/notifications";
+import { Notifications } from "@/components/simple/notifications";
 import { TelegramButton } from "@/components/telegram-button";
 import { ConfirmButton } from "@/components/social/confirm-button";
 import { useLogEntries } from "@/hooks/use-log-entries";
@@ -20,7 +21,7 @@ import { useMe } from "@/hooks/use-me";
 import { useEditReadingPreferences } from "@/hooks/use-reading-preferences";
 import { useSocial } from "@/hooks/use-social";
 import { useTelegramIdentity, useUnlinkTelegram } from "@/hooks/use-telegram-identity";
-import { useUserSettings } from "@/hooks/use-user-settings";
+import { useUpdateUserSettings, useUserSettings } from "@/hooks/use-user-settings";
 import Bible from "@/lib/bible/bible";
 import { bibleAppLabels } from "@/lib/bible/bible-apps";
 import { download } from "@/lib/plan/export";
@@ -41,6 +42,7 @@ async function signOut(everywhere: boolean) {
 
 export default function SettingsPage() {
   const { data: settings, isLoading } = useUserSettings();
+  const update = useUpdateUserSettings();
   const { data: social } = useSocial();
   const { data: me } = useMe();
   const { data: entries = [] } = useLogEntries();
@@ -79,7 +81,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <Page title="Settings" back={back}>
+    <Page title="Settings" back={back} action={social?.profile.name && <Visibility social={social} />}>
       <List>
         <Row lead={<Icon name="you" />} label="Profile" value={social?.profile.name ?? undefined} onClick={() => setPart("profile")} />
         <Row lead={<Icon name="language" />} label="Translation" value={ours ? getTranslation(prefs.translation)?.short : prefs.version} onClick={() => setPart("translation")} />
@@ -87,7 +89,7 @@ export default function SettingsPage() {
         <Row
           lead={<Icon name="bell" />}
           label="Notifications"
-          value={telegram?.notify ? (telegram.reminder ? clock(telegram.reminder) : "On") : device === "on" ? "On" : "Off"}
+          value={telegram?.notify || device === "on" ? "On" : "Off"}
           onClick={() => setPart("notifications")}
         />
       </List>
@@ -106,9 +108,22 @@ export default function SettingsPage() {
         />
       </section>
 
+      <section>
+        <h2 className="mb-2.5 text-lg font-semibold tracking-tight">Version</h2>
+        <Segmented
+          label="Version"
+          value={settings?.teo_view ? "teo" : "simple"}
+          options={[
+            { value: "simple", label: "Simple" },
+            { value: "teo", label: "Teo's version" },
+          ]}
+          onChange={(v) => update.mutate({ teo_view: v === "teo" }, { onError: (e) => toast.error(e.message) })}
+        />
+      </section>
+
       <List>
         <Row lead={<Icon name="plan" />} label="Reading plan" href="/plan" />
-        <Row lead={<Icon name="chart" />} label="Metrics" href="/metrics/charts" />
+        {!(settings?.teo_view && !ours) && <Row lead={<Icon name="chart" />} label="Metrics" href="/metrics/charts" />}
       </List>
 
       <List title="Account">
@@ -139,6 +154,7 @@ export default function SettingsPage() {
           <Row lead={<Icon name="friends" />} label="Users" href="/settings/users" />
           <Row lead={<Icon name="plan" />} label="Plans" href="/settings/plans" />
           <Row lead={<Icon name="settings" />} label="Workflows" href="/settings/workflows" />
+          <Row lead={<Icon name="sheet" />} label="Versions" href="/settings/versions" />
         </List>
       )}
 
@@ -146,8 +162,8 @@ export default function SettingsPage() {
         <Row label="Sign out" danger onClick={() => signOut(false)} />
       </List>
 
-      <Sheet open={part === "profile"} onClose={close} title="Profile">
-        {social && <ProfileForm profile={social.profile} submit="Save" onSaved={() => { toast.success("Saved"); close(); }} />}
+      <Sheet calm open={part === "profile"} onClose={close} title="Profile">
+        {social && <ProfileForm ownSwitch={!!social.profile.name} profile={social.profile} submit="Save" onSaved={() => { toast.success("Saved"); close(); }} />}
       </Sheet>
       <Sheet
         calm
@@ -169,7 +185,7 @@ export default function SettingsPage() {
           ))}
         </List>
       </Sheet>
-      <Sheet open={part === "notifications"} onClose={close} title="Notifications">
+      <Sheet calm open={part === "notifications"} onClose={close} title="Notifications">
         <Notifications telegram={telegram ?? null} />
       </Sheet>
       <Sheet open={part === "telegram"} onClose={close} title="Telegram">
@@ -195,7 +211,7 @@ export default function SettingsPage() {
           <TelegramButton href="/api/auth/telegram/start?link=1&next=/settings">Link Telegram</TelegramButton>
         )}
       </Sheet>
-      <Sheet open={part === "password"} onClose={close} title="Password">
+      <Sheet calm open={part === "password"} onClose={close} title="Password">
         <PasswordCard />
         <ConfirmButton title="Sign out on all devices?" text="You'll need to sign in again everywhere, including here." confirm="Sign out" onConfirm={() => signOut(true)}>
           Sign out on all devices

@@ -550,6 +550,9 @@ export function readChapters(plan: PlanConfig, entries: Parameters<typeof chapte
   return read;
 }
 
+/** Tells one saved plan from another, whatever its options. */
+export const planId = (c: PlanConfig | null | undefined) => (c ? `${c.k}|${c.start}` : null);
+
 /** One log entry per unbroken stretch of chapters, so rows stay few. */
 export const entriesFor = (chapters: number[], date: string) =>
   toRuns([...new Set(chapters)].sort((a, b) => a - b)).map((r) => ({

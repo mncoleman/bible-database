@@ -75,7 +75,7 @@ Friends use this site. Old and new code run side by side for a minute during a d
 
 Plain Postgres 17 in the `bible-db` container. Canonical schema: `db/schema.sql`, with dated changes in `db/migrations/` (users, log_entries, user_settings, telegram_identities, invites, account_requests, login_tokens, reading_plans, challenge_plans, workflows, workflow_runs, friendships, friend_invites, groups, group_members, feedback + `handle_updated_at` triggers). `db/migrate-from-supabase.sh` is the historical one-time migration from the old Supabase stack.
 
-`user_settings.guide_done` records that someone finished or skipped the guided start (`/start`: name, minutes a day, reminder, first reading). A first sign-in with Telegram lands there directly, and Today sends anyone else there who has no plan, no reading and hasn't been through it.
+`user_settings.guide_done` records that someone finished or skipped the guided start (`/start`: name; on their own with a ready-made plan, one they create or by time, or with the group, which joins it too; reminder; first reading). A first sign-in with Telegram lands there directly, and Today sends anyone else there who has no plan, no reading and hasn't been through it.
 
 The group's plans are rows in `challenge_plans`, managed at `/settings/plans`. `src/lib/plan/plan.ts` holds them in memory: `PlansProvider` fills them in the browser, and server code must `await loadPlans()` before `parseConfig()` or anything else that looks up a plan. Turn a plan off instead of deleting it, and never change its length, because saved plans point at it. The monthly poll and the Advent readings are sent by this app (`src/lib/workflows/`), not n8n or Notion.
 
@@ -116,13 +116,14 @@ All self-contained in `src/lib/auth/`:
 
 ## Admin + invite system
 
-**Admin gate is hardcoded** to `mncoleman003@gmail.com` in:
-- `src/lib/admin.ts` — `ADMIN_EMAIL`, `requireAdmin()` for server actions
-- Client UI checks use `useIsAdmin()` (`src/hooks/use-is-admin.ts`), which reads `GET /api/me`
+**Owner and admins.** The owner is `ADMIN_EMAIL` (`src/lib/admin.ts`), always an admin, and the only one who can make or remove others, on the Users page (`users.is_admin`, `setAdmin()`).
 
-To change admins: edit `src/lib/admin.ts`. To support multiple admins later, migrate to a `user_roles` table.
+- Pages and actions call `requireAdmin()`, or `requireOwner()` for what only the owner may do. Elsewhere use `await isAdmin(user)`. It reads the database each time, so removing someone works at once. Never compare emails for admin rights, except to tell the owner apart.
+- Admins can't change the owner's or another admin's account: with someone's email, you could sign in as them. `mayManage()` decides, and `target()` in `users/actions.ts` asks it, so every action on an account must go through one of them.
+- The browser only uses `useIsAdmin()` (`GET /api/me`) to show links.
+- Bible Bot's approve and deny buttons still go to `TELEGRAM_ADMIN_ID` alone.
 
-**Users page** (`/settings/users`): list beside details, with what's open in the address (`#<id>`). The admin can change a name or email (which signs them out), send a password reset, sign someone out, unlink Telegram or delete the account. Every action checks `requireAdmin()` itself and refuses to touch the admin's own email or account.
+**Users page** (`/settings/users`): list beside details, with what's open in the address (`#<id>`). The admin can change a name or email (which signs them out), send a password reset, sign someone out, unlink Telegram or delete the account. Every action checks for itself and refuses to touch the owner's email or account.
 
 **Invite flow** (`/settings/users` admin page → `/signup/[token]` for recipients):
 - Invites are rows in `invites` with token, optional bound email, expiry, and used state
@@ -135,16 +136,25 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 
 `src/lib/plan/plan.ts` is the whole engine: challenge schedule, splitting chapters by word count, catch-up, share links. Dates in it are whole-day numbers. The five group plans are computed from month rules, so nothing needs creating each year.
 
-**Reader (`/read`, public).** `/read/<Book>/<chapter>#v<n>` replaced mncoleman.com/bible, which redirects here. Texts are `data/bible/<id>/<Book>.json.br`, built by `scripts/build-bible-texts.mjs` and listed in `src/lib/read/translations.ts`. Only public-domain, CC BY and CC BY-SA texts may be added; anything else goes in the Bible Gateway list in the same file. The translation is `?t=bsb` in a link, else `user_settings.reader_translation`, else a cookie. **Bible preferences** (app, version, translation) belong to the account, unless the `bible_device` cookie says this device keeps its own (`useReadingPreferences`, `/api/reading-preferences`). Read them through that hook, never from settings, and set these cookies on the server: Safari drops a page's own after 7 days. On desktop, `ReaderLinks` opens chapter links in a window over the current page through the intercepted route in `src/app/@modal`; loading the same address gives the full page. Never use `<Link>` for a chapter: it would open the window on phones too.
+**Reader (`/read`, public).** `/read/<Book>/<chapter>#v<n>` replaced mncoleman.com/bible, which redirects here. Texts are `data/bible/<id>/<Book>.json.br`, built by `scripts/build-bible-texts.mjs` and listed in `src/lib/read/translations.ts`. Only public-domain, CC BY and CC BY-SA texts may be added; anything else goes in the Bible Gateway list in the same file. The translation is `?t=bsb` in a link, else `user_settings.reader_translation`, else a cookie. **Bible preferences** (app, version, translation) belong to the account, unless the `bible_device` cookie says this device keeps its own (`useReadingPreferences`, `/api/reading-preferences`). Read them through that hook, never from settings, and set these cookies on the server: Safari drops a page's own after 7 days. Chapters open as a full page everywhere; the pop-up reader was removed on purpose.
 
 - `/plan` works signed out (progress in localStorage, `src/lib/plan/device.ts`) and signed in.
 - A plan chosen signed out is kept (`keepPlan`). After any sign-in, `KeptPlanSync` saves it if they pressed the button for that, and otherwise only offers to, because on a shared device it may be someone else's. It never replaces a saved plan: `/plan` offers to switch. Asking for an account by email also stores it in `account_requests.plan`, and approving saves it, because that email may be opened on another device.
+- **Scheduled plans** (`src/lib/plan/schedule.ts`, `/api/plan/schedule`): `reading_plans.queue` holds up to 10, soonest first. Each takes over on its start date, when the scheduler ticks or the person opens the app. Stopping a plan moves the next one up, and the synced calendar carries on through them. Choosing a later plan while one is going on asks whether to schedule it or replace the current one. Saves send `was` (`planId()` of the plan being replaced) and get a 409 if another has taken over since, so a page left open overnight can't overwrite it. Saving a plan drops anything scheduled to start before it.
+- `/plan/days` is the full builder, for every day of the plan; `/plan` is the short version of the same choices.
 - Following a plan, nothing asks to be saved until an option is changed, and then Save shows up in that sheet. (`useAutoSavePlan`, which saves by itself with Undo, is only used by the full builder.)
+- You and the Bible pages show progress in the running plan only (`progress` from `useReading()`): empty before it starts, after it ends, and without one.
 - Signed in, `reading_plans` holds one small config row per user. Progress is NOT stored: it is derived from `log_entries` dated on or after the plan's start, and marking a day writes ordinary log entries.
+
+## Two versions
+
+Everyone gets the simple version. **Teo's version** is a switch in Settings (`user_settings.teo_view`, read with `useTeo()`), off by default. Its home page (`src/components/teo/home.tsx`) is arranged by each person: `dashboard` holds the order, what's hidden and whether verse counts show, and the cards are listed in `src/lib/dashboard.ts`. It has the chapter boxes (tap to open, hold or swipe to mark). It leaves out explanations: pass those as `help` on `Row` and `Sheet`, and keep `note` for real information, which both versions show. When chapters open in another app, Metrics takes the Bible's place in its menu. `/settings/versions` compares the two for the admin: update `src/lib/versions.ts` with every feature added, moved or removed. Tapping a feature there shows its picture from `public/previews/` (`<number>-simple`, `-teo`, `-earlier`, or just the number when both look the same; the ones that exist are in `src/lib/previews.json`). They hold made-up people only, need a sign-in, and are kept out of the offline download in `next.config.ts`.
+
+**"Move 12 to Teo's", "make 12 a preference"** and the like mean the numbers in that list. What each one means, and the steps, are in `docs/versions.md`. Follow it.
 
 ## Friends and groups
 
-`/friends`, `/groups`, `/groups/[id]`, `/invite#f.<token>` or `#g.<token>`, and cards on Today. No messaging, by design.
+The tab is called Groups. `/friends`, `/groups`, `/groups/[id]`, `/invite#f.<token>` or `#g.<token>`. Teo's home page has cards for both. `/friends` redirects to `/groups`. No messaging, by design.
 
 - `src/lib/social/store.ts` is the only code that reads one person's data for another. It returns people only through an accepted friendship or a shared group, and must never select an email. A Telegram username is only returned with `show_telegram`; the profile (`PersonDialog`) links it to `t.me`, which is how people message each other.
 - Everyone shares name, plan, percent, on track or not, and the chapters read each day (`share_chapters` is no longer used); the people list on Friends shows only `findable` people, by name and username. Nothing is shared before someone sets `display_name`.
@@ -155,28 +165,27 @@ To change admins: edit `src/lib/admin.ts`. To support multiple admins later, mig
 - Friend links are hashed, single use, 14 days. Group links are stored readable so the owner can copy them again; removing someone replaces the link. A declined request stays, looks unanswered to the sender, and can't be repeated.
 - The `group_members_gone` trigger deletes empty groups and passes an ownerless one to its longest member.
 - `/api/social` is `no-store` and `NetworkOnly` in `sw.ts`. Keep it that way.
-- **Feedback** (header button, `/api/feedback`) is private: saved in `feedback`, sent to the admin on Telegram, and listed at `/settings/feedback`, where the admin can reply or delete. Everyone else sees only their own there. A first reply shows in their bell and sends an email without its text. Suggestions from the Resources page land there too, as kind `resource`, and may come from people without an account (`sender_name`). This repo is public, so never put feedback in it or in its issues.
+- **Feedback** (Settings, `/api/feedback`) is private: saved in `feedback`, sent to the admin on Telegram, and listed at `/settings/feedback`, where the admin can reply or delete. Everyone else sees only their own there. A first reply shows once as a message and as a row on You, and sends an email without its text. Suggestions from the Resources page land there too, as kind `resource`, and may come from people without an account (`sender_name`). This repo is public, so never put feedback in it or in its issues.
 - **Live notifications** (`src/lib/live.ts`): `tell()` also wakes any open copy of the app through Postgres `NOTIFY`, because two copies of the server run. `/api/social/live` only says "look again"; the data still comes from `/api/social`.
-- **Daily reminder** (`src/lib/reminders.ts`): sent by the workflow scheduler at `reminder_time` in the reader's time zone, once a day, and skipped when the reading is done.
-- **Telegram notifications** (`telegram_notify`, `src/lib/telegram-user.ts`): `tell()` sends what the app shows. Bots can't write first, so turning them on needs Start pressed in Bible Bot; the webhook then gets `/start notifications`. The webhook must be registered with `allowed_updates: ["callback_query","message"]`.
+- **Kinds of notification** (`src/lib/notify-prefs.ts`): each can be on or off for the app (messages while it's open, and devices) and for Telegram. `user_settings.notify_prefs` holds only what someone changed, so read it through `wants()`. Every `tell()` names its kind; a new kind goes in `NOTIFY_KINDS` and shows up in Settings by itself.
+- **Daily reading** (`src/lib/reminders.ts`): sent to devices, Telegram or both by the workflow scheduler at `reminder_time` in the reader's time zone, once a day, and skipped when the reading is done.
+- **Telegram notifications** (`telegram_notify`, `src/lib/telegram-user.ts`): `tell()` sends what the app shows. Bots can't write first, so turning them on needs Start pressed in Bible Bot; the webhook then gets `/start notifications`. The answer has a Continue button that opens Today as the Mini App, because a plain link would open a browser where they may not be signed in. The webhook must be registered with `allowed_updates: ["callback_query","message"]`.
 - **In the group's plan** (`inGroupPlan`) means the whole Bible within the group's dates. Order, reading days and an early finish are each person's choice. They're behind only if they're behind both their own schedule and the group's (`standingOf`), and reading counts from the group's start (`countsFrom`).
 - `telegram_identities.telegram_id` is the sign-in id, different for every app. Bots only know `chat_user_id`; use that to ask about the group chat.
 - **Notifications on a device** (`src/lib/push.ts`, `/api/push`, `use-push.ts`): `tell()` sends to Telegram and to every device in `push_subscriptions`. The keys are made once and kept in `push_keys`; replacing them turns every device off. iPhones only allow this from the Home Screen app. Signing out removes the device, and only addresses of the known push services are accepted.
 - **Synced calendar** (`/api/calendar/<token>.ics`): public by its private address in `calendar_feeds`, and holds only the reading plan.
-- The bell in the header (`getNotices`) is worked out from friendships and memberships; only `notifications_seen_at` is stored.
-- **Chapter buttons** (`ChapterButton`) open on a tap and toggle on a swipe, for Today, Plan and Calendar. Unmarking one chapter of a longer entry saves the rest first, then deletes the original. iPhones have no vibration for web pages, so `src/lib/drag-haptic.ts` lays one invisible Safari switch over all of them; read its notes before changing touch handling, and test on a real iPhone, because simulators don't show the problems.
+- What's new (`getNotices`: the dot on Groups, and messages while the app is open) is worked out from friendships and memberships; only `notifications_seen_at` is stored.
+- **Chapter buttons** (`ChapterButton`) open on a tap and toggle on a swipe, on Teo's home page and the signed-out plan page. With `holds` (Teo's only) holding one toggles it too. `SelectChapters` marks many at once: nothing is saved until Done, and clearing goes through `unmarkChapters`, which keeps the rest of a longer entry. Unmarking one chapter of a longer entry saves the rest first, then deletes the original. iPhones have no vibration for web pages, so `src/lib/drag-haptic.ts` lays one invisible Safari switch over all of them; read its notes before changing touch handling, and test on a real iPhone, because simulators don't show the problems.
 - On a plan, a day's goal is the verses in that day's reading (`useDayGoals`). `daily_verse_count_goal` is the average, used without a plan and on Metrics.
-- Today's cards and their order live in `user_settings.dashboard`; the list is `src/lib/dashboard.ts`.
+- Teo's home page cards and their order live in `user_settings.dashboard`; the list is `src/lib/dashboard.ts`.
 
 ## Navigation
 
-`TABS` in `src/components/simple/shell.tsx` is the signed-in menu: Today, Bible, Friends, You. It highlights a tab as soon as it is tapped and fetches the four pages ahead, so they must not carry data in their server render: load it with a hook. Signed-out pages in `FRONT` (`src/lib/public-pages.ts`) stand alone with a way back; the others get a small header.
+`TABS` in `src/components/simple/shell.tsx` is the signed-in menu: Today, Bible, Groups, You. It highlights a tab as soon as it is tapped and fetches the four pages ahead, so they must not carry data in their server render: load it with a hook. Signed-out pages in `FRONT` (`src/lib/public-pages.ts`) stand alone with a way back; the others get a small header.
 
-On phones a signed-in page scrolls inside `Scroller` (`src/components/simple/scroller.tsx`), not the document: iOS 26 floats its toolbar over the document and draws nothing fixed below it, so a scrolling document shows under the bottom bar. Use `scrollToTop` instead of `window.scrollTo` there.
+The profile picture opens Settings (`account-link.tsx`): in the top right corner on phones, except on a chapter, and at the bottom of the sidebar on computers, under Feedback.
 
-`Week` on Today is the last seven days, each with a check. A day counts as read when anything is logged on it, as on the calendar and in the streak.
-
-The profile picture in the top right corner of every page but a chapter opens Settings (`account-link.tsx`).
+**On phones the page scrolls inside `Scroller`** (`components/simple/scroller.tsx`), not the document, because iOS 26 shows a scrolling document through under the bottom bar. There, `window.scrollY` is always 0 and `window.scrollTo` does nothing: use `scrollToTop()`. Computers, `/start` and signed-out pages scroll the document.
 
 ## Workflows
 
@@ -203,10 +212,10 @@ src/
 ├── app/                          # Next.js App Router pages
 │   ├── today/                    # Daily reading log + suggestions + plan status
 │   ├── books/                    # Book list + [bookIndex] detail
-│   ├── checklist/                # Accordion checklist with chapter squares
-│   ├── calendar/                 # Month calendar with mini progress bars + editing
+│   ├── checklist/                # Redirects to /books
+│   ├── calendar/                 # Redirects to /metrics
 │   ├── metrics/                  # You: ring, streak, month; charts/ has completion, pace and graphs (/progress redirects here)
-│   ├── settings/                 # Reading plan, bible prefs, colors, import/export
+│   ├── settings/                 # Version, bible prefs, notifications, account, import/export, admin pages
 │   │   └── users/                # Admin-only user management + invite UI
 │   ├── signup/[token]/           # Invite redemption flow
 │   ├── login/                    # Email/password + Telegram sign-in
@@ -262,10 +271,9 @@ Caddy serves `_next/static/*` with `Cache-Control: public, max-age=31536000, imm
 ## Style Guidelines
 
 - Labels name the thing or the action ("Customize order"), never the user talking about themselves ("How I read it", "My plan"). Sentences to the reader say "you". The app speaks as the platform, never as one person: no "I", "we" or Matthew's name.
-- White cards on a fixed gradient (`--ground`), with one night blue card (`Night`) for what matters most. Icons are outlines from `components/simple/icons.tsx`; `IconMotion` plays their small movement.
+- Glass cards (`Surface`) on the fixed gradient (`BeamsBackground`), rounded rectangles instead of pills. Icons are outlines from `components/simple/icons.tsx`, each yellow, blue or green and nothing else; `IconMotion` plays their small movement.
 - `text-muted-foreground` for secondary text, `text-primary` for emphasis.
 - Progress indicators: `<Progress>` for percentages, `<SegmentBar>` for read/unread.
-- Calendar days use mini progress bars showing reading vs daily goal.
 - Toast via `sonner` for success/error feedback.
 - 3D layered box shadows on cards and tabs (stacked 1→2→4→8→16px). Never use `transform: scale()` on elements inside flex/grid — causes layout shifts.
 - Icons from `lucide-react` only. Default size `w-4 h-4` or `w-3.5 h-3.5`.

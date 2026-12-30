@@ -19,7 +19,7 @@ export function DaySheet({ at, today, entries, onClose }: { at: number; today: n
   const date = toIso(at);
   const list = entries.filter((e) => e.date === date).sort((a, b) => a.start_verse_id - b.start_verse_id);
   const failed = { onError: (e: Error) => toast.error(e.message) };
-  const icon = "flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40";
+  const icon = "flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40";
   return (
     <>
       <Sheet open={!form} onClose={onClose} title={at === today ? "Today" : shortDate(at, true)}>

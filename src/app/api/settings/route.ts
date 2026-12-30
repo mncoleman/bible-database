@@ -17,6 +17,7 @@ const UPDATABLE = [
   "guide_done",
   "timezone",
   "dashboard",
+  "teo_view",
   "primary_light",
   "accent_light",
   "chart_light",
@@ -65,6 +66,9 @@ export async function PUT(request: Request) {
     } catch {
       return NextResponse.json({ error: "Unknown time zone" }, { status: 400 });
     }
+  }
+  if (body.teo_view !== undefined && typeof body.teo_view !== "boolean") {
+    return NextResponse.json({ error: "That setting isn't valid." }, { status: 400 });
   }
   if (body.dashboard !== undefined) body.dashboard = parseDashboard(body.dashboard);
 

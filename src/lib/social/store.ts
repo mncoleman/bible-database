@@ -365,7 +365,7 @@ const myName = async (me: string) =>
   (await db.query<{ name: string }>("select display_name as name from user_settings where user_id = $1", [me])).rows[0].name;
 
 const tellFriends = async (me: string, other: string) =>
-  tell(other, `You and ${await myName(me)} are now friends`, { text: "See friends", path: "/friends" });
+  tell(other, "accepted", `You and ${await myName(me)} are now friends`, { text: "See friends", path: "/friends" });
 
 /* ---------- friends ---------- */
 
@@ -427,7 +427,7 @@ export async function requestFriend(me: string, other: string) {
     [a, b, me]
   );
   if (made[0]?.status === "accepted") await tellFriends(me, other);
-  else if (made[0]) tell(other, `${await myName(me)} wants to be friends`, { text: "See the request", path: "/friends" });
+  else if (made[0]) tell(other, "request", `${await myName(me)} wants to be friends`, { text: "See the request", path: "/friends" });
 }
 
 export async function answerFriend(me: string, other: string, accept: boolean) {
@@ -575,7 +575,7 @@ async function join(me: string, group: string, token?: string) {
   });
   // Once a day, so leaving and joining over and over stays quiet.
   if (joined?.owner_id && joined.owner_id !== me && rateLimit(`tell-joined:${group}:${me}`, 1, 24 * 3600_000)) {
-    tell(joined.owner_id, `${await myName(me)} joined ${joined.name}`, { text: "See the group", path: `/groups/${group}` });
+    tell(joined.owner_id, "joined", `${await myName(me)} joined ${joined.name}`, { text: "See the group", path: `/groups/${group}` });
   }
 }
 

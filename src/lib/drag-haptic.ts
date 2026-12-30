@@ -104,6 +104,14 @@ export function swipeHaptics(box: HTMLElement): SwipeHaptics | null {
     on = false;
   };
 
+  /** Lets go of a button whose touch will never end, like when the app is left. */
+  const drop = () => {
+    const held = touch;
+    touch = null;
+    held?.target.end(false);
+    reset();
+  };
+
   const buttonAt = (x: number, y: number) =>
     buttons().find((el) => {
       const r = el.getBoundingClientRect();
@@ -171,7 +179,8 @@ export function swipeHaptics(box: HTMLElement): SwipeHaptics | null {
   input.addEventListener("touchcancel", finish, { passive: false });
   input.addEventListener("click", click);
   document.addEventListener("touchstart", elsewhere, { capture: true, passive: true });
-  document.addEventListener("visibilitychange", reset);
+  document.addEventListener("visibilitychange", drop);
+  window.addEventListener("blur", drop);
   const resized = new ResizeObserver(fit);
   resized.observe(box);
   fit();
@@ -179,10 +188,11 @@ export function swipeHaptics(box: HTMLElement): SwipeHaptics | null {
   return {
     fit,
     remove() {
-      reset();
+      drop();
       resized.disconnect();
       document.removeEventListener("touchstart", elsewhere, { capture: true });
-      document.removeEventListener("visibilitychange", reset);
+      document.removeEventListener("visibilitychange", drop);
+      window.removeEventListener("blur", drop);
       cover.remove();
     },
   };

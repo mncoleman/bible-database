@@ -81,6 +81,7 @@ import { readingLink } from "@/lib/bible/bible-apps";
 import { Pill } from "@/components/pill";
 import { keepPlan, loadLocal, saveLocal, type Local } from "@/lib/plan/device";
 import { standingOf } from "@/lib/plan/status";
+import { scrollToTop } from "@/components/simple/scroller";
 import { cn } from "@/lib/utils";
 
 /* ---------- small controls ---------- */
@@ -589,7 +590,7 @@ function Builder({
                   read={read}
                   onPick={(d) => {
                     setFocus(d);
-                    window.scrollTo({ top: 0, behavior: "smooth" });
+                    scrollToTop("smooth");
                   }}
                 />
               )}

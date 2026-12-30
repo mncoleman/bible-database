@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { readingLink } from "@/lib/bible/bible-apps";
 import { POP, addTouchTarget } from "@/lib/drag-haptic";
@@ -10,6 +11,8 @@ const REACH = 24;
 const ENOUGH = 26;
 /** Less than this is a tap with an unsteady finger. */
 const SLOP = 6;
+/** Held still this long, it's marked too. Shorter than Android's own long press. */
+const HOLD_MS = 420;
 const FILL_MS = 620;
 const DRAIN_MS = 280;
 
@@ -50,13 +53,15 @@ function sparkle(el: HTMLElement) {
 }
 
 /** A chapter of the day's reading. A tap opens it. Dragging it any way and
- *  letting go marks it as read, or as unread if it already was. */
+ *  letting go marks it as read, or as unread if it already was. So does holding
+ *  it, where `holds` is on. */
 export function ChapterButton({
   url,
   label,
   read,
   onToggle,
   children,
+  holds = false,
 }: {
   url: string;
   label: string;
@@ -64,7 +69,11 @@ export function ChapterButton({
   /** Returns false when it can't be marked, so nothing should fill. */
   onToggle: () => boolean;
   children: React.ReactNode;
+  /** Holding it marks it too. */
+  holds?: boolean;
 }) {
+  // In this app it opens without a page load.
+  const inApp = holds && url.startsWith("/");
   const ref = useRef<HTMLAnchorElement>(null);
   const [fill, setFill] = useState<{ to: boolean; from: Pull } | null>(null);
   const latest = useRef({ read, onToggle });
@@ -79,6 +88,8 @@ export function ChapterButton({
     let dragging = false;
     let out = false;
     let skipClick = false;
+    let held = false;
+    let hold: ReturnType<typeof setTimeout> | undefined;
     let unskip: ReturnType<typeof setTimeout> | undefined;
     let done: ReturnType<typeof setTimeout> | undefined;
     let shoot: ReturnType<typeof setTimeout> | undefined;
@@ -96,12 +107,21 @@ export function ChapterButton({
     const begin = (x: number, y: number) => {
       start = { x, y };
       pull = { x: 0, y: 0 };
-      dragging = skipClick = out = false;
+      dragging = skipClick = out = held = false;
+      clearTimeout(hold);
+      if (holds) hold = setTimeout(() => {
+        if (!start || dragging) return;
+        held = true;
+        start = null;
+        navigator.vibrate?.(18);
+        toggle({ x: 0, y: 1 });
+      }, HOLD_MS);
     };
     const drag = (x: number, y: number) => {
       if (!start) return;
       if (!dragging) {
         dragging = true;
+        clearTimeout(hold);
         el.getAnimations().forEach((a) => a instanceof CSSTransition || a.cancel());
         el.dataset.dragging = "";
       }
@@ -120,10 +140,21 @@ export function ChapterButton({
         navigator.vibrate?.(12);
       }
     };
+    // The browser may still send a click after a drag or a hold.
+    const noClick = () => {
+      skipClick = true;
+      clearTimeout(unskip);
+      unskip = setTimeout(() => (skipClick = false), 350);
+    };
     const end = (release: boolean) => {
       const was = dragging;
+      clearTimeout(hold);
       start = null;
       dragging = false;
+      if (held) {
+        held = false;
+        noClick();
+      }
       if (!was) return;
       if (out) navigator.vibrate?.(18);
       out = false;
@@ -143,10 +174,7 @@ export function ChapterButton({
           { duration: 420 }
         );
       }
-      // The browser may still send a click after a drag.
-      skipClick = true;
-      clearTimeout(unskip);
-      unskip = setTimeout(() => (skipClick = false), 350);
+      noClick();
       if (go) toggle(pull);
     };
 
@@ -171,10 +199,21 @@ export function ChapterButton({
     };
     const move = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" || !start) return;
+      // The release never came: another button was pressed, or a menu took it.
+      if (!(e.buttons & 1)) return end(true);
       if (dragging || Math.hypot(e.clientX - start.x, e.clientY - start.y) >= 5) drag(e.clientX, e.clientY);
     };
     const up = (e: PointerEvent) => e.pointerType === "mouse" && end(true);
     const cancel = (e: PointerEvent) => e.pointerType === "mouse" && end(false);
+    // Nothing more will be heard of this drag, so the button goes back. After a
+    // normal release there's nothing left to do here.
+    const lost = (e: PointerEvent) => e.pointerType === "mouse" && start && end(false);
+    const away = () => start && end(false);
+    // Anywhere on the page, in case the button itself isn't told.
+    const released = (e: PointerEvent) => e.pointerType === "mouse" && start && end(true);
+    window.addEventListener("pointerup", released);
+    window.addEventListener("mouseup", away);
+    window.addEventListener("blur", away);
 
     const click = (e: MouseEvent) => {
       if (!skipClick) return;
@@ -182,7 +221,7 @@ export function ChapterButton({
       e.stopPropagation();
     };
     // A long press would open the browser's link menu over the drag.
-    const menu = (e: Event) => start && e.preventDefault();
+    const menu = (e: Event) => (start || held) && e.preventDefault();
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") end(false);
       // Only for someone using the keyboard: after a click, Space scrolls.
@@ -191,7 +230,7 @@ export function ChapterButton({
       toggle({ x: 0, y: 1 });
     };
 
-    const stop = addTouchTarget(el, { start: begin, move: moveTo, end, moved: () => dragging });
+    const stop = addTouchTarget(el, { start: begin, move: moveTo, end, moved: () => dragging || held });
 
     const on: [string, (e: never) => unknown, AddEventListenerOptions?][] = [
       ["touchstart", touchStart, { passive: true }],
@@ -202,6 +241,7 @@ export function ChapterButton({
       ["pointermove", move],
       ["pointerup", up],
       ["pointercancel", cancel],
+      ["lostpointercapture", lost],
       ["click", click],
       ["contextmenu", menu],
       ["keydown", key],
@@ -209,21 +249,26 @@ export function ChapterButton({
     on.forEach(([type, fn, options]) => el.addEventListener(type, fn as EventListener, options));
     return () => {
       on.forEach(([type, fn, options]) => el.removeEventListener(type, fn as EventListener, options));
-      [unskip, done, shoot].forEach(clearTimeout);
+      window.removeEventListener("pointerup", released);
+      window.removeEventListener("mouseup", away);
+      window.removeEventListener("blur", away);
+      [unskip, done, shoot, hold].forEach(clearTimeout);
       stop();
     };
-  }, []);
+    // The other kind of link is another element, which needs its own listeners.
+  }, [holds, inApp]);
 
   const filled = fill ? fill.to : read;
   const far = fill ? Math.hypot(fill.from.x, fill.from.y) || 1 : 1;
+  const Tag = inApp ? Link : "a";
   return (
-    <a
+    <Tag
       ref={ref}
       {...readingLink(url)}
       draggable={false}
       aria-label={`Read ${label}${read ? ", marked as read" : ""}`}
       aria-keyshortcuts="Space"
-      title={`Click to open. Drag to mark as ${read ? "unread" : "read"}.`}
+      title={`Click to open. ${holds ? "Hold or swipe" : "Drag"} to mark as ${read ? "unread" : "read"}.`}
       className={cn(
         "relative z-10 flex h-9 min-w-9 touch-none select-none items-center justify-center rounded-md border px-2 text-sm tabular-nums transition-[background-color,border-color,box-shadow] [-webkit-touch-callout:none]",
         "data-dragging:z-20 data-dragging:cursor-grabbing data-dragging:shadow-lg data-ready:ring-2 data-ready:ring-foreground/70",
@@ -248,6 +293,6 @@ export function ChapterButton({
       <span className={cn("relative transition-colors duration-200", fill && (fill.to ? "delay-200" : "delay-100 duration-100"), filled && "text-primary-foreground")}>
         {children}
       </span>
-    </a>
+    </Tag>
   );
 }

@@ -25,7 +25,7 @@ export function LogReading({ today }: { today: number }) {
   const failed = { onError: (e: Error) => toast.error(e.message) };
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="flex h-11 items-center gap-1.5 rounded-[20px] pr-5 pl-4 text-sm font-semibold whitespace-nowrap text-white outline-none transition-opacity hover:opacity-75 focus-visible:ring-[3px] focus-visible:ring-white/50 active:opacity-60">
+      <button type="button" onClick={() => setOpen(true)} className="flex h-11 items-center gap-1.5 rounded-xl pr-5 pl-4 text-sm font-semibold whitespace-nowrap text-primary outline-none transition-opacity hover:opacity-75 focus-visible:ring-[3px] focus-visible:ring-ring/50 active:opacity-60">
         <Plus aria-hidden className="h-4 w-4" /> Log reading
       </button>
       {open && (
@@ -80,13 +80,13 @@ export function LogForm({
   const chapters = book ? Bible.getBookChapterCount(book) : 0;
   const last = book ? Bible.getChapterVerseCount(book, to) : 0;
   const end = verseTo ?? last;
-  const backwards = from === to && verseFrom > end;
+  const backwards = book > 0 && from === to && verseFrom > end;
 
   return (
     <Sheet calm open onClose={onClose} title={entry ? "Change reading" : "Log reading"}>
       {!dayFixed && (
         <Field id="log-date" label="Date">
-          <DateInput id="log-date" className="h-13 rounded-xl bg-card px-4 text-base md:text-base dark:bg-card" value={date} onChange={setDate} />
+          <DateInput id="log-date" className="h-13 rounded-xl bg-(--glass-bg) px-4 text-base md:text-base dark:bg-(--glass-bg)" value={date} onChange={setDate} />
         </Field>
       )}
       <Field id="log-book" label="Book">

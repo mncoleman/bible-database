@@ -10,7 +10,7 @@ import { CHAPTERS, chapterPath, runText } from "@/lib/plan/plan";
 import { cn } from "@/lib/utils";
 
 const step =
-  "flex h-13 w-13 shrink-0 items-center justify-center rounded-full text-primary outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-muted";
+  "flex h-13 w-13 shrink-0 items-center justify-center rounded-lg text-primary outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-muted";
 
 /** Finish a chapter and move on, without going back to a list. */
 export function ReaderBar({ at }: { at: number }) {
@@ -28,7 +28,7 @@ export function ReaderBar({ at }: { at: number }) {
   const nextLabel = onward === undefined ? "Finish" : `Next: ${name(onward)}`;
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:left-60 print:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-(--glass-bg) backdrop-blur-xl after:absolute after:inset-x-0 after:top-full after:h-40 after:bg-background pb-[env(safe-area-inset-bottom)] lg:left-60 print:hidden">
       <div className="mx-auto flex h-19 max-w-xl items-center gap-2 px-3">
         {at > 0 ? (
           <Link href={chapterPath(at - 1)} aria-label={`Previous, ${name(at - 1)}`} className={step}><ChevronLeft className="h-5 w-5" /></Link>

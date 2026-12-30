@@ -36,7 +36,7 @@ function Books() {
   const url = useChapterUrl();
   const part = useSearchParams().get("t") === "new" ? "new" : "old";
   const [q, setQ] = useState("");
-  const { read, loading } = useReading();
+  const { progress: read, loading } = useReading();
   const found = useMemo(() => (q.trim() ? find(q) : null), [q]);
   const open = (x: number) => (url(x).startsWith("/") ? router.push(url(x)) : window.location.assign(url(x)));
 
@@ -61,7 +61,7 @@ function Books() {
           placeholder="Try John 3"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          className="h-13 w-full rounded-xl bg-card pr-5 pl-12 text-lg shadow-(--card-shadow) outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="h-13 w-full rounded-xl bg-(--glass-bg) pr-5 pl-12 text-lg shadow-(--card-shadow) outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
         />
       </form>
       {found ? (
@@ -111,10 +111,10 @@ function Books() {
 /** A book, filling up as it's read. */
 function Tile({ b, percent, url }: { b: number; percent: number; url: string | null }) {
   const look =
-    "flex h-full min-h-19 flex-col justify-between gap-2.5 rounded-xl bg-card px-4 py-3.5 shadow-(--card-shadow) outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-muted";
+    "flex h-full min-h-19 flex-col justify-between gap-2.5 rounded-xl bg-(--glass-bg) px-3.5 py-3.5 shadow-(--card-shadow) outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-muted";
   const inside = (
     <>
-      <span className="flex items-center justify-between gap-2 font-semibold">
+      <span className="flex items-center justify-between gap-1 font-semibold">
         {bookName(b)}
         {percent >= 100 && <Check aria-label="Read" className="h-5 w-5 shrink-0 text-success" strokeWidth={3} />}
       </span>

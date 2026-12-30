@@ -1,15 +1,16 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useProbablySignedIn } from "@/hooks/use-me";
 import type { UserSettings } from "@/lib/types";
 import { planGoals } from "@/lib/plan/pace";
-import type { PlanConfig } from "@/lib/plan/plan";
+import { planId, type PlanConfig } from "@/lib/plan/plan";
 
 const KEY = ["reading-plan"];
+const QUEUE = ["plan-schedule"];
 
 /** The plan saved to the account. Not fetched when signed out. */
 export function useReadingPlan() {
@@ -26,10 +27,14 @@ export function useSaveReadingPlan() {
   return useMutation({
     mutationFn: async (body: { config: PlanConfig; setGoal?: boolean }) => {
       await settle(qc);
-      return api<{ config: PlanConfig }>("/api/plan", { method: "PUT", body: JSON.stringify(body) });
+      // The plan this one replaces, so a stale page can't overwrite a newer one.
+      const now = qc.getQueryData<PlanConfig | null>(KEY);
+      return api<{ config: PlanConfig }>("/api/plan", { method: "PUT", body: JSON.stringify({ ...body, ...(now !== undefined && { was: planId(now) }) }) });
     },
+    onError: () => void qc.invalidateQueries({ queryKey: KEY }),
     onSuccess: ({ config }, { setGoal }) => {
       qc.setQueryData(KEY, config);
+      void qc.invalidateQueries({ queryKey: QUEUE });
       if (setGoal) qc.invalidateQueries({ queryKey: ["user-settings"] });
     },
   });
@@ -67,7 +72,7 @@ function send(qc: QueryClient, before: PlanConfig, next: PlanConfig, undoable: b
   queue = queue.then(async () => {
     const setGoal = goalsFollow(qc, before);
     try {
-      await api("/api/plan", { method: "PUT", body: JSON.stringify({ config: next, setGoal }), keepalive: true });
+      await api("/api/plan", { method: "PUT", body: JSON.stringify({ config: next, setGoal, was: planId(before) }), keepalive: true });
       if (setGoal) await qc.invalidateQueries({ queryKey: ["user-settings"] });
       toast.success(undoable ? "Plan saved" : "Change undone", {
         id: "plan-saved",
@@ -129,8 +134,44 @@ export function useRemoveReadingPlan() {
   return useMutation({
     mutationFn: async () => {
       await settle(qc);
-      return api("/api/plan", { method: "DELETE" });
+      return api<{ config: PlanConfig | null }>("/api/plan", { method: "DELETE" });
     },
-    onSuccess: () => qc.setQueryData(KEY, null),
+    // The next one lined up, if any, takes its place.
+    onSuccess: ({ config }) => {
+      qc.setQueryData(KEY, config ?? null);
+      void qc.invalidateQueries({ queryKey: QUEUE });
+      void qc.invalidateQueries({ queryKey: ["user-settings"] });
+    },
   });
+}
+
+/** At midnight a scheduled plan may take over, also for a page left open. */
+export function useFreshPlan(today: number | null) {
+  const qc = useQueryClient();
+  const seen = useRef(today);
+  useEffect(() => {
+    if (seen.current !== null && seen.current !== today) {
+      void qc.invalidateQueries({ queryKey: KEY });
+      void qc.invalidateQueries({ queryKey: QUEUE });
+    }
+    seen.current = today;
+  }, [today, qc]);
+}
+
+/** The plans lined up after the current one, soonest first. */
+export function usePlanSchedule() {
+  const qc = useQueryClient();
+  const signedIn = useProbablySignedIn();
+  const { data: queue = [] } = useQuery({
+    queryKey: QUEUE,
+    queryFn: async () => (await api<{ queue: PlanConfig[] }>("/api/plan/schedule")).queue,
+    enabled: signedIn,
+  });
+  const change = useMutation({
+    mutationFn: (body: { add: PlanConfig } | { remove: number }) =>
+      api<{ queue: PlanConfig[] }>("/api/plan/schedule", { method: "POST", body: JSON.stringify(body) }),
+    onSuccess: (r) => qc.setQueryData(QUEUE, r.queue),
+    onError: (e) => toast.error(e.message),
+  });
+  return { queue, change: change.mutate, busy: change.isPending };
 }

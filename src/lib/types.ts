@@ -1,4 +1,5 @@
 import type { Dashboard } from "@/lib/dashboard";
+import type { NotifyPrefs } from "@/lib/notify-prefs";
 
 export type LogEntry = {
   id: string;
@@ -24,7 +25,11 @@ export type UserSettings = {
   guide_done: boolean;
   display_name: string | null;
   timezone: string | null;
+  notify_prefs?: NotifyPrefs | null;
+  reminder_time?: string | null;
   dashboard: Dashboard | null;
+  /** Teo's version of the app. Missing until its column is added. */
+  teo_view?: boolean;
   // Color customization (HSL format: "220 70% 50%")
   primary_light: string | null;
   accent_light: string | null;

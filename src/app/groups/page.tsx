@@ -43,7 +43,7 @@ function Friends() {
 
   if (!data) {
     return (
-      <Page title="Friends">
+      <Page title="Groups">
         {error ? (
           <Surface className="space-y-4 p-6 text-center">
             <p>This page didn&apos;t load.</p>
@@ -59,7 +59,7 @@ function Friends() {
 
   return (
     <Page
-      title="Friends"
+      title="Groups"
       action={
         <TextButton onClick={() => setAdding("menu")}>
           <Plus aria-hidden className="h-5 w-5" /> Add
@@ -71,7 +71,7 @@ function Friends() {
           {data.requests.map((r) => <Request key={r.id} person={r} />)}
         </List>
       )}
-      <List title="Groups">
+      <List title="Your groups">
         {data.groups.map((g) => (
           <Row key={g.id} label={g.name} note={`${g.readToday} of ${g.members} read today`} lead={<Ring percent={(g.readToday / Math.max(1, g.members)) * 100} size={44} />} href={`/groups/${g.id}`} />
         ))}
@@ -104,7 +104,7 @@ function Request({ person: r }: { person: Named }) {
             type="button"
             disabled={busy}
             onClick={() => run("answer", { user: r.id, accept: true })}
-            className="h-10 whitespace-nowrap rounded-full bg-primary px-3.5 text-sm font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+            className="h-10 whitespace-nowrap rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
           >
             Accept
           </button>
@@ -113,7 +113,7 @@ function Request({ person: r }: { person: Named }) {
             disabled={busy}
             aria-label={`Decline ${r.name}`}
             onClick={() => run("answer", { user: r.id, accept: false })}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
           >
             <X className="h-5 w-5" />
           </button>
@@ -125,14 +125,14 @@ function Request({ person: r }: { person: Named }) {
 
 function JoinRow({ name }: { name: string }) {
   const { join, busy } = useJoinChallenge();
-  return <Row label={name} note="Join to see each other's progress" disabled={busy} onClick={() => join(name)} />;
+  return <Row label={name} help="Join to see each other's progress" disabled={busy} onClick={() => join(name)} />;
 }
 
 function SetUp({ data, joining, inviting }: { data: Social; joining: boolean; inviting: boolean }) {
   const { join, busy } = useJoinChallenge();
   const group = joining ? data.challenge : null;
   return (
-    <Page title={inviting ? "Invite a friend" : "Friends"}>
+    <Page title={inviting ? "Invite a friend" : "Groups"}>
       <Surface className="space-y-5 p-6">
         <div>
           <h2 className="text-xl font-bold tracking-tight">What&apos;s your name?</h2>
@@ -162,7 +162,7 @@ function AddSheet({ first, onClose }: { first: Step; onClose: () => void }) {
       open
       onClose={onClose}
       title={{ menu: "Add", link: "Invite a friend", find: "Find someone", group: "Start a group" }[step]}
-      note={step === "link" ? "Send them this link. It adds one person and works for 14 days." : undefined}
+      help={step === "link" ? "Send them this link. It adds one person and works for 14 days." : undefined}
     >
       {step === "menu" && (
         <List>
@@ -186,7 +186,7 @@ function AddSheet({ first, onClose }: { first: Step; onClose: () => void }) {
             if (g) router.push(`/groups/${g.id}`);
           }}
         >
-          <Input aria-label="Group name" placeholder="Group name" className="h-13 bg-card px-4 text-base" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={60} />
+          <Input aria-label="Group name" placeholder="Group name" className="h-13 bg-(--glass-bg) px-4 text-base" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={60} />
           <BigButton type="submit" disabled={busy}>Create</BigButton>
         </form>
       )}

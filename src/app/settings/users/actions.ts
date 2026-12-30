@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { ADMIN_EMAIL, isAdminEmail, requireAdmin } from "@/lib/admin";
+import { ADMIN_EMAIL, isAdminEmail, mayManage, requireAdmin, requireOwner } from "@/lib/admin";
 import { createLoginLink } from "@/lib/auth/login-links";
 import { endSessions } from "@/lib/auth/server";
 import { findUserById, unlinkTelegram, type DbUser } from "@/lib/auth/users";
@@ -29,6 +29,8 @@ export type AdminUser = {
   groups: string[];
   plan: string | null;
   isAdmin: boolean;
+  /** The one who can make others admins. */
+  isOwner: boolean;
 };
 
 export type Result = { ok: boolean; message: string };
@@ -36,10 +38,26 @@ export type Result = { ok: boolean; message: string };
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const GONE: Result = { ok: false, message: "That user no longer exists." };
 
-/** The account to change, after checking who's asking. */
-async function target(id: string): Promise<DbUser | null> {
-  await requireAdmin();
-  return typeof id === "string" && UUID.test(id) ? findUserById(id) : null;
+const PROTECTED: Result = { ok: false, message: "Only the owner can change an admin's account." };
+
+/** The account to change, after checking who's asking. An admin's account is
+ *  the owner's to change: with someone's email, you could sign in as them. */
+async function target(id: string): Promise<DbUser | Result> {
+  const me = await requireAdmin();
+  const user = typeof id === "string" && UUID.test(id) ? await findUserById(id) : null;
+  if (!user) return GONE;
+  return (await mayManage(me, user.id)) ? user : PROTECTED;
+}
+
+/** Makes someone an admin, or takes it away. */
+export async function setAdmin(id: string, on: boolean): Promise<Result> {
+  await requireOwner();
+  const user = typeof id === "string" && UUID.test(id) ? await findUserById(id) : null;
+  if (!user) return GONE;
+  if (isAdminEmail(user.email)) return { ok: false, message: "The owner is always an admin." };
+  await db.query("update users set is_admin = $2 where id = $1", [id, on === true]);
+  revalidatePath("/settings/users");
+  return { ok: true, message: on === true ? "They're an admin now" : "They're no longer an admin" };
 }
 
 export type Invite = {
@@ -57,8 +75,8 @@ export type Invite = {
 export async function listUsers(): Promise<AdminUser[]> {
   await requireAdmin();
   await loadPlans();
-  const { rows } = await db.query<Omit<AdminUser, "plan" | "isAdmin"> & { config: unknown }>(
-    `select u.id, u.email, u.name, s.display_name, s.username, u.password_hash is not null as has_password,
+  const { rows } = await db.query<Omit<AdminUser, "plan" | "isAdmin" | "isOwner"> & { config: unknown; made_admin: boolean | null }>(
+    `select u.id, (to_jsonb(u) ->> 'is_admin')::boolean as made_admin, u.email, u.name, s.display_name, s.username, u.password_hash is not null as has_password,
             t.user_id is not null as has_telegram, t.telegram_username, u.created_at, u.last_sign_in_at, p.config,
             (select max(date) from log_entries l where l.user_id = u.id) as last_read,
             array(select g.name from group_members m join groups g on g.id = m.group_id
@@ -69,9 +87,9 @@ export async function listUsers(): Promise<AdminUser[]> {
      left join reading_plans p on p.user_id = u.id
      order by lower(coalesce(nullif(u.name, ''), s.display_name, u.email)), u.created_at`
   );
-  return rows.map(({ config, ...u }) => {
+  return rows.map(({ config, made_admin, ...u }) => {
     const c = parseConfig(config);
-    return { ...u, plan: c && (inGroupPlan(c) ? cycleByKey(c.k)!.plan.name : "Own plan"), isAdmin: isAdminEmail(u.email) };
+    return { ...u, plan: c && (inGroupPlan(c) ? cycleByKey(c.k)!.plan.name : "Own plan"), isAdmin: isAdminEmail(u.email) || made_admin === true, isOwner: isAdminEmail(u.email) };
   });
 }
 
@@ -95,13 +113,13 @@ export async function decide(id: string, approve: boolean): Promise<Result> {
 /** For someone who was approved but hasn't managed to sign in. */
 export async function resendWelcome(id: string): Promise<Result> {
   const user = await target(id);
-  if (!user) return GONE;
+  if ("ok" in user) return user;
   return email(user, (to) => emailApproval(user.id, to, user.name || "there"), "Welcome email sent");
 }
 
 export async function sendPasswordReset(id: string): Promise<Result> {
   const user = await target(id);
-  if (!user) return GONE;
+  if ("ok" in user) return user;
   return email(
     user,
     async (to) => sendPasswordResetEmail(to, await createLoginLink(user.id, 24 * 60, true)),
@@ -121,13 +139,13 @@ async function email(user: DbUser, send: (to: string) => Promise<void>, done: st
 
 export async function updateAccount(id: string, v: { name: string; email: string }): Promise<Result> {
   const user = await target(id);
-  if (!user) return GONE;
+  if ("ok" in user) return user;
   const name = cleanText(v?.name, 80).toWellFormed();
   const address = cleanText(v?.email, 255).toLowerCase();
   const changed = address !== (user.email ?? "").toLowerCase();
   if (changed) {
     if (isAdminEmail(user.email) || address === ADMIN_EMAIL.toLowerCase()) {
-      return { ok: false, message: "The admin's email address can't be changed here." };
+      return { ok: false, message: "The owner's email address can't be changed here." };
     }
     if (!address) return { ok: false, message: "An email address can be changed, but not removed." };
     if (!isEmail(address)) return { ok: false, message: "Enter a valid email address." };
@@ -151,7 +169,7 @@ export async function updateAccount(id: string, v: { name: string; email: string
 
 export async function signOutUser(id: string): Promise<Result> {
   const user = await target(id);
-  if (!user) return GONE;
+  if ("ok" in user) return user;
   await db.query("delete from login_tokens where user_id = $1", [id]);
   await endSessions(id);
   return { ok: true, message: "Signed out on every device" };
@@ -159,7 +177,7 @@ export async function signOutUser(id: string): Promise<Result> {
 
 export async function unlinkUserTelegram(id: string): Promise<Result> {
   const user = await target(id);
-  if (!user) return GONE;
+  if ("ok" in user) return user;
   if (!user.email) return { ok: false, message: "Telegram is the only way into this account. Add an email address first." };
   await unlinkTelegram(id);
   revalidatePath("/settings/users");
@@ -205,8 +223,8 @@ export async function revokeInvite(id: string) {
 
 export async function deleteUser(id: string): Promise<Result> {
   const user = await target(id);
-  if (!user) return GONE;
-  if (isAdminEmail(user.email)) return { ok: false, message: "The admin's account can't be deleted here." };
+  if ("ok" in user) return user;
+  if (isAdminEmail(user.email)) return { ok: false, message: "The owner's account can't be deleted here." };
   // log_entries / user_settings / telegram_identities all cascade on delete.
   await db.query("delete from users where id = $1", [id]);
   revalidatePath("/settings/users");
