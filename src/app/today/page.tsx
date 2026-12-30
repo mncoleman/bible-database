@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Book } from "@/components/simple/book";
 import { ChapterLink } from "@/components/simple/chapter-link";
 import { bigButton } from "@/components/simple/classes";
 import { TeoHome } from "@/components/teo/home";
@@ -89,20 +90,23 @@ function Hero({ r, over, source, title, children }: { r: R; over?: string; /** S
   const today = r.today!;
   return (
     <>
-    <TabbedSurface beside={<Greeting today={today} />} tab={<LogReading today={today} />} className="p-6">
+    <TabbedSurface night beside={<Greeting today={today} />} tab={<LogReading today={today} />} className="p-6">
       {(over || source) && (
         <div className="mb-1 flex items-center justify-between gap-4">
           <p className="min-w-0 text-muted-foreground">{over}</p>
           {source && <ReadingSource />}
         </div>
       )}
+      <div className="flex items-center justify-between gap-5">
       {/* A long day's reading is smaller, so no name is cut in two. */}
-      <h2 className={cn("font-bold tracking-tight break-words", long ? "text-xl leading-snug" : "text-[1.75rem] leading-[1.12] text-balance")}>{title.split(", ").map((part, i, all) => (
+      <h2 className={cn("min-w-0 font-bold tracking-tight break-words", long ? "text-xl leading-snug" : "text-[1.75rem] leading-[1.12] text-balance")}>{title.split(", ").map((part, i, all) => (
           // Each reading stays on one line when it fits.
           <span key={i}>
             <span className={long ? "inline-block" : undefined}>{part}{i < all.length - 1 && ","}</span>{" "}
           </span>
         ))}</h2>
+        <Book className={cn("-mr-1", long ? "h-18 w-18 max-[359px]:hidden" : "h-22 w-22")} />
+      </div>
       <div className="mt-6">{children}</div>
     </TabbedSurface>
     <Week r={r} today={today} />
