@@ -73,7 +73,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const reading = /^\/read\/./.test(pathname);
 
   // The four main screens carry the name; the ones inside them have a way back.
-  const home = TABS.some((t) => t.href === pathname);
+  const home = TABS.some((t) => t.href === pathname) || (metrics && pathname === METRICS.href);
 
   // Reached from Settings, and as wide as the screen.
   const inner = under(pathname, "/resources") || under(pathname, "/challenge") || pathname.startsWith("/settings/");
