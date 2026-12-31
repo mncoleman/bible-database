@@ -9,11 +9,12 @@ import { ChapterChecklist } from "@/components/simple/chapter-checklist";
 import { ChapterLink } from "@/components/simple/chapter-link";
 import { bigButton } from "@/components/simple/classes";
 import { DaySheet } from "@/components/simple/day-sheet";
-import { Greeting, longDate } from "@/components/simple/greeting";
+import { DayLine, Greeting, longDate } from "@/components/simple/greeting";
 import { LogReading } from "@/components/simple/log-form";
 import { PersonRow, byToday } from "@/components/simple/people";
 import { PersonSheet } from "@/components/simple/person-sheet";
 import { TabbedSurface } from "@/components/simple/tabbed-surface";
+import { Week, WeekSkeleton } from "@/components/simple/week";
 import { BigButton, List, Ring, Row, Shortcuts, Surface } from "@/components/simple/ui";
 import { Arrange } from "@/components/teo/arrange";
 import { SelectChapters } from "@/components/teo/select-chapters";
@@ -55,8 +56,10 @@ export function TeoHome() {
   if (r.loading || r.today === null || !entries || socialLoading) {
     return (
       <div role="status" aria-label="Loading" className="mx-auto mt-3 w-full max-w-xl lg:mt-4">
+        <Greeting beside />
+        {dashboard.week && <WeekSkeleton />}
         <div className="pr-[calc(8.52rem+15px)]">
-          <Greeting beside today={r.today} />
+          <DayLine today={r.today} />
         </div>
         <div className="h-96 animate-pulse rounded-xl bg-skeleton" />
       </div>
@@ -107,7 +110,7 @@ export function TeoHome() {
       cards[block[0]]
     );
     return first ? (
-      <TabbedSurface key={block[0]} beside={<Greeting beside today={today} />} tab={<LogReading today={today} />}>{inside}</TabbedSurface>
+      <TabbedSurface key={block[0]} beside={<DayLine today={today} />} tab={<LogReading today={today} />}>{inside}</TabbedSurface>
     ) : (
       <Surface key={block[0]} className="overflow-hidden">{inside}</Surface>
     );
@@ -116,12 +119,15 @@ export function TeoHome() {
   return (
     <div className="relative mx-auto mt-3 w-full max-w-xl space-y-6 lg:mt-4">
       <Arrange dashboard={dashboard} className="absolute top-0 right-0 z-10" />
-      {lead < 0 && (
-        <TabbedSurface beside={<Greeting beside today={today} />} tab={<LogReading today={today} />} className="p-6">
-          <Link href="/plan" className={bigButton}>Reading plan</Link>
-        </TabbedSurface>
-      )}
-      {lead >= 0 && draw(blocks[lead], true)}
+      <div>
+        <Greeting beside />
+        {dashboard.week && <Week r={r} today={today} />}
+        {lead >= 0 ? draw(blocks[lead], true) : (
+          <TabbedSurface beside={<DayLine today={today} />} tab={<LogReading today={today} />} className="p-6">
+            <Link href="/plan" className={bigButton}>Reading plan</Link>
+          </TabbedSurface>
+        )}
+      </div>
       {social?.challenge && (
         <List>
           <Row label={`Join ${social.challenge.name}`} disabled={joining} onClick={() => (social.profile.name ? join(social.challenge!.name) : router.push("/groups?join=challenge"))} />

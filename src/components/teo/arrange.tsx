@@ -129,7 +129,8 @@ export function Arrange({ dashboard, className }: { dashboard: Dashboard; classN
             );
           })}
         </ul>
-        <CheckRow on={!dashboard.noCounts} label="Verse counts" onChange={(on) => set({ order, hidden: dashboard.hidden, noCounts: !on })} />
+        <CheckRow on={!dashboard.noCounts} label="Verse counts" onChange={(on) => set({ ...dashboard, order, noCounts: !on })} />
+        <CheckRow on={!!dashboard.week} label="Last seven days" onChange={(on) => set({ ...dashboard, order, week: on })} />
         <Button variant="outline" className="justify-self-start" onClick={() => { setDropped(null); set(parseDashboard(null)); }}>
           Reset
         </Button>

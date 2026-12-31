@@ -12,7 +12,10 @@ import { WEEKDAYS, dateOf, entriesFor, shortDate, toIso } from "@/lib/plan/plan"
 import type { LogEntry } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-/** The last seven days, each with a check. Tapping an open one checks it off:
+/** Holds its place while the page loads. */
+export const WeekSkeleton = () => <div className="mb-4 h-[5.875rem] animate-pulse rounded-xl bg-skeleton" />;
+
+/** The last seven days, each with a check, under the name. Tapping an open one checks it off:
  *  that day's plan reading is logged on that day, or without one it asks what
  *  they read. Tapping a checked one opens what was read. */
 export function Week({ r, today }: { r: ReturnType<typeof useReading>; today: number }) {
@@ -46,7 +49,7 @@ export function Week({ r, today }: { r: ReturnType<typeof useReading>; today: nu
 
   return (
     <>
-      <Surface role="group" aria-label="Last seven days" className="grid grid-cols-7 px-2 py-3">
+      <Surface role="group" aria-label="Last seven days" className="mb-4 grid grid-cols-7 px-2 py-3">
         {Array.from({ length: 7 }, (_, i) => {
           const d = today - 6 + i;
           const on = days.has(toIso(d));

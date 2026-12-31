@@ -17,6 +17,8 @@ export type Dashboard = {
   hidden: CardId[];
   /** The verse counts under the meters are turned off. */
   noCounts?: boolean;
+  /** The last seven days are shown under the name. */
+  week?: boolean;
 };
 
 const isMeter = (id: CardId) => id === "goal" || id === "completion";
@@ -35,7 +37,7 @@ export function dashboardBlocks({ order, hidden }: Dashboard): CardId[][] {
 /** Cleans saved or posted input. Cards added to the app later show up in
  *  their usual place. */
 export function parseDashboard(v: unknown): Dashboard {
-  const o = (v && typeof v === "object" ? v : {}) as { order?: unknown; hidden?: unknown; noCounts?: unknown };
+  const o = (v && typeof v === "object" ? v : {}) as { order?: unknown; hidden?: unknown; noCounts?: unknown; week?: unknown };
   const known = (x: unknown) =>
     Array.isArray(x) ? CARDS.map((c) => c.id).filter((id) => x.includes(id)) : [];
   const saved = Array.isArray(o.order) ? [...new Set(o.order)] : [];
@@ -43,5 +45,5 @@ export function parseDashboard(v: unknown): Dashboard {
   CARDS.forEach((c, i) => {
     if (!order.includes(c.id)) order.splice(i, 0, c.id);
   });
-  return { order, hidden: known(o.hidden), ...(o.noCounts === true && { noCounts: true }) };
+  return { order, hidden: known(o.hidden), ...(o.noCounts === true && { noCounts: true }), ...(o.week === true && { week: true }) };
 }

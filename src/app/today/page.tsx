@@ -6,13 +6,13 @@ import { useRouter } from "next/navigation";
 import { ChapterLink } from "@/components/simple/chapter-link";
 import { bigButton } from "@/components/simple/classes";
 import { TeoHome } from "@/components/teo/home";
-import { Greeting, longDate } from "@/components/simple/greeting";
+import { DayLine, Greeting, longDate } from "@/components/simple/greeting";
 import { ChapterChecklist } from "@/components/simple/chapter-checklist";
 import { LogReading } from "@/components/simple/log-form";
 import { ReadingSource } from "@/components/simple/reading-source";
 import { TabbedSurface } from "@/components/simple/tabbed-surface";
 import { BigButton, List, Row, Shortcuts, Surface } from "@/components/simple/ui";
-import { Week } from "@/components/simple/week";
+import { Week, WeekSkeleton } from "@/components/simple/week";
 import { useChapterUrl } from "@/hooks/use-chapter-url";
 import { useReading } from "@/hooks/use-reading";
 import { usePlanSchedule } from "@/hooks/use-reading-plan";
@@ -55,8 +55,10 @@ function SimpleHome() {
       {r.loading || isNew || r.today === null ? (
         <div role="status" aria-label="Loading">
           {/* As wide as the edge will be, so nothing moves. */}
+          <Greeting />
+          <WeekSkeleton />
           <div className="pr-[calc(8.52rem+15px)]">
-            <Greeting today={r.today} />
+            <DayLine today={r.today} />
           </div>
           <div className="h-96 animate-pulse rounded-xl bg-skeleton" />
         </div>
@@ -83,13 +85,15 @@ function SimpleHome() {
 
 type R = ReturnType<typeof useReading>;
 
-/** What to read, and the way in, with the last seven days under it. */
+/** The name, the last seven days, then what to read and the way in. */
 function Hero({ r, over, source, title, children }: { r: R; over?: string; /** Shows the translation, and a way to change it. */ source?: boolean; title: string; children: React.ReactNode }) {
   const long = title.length > 28;
   const today = r.today!;
   return (
-    <>
-    <TabbedSurface beside={<Greeting today={today} />} tab={<LogReading today={today} />} className="p-6">
+    <div>
+    <Greeting />
+    <Week r={r} today={today} />
+    <TabbedSurface beside={<DayLine today={today} />} tab={<LogReading today={today} />} className="p-6">
       {(over || source) && (
         <div className="mb-1 flex items-center justify-between gap-4">
           <p className="min-w-0 text-muted-foreground">{over}</p>
@@ -105,8 +109,7 @@ function Hero({ r, over, source, title, children }: { r: R; over?: string; /** S
         ))}</h2>
       <div className="mt-6">{children}</div>
     </TabbedSurface>
-    <Week r={r} today={today} />
-    </>
+    </div>
   );
 }
 
