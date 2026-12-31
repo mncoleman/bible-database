@@ -20,8 +20,10 @@ export function Greeting({ today, beside }: { today: number | null; /** There's 
       <div className="flex h-11 items-center justify-center text-[0.875rem] whitespace-nowrap text-muted-foreground lg:justify-start lg:pl-1.5">
         {today !== null && (
           <p>
-            <span className="max-[359px]:hidden">{longDate(today)}</span>
-            <span className="min-[360px]:hidden">{WEEKDAYS[dateOf(today).w].slice(0, 3)}, {shortDate(today)}</span>
+            {/* Phones get a short month, so long dates keep clear of the tab. */}
+            <span className="max-sm:hidden">{longDate(today)}</span>
+            <span className="max-[375px]:hidden sm:hidden">{WEEKDAYS[dateOf(today).w]}, {shortDate(today)}</span>
+            <span className="min-[375px]:hidden">{WEEKDAYS[dateOf(today).w].slice(0, 3)}, {shortDate(today)}</span>
           </p>
         )}
       </div>
