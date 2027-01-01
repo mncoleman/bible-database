@@ -122,6 +122,23 @@ function recent(entries: { date: string; start_verse_id: number; end_verse_id: n
     }));
 }
 
+/** What Bible Bot needs to fetch someone's picture, if `me` can see their name:
+ *  themselves, a friend or request, a shared group, or a public profile. */
+export async function photoChatId(me: string, id: string): Promise<string | null> {
+  const { rows } = await db.query<{ chat: string | null }>(
+    `select t.chat_user_id as chat
+     from telegram_identities t join user_settings s on s.user_id = t.user_id
+     where t.user_id = $2 and s.display_name is not null and (
+       t.user_id = $1 or s.findable
+       or exists (select 1 from friendships f where $1 in (f.user_a, f.user_b) and $2 in (f.user_a, f.user_b)
+                  and (f.status <> 'declined' or f.requested_by = $1))
+       or exists (select 1 from group_members a join group_members b on b.group_id = a.group_id
+                  where a.user_id = $1 and b.user_id = $2))`,
+    [me, id]
+  );
+  return rows[0]?.chat ?? null;
+}
+
 const summarize = (g: { id: string; name: string; is_challenge: boolean }, people: Person[]): GroupSummary => ({
   id: g.id,
   name: g.name,

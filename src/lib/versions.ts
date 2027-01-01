@@ -84,6 +84,7 @@ export const FEATURES: { area: string; list: Feature[] }[] = [
       both(46, "What a friend read this week"),
       both(47, "Challenge status inside its group"),
       both(64, "Filter the challenge group by plan"),
+      both(69, "Telegram pictures beside names"),
     ],
   },
   {

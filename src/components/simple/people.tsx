@@ -9,7 +9,7 @@ export const standingText = (p: Person) => (p.state === "behind" ? `${count(p.da
 
 export const PersonRow = ({ person: p, you, onOpen }: { person: Person; you?: boolean; onOpen: () => void }) => (
   <Row
-    lead={<Avatar name={p.name} />}
+    lead={<Avatar id={p.id} name={p.name} />}
     label={you ? `${p.name} (you)` : p.name}
     note={standingText(p)}
     onClick={onOpen}

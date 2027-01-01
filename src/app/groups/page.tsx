@@ -96,7 +96,7 @@ function Request({ person: r }: { person: Named }) {
   return (
     <Row
       // The smallest phones need the room for the name.
-      lead={<span className="max-[359px]:hidden"><Avatar name={r.name} /></span>}
+      lead={<span className="max-[359px]:hidden"><Avatar id={r.id} name={r.name} /></span>}
       label={r.name}
       trail={
         <span className="-mr-2.5 flex shrink-0 items-center">
@@ -255,7 +255,7 @@ function Find() {
               return (
                 <Row
                   key={p.id}
-                  lead={<Avatar name={p.name} />}
+                  lead={<Avatar id={p.id} name={p.name} />}
                   label={p.name}
                   note={p.username && `@${p.username}`}
                   value={p.link === "friend" ? "Friend" : p.link === "sent" ? "Sent" : p.link === "received" ? "Accept" : "Add"}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -279,12 +280,31 @@ export const Bar = ({ percent, label }: { percent: number; label: string }) => (
   </div>
 );
 
-export function Avatar({ name }: { name: string }) {
+/** A picture over someone's initials, which stay when there is none. Put it in
+ *  something `relative overflow-hidden`. */
+export function Photo({ src }: { src: string }) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      onLoad={() => setLoaded(true)}
+      onError={() => setLoaded(false)}
+      className={cn("absolute inset-0 h-full w-full object-cover", !loaded && "opacity-0")}
+    />
+  );
+}
+
+/** Someone's Telegram picture, or their initials. */
+export function Avatar({ id, name }: { id: string; name: string }) {
   const words = name.split(/\s+/).filter(Boolean);
   const letters = [words[0], words.length > 1 ? words.at(-1)! : ""].map((w) => [...(w ?? "")][0] ?? "").join("");
   return (
-    <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold text-foreground">
+    <span aria-hidden className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-sm font-semibold text-foreground">
       {letters.toUpperCase()}
+      <Photo key={id} src={`/api/social/photo/${id}`} />
     </span>
   );
 }

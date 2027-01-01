@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
+import { Photo } from "@/components/simple/ui";
 import { cn } from "@/lib/utils";
 import type { Me } from "@/hooks/use-me";
 
@@ -13,21 +13,12 @@ function initials(name: string) {
 
 /** Their Telegram picture, or their initials until it loads and without one. */
 export function AccountPicture({ me, name, className }: { me: Me; name?: string | null; className?: string }) {
-  const [loaded, setLoaded] = useState(false);
   return (
     <span className={cn("relative flex items-center justify-center overflow-hidden rounded-full bg-(--glass-bg) text-xs font-semibold text-foreground shadow-(--card-shadow) transition-colors", className)}>
       {initials(name || me.name || me.email)}
       {me.hasTelegram && (
         // The id keeps one person's picture from showing for the next one here.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          key={me.id}
-          src={`/api/me/photo?${me.id}`}
-          alt=""
-          onLoad={() => setLoaded(true)}
-          onError={() => setLoaded(false)}
-          className={`absolute inset-0 h-full w-full object-cover ${loaded ? "" : "opacity-0"}`}
-        />
+        <Photo key={me.id} src={`/api/me/photo?${me.id}`} />
       )}
     </span>
   );
