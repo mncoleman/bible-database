@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { buildPlan, dayRuns, minutesText, parseConfig, readChapters, runText, toIso } from "@/lib/plan/plan";
+import { buildPlan, dayRuns, minutesText, storedConfig, readChapters, runText, toIso } from "@/lib/plan/plan";
 import { loadPlans } from "@/lib/plan/store";
 import { wants, type NotifyPrefs } from "@/lib/notify-prefs";
 import { push } from "@/lib/push";
@@ -68,7 +68,7 @@ export async function sendReminders(now = new Date()) {
 /** Today's reading in a line, or null when there's nothing left to read. */
 async function readingFor(userId: string, today: number): Promise<string | null> {
   const { rows } = await db.query<{ config: unknown }>("select config from reading_plans where user_id = $1", [userId]);
-  const config = parseConfig(rows[0]?.config);
+  const config = storedConfig(rows[0]?.config);
   const day = config && buildPlan(config).days.find((d) => d.d === today);
   if (!day) return null;
   const { rows: entries } = await db.query<{ date: string; start_verse_id: number; end_verse_id: number }>(

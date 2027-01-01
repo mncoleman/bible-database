@@ -327,7 +327,7 @@ function Ready({ r, name }: { r: ReturnType<typeof useReading>; name?: string })
       <Surface className="p-6">
         <div className="flex items-center justify-between gap-5">
           <div className="min-w-0">
-            <p className="mb-1 text-muted-foreground">{r.waiting ? `Starts ${shortDate(r.plan!.start)}` : r.day ? `Today · ${minutesText(r.day.words) || "under a minute"}` : "Today"}</p>
+            <p className="mb-1 text-muted-foreground">{r.early ? `Starts ${shortDate(r.plan!.start)}` : r.day ? `Today · ${minutesText(r.day.words) || "under a minute"}` : "Today"}</p>
             <h2 className="text-[1.75rem] leading-[1.12] font-bold tracking-tight text-balance break-words">{(r.day && dayText(r.day)) || "Your reading"}</h2>
           </div>
           <AnimatedBibleLogo className="-mr-2 h-22 w-22 shrink-0" />

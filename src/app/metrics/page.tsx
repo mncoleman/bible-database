@@ -35,7 +35,7 @@ export default function YouPage() {
   // Of the running plan's own chapters.
   const all = (r.running && r.built?.all) || [];
   const percent = all.length ? (all.filter((x) => r.progress.has(x)).length / all.length) * 100 : 0;
-  const [when, name] = r.waiting ? [shortDate(r.plan!.start), "Plan starts"] : r.running ? [shortDate(r.plan!.end), "Plan ends"] : ["None", "Plan"];
+  const [when, name] = r.early ? [shortDate(r.plan!.start), "Plan starts"] : r.running ? [shortDate(r.plan!.end), "Plan ends"] : ["None", "Plan"];
   const streak = streakOf(days, r.today);
 
   return (

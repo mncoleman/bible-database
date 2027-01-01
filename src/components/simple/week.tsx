@@ -30,7 +30,7 @@ export function Week({ r, today }: { r: ReturnType<typeof useReading>; today: nu
   const tap = async (d: number) => {
     if (busy) return;
     if (days.has(toIso(d))) return setOpen({ day: d, form: false });
-    const plan = r.waiting ? undefined : r.built?.days.find((x) => x.d === d);
+    const plan = r.early && d === today ? r.day : r.built?.days.find((x) => x.d === d);
     const left = plan ? [...plan.ch, ...plan.extra].filter((x) => !r.read.has(x)) : [];
     if (!left.length) return setOpen({ day: d, form: true });
     setBusy(true);

@@ -8,10 +8,9 @@ import { useMe } from "@/hooks/use-me";
 import { useUserSettings } from "@/hooks/use-user-settings";
 import { api } from "@/lib/api";
 import { forgetKeptPlan, keepPlan, keptPlan, loadLocal, saveLocal } from "@/lib/plan/device";
-import { chaptersRead, countsFrom, entriesFor, localToday, planTitle, toHash, toIso, type PlanConfig } from "@/lib/plan/plan";
+import { chaptersRead, countsFrom, entriesFor, localToday, openEarly, planTitle, samePlan, toHash, toIso, type PlanConfig } from "@/lib/plan/plan";
 
 const noop = () => () => {};
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Says the plan they chose is coming along. In the request form it also goes
  *  with the request, because the email that answers it may be opened on another
@@ -45,9 +44,9 @@ async function save(cfg: PlanConfig) {
 async function bringProgress(cfg: PlanConfig) {
   const local = loadLocal();
   const done = local.plans[cfg.k]?.done ?? [];
-  if (done.length && localToday() >= cfg.start) {
+  if (done.length) {
     const log = await api<Parameters<typeof chaptersRead>[0]>("/api/log-entries");
-    const read = chaptersRead(log, countsFrom(cfg));
+    const read = chaptersRead(log, countsFrom(openEarly(cfg, localToday())));
     const entries = entriesFor(done.filter((x) => !read.has(x)), toIso(localToday()));
     if (entries.length) await api("/api/log-entries/bulk", { method: "POST", body: JSON.stringify({ entries }) });
   }
@@ -89,7 +88,7 @@ export function KeptPlanSync() {
       if (current) {
         // Never replaced without asking: the plan page offers to switch.
         if (!asked) return;
-        if (same(current, cfg)) await bringProgress(cfg);
+        if (samePlan(current, cfg)) await bringProgress(current);
         else router.push(`/plan#${toHash(cfg)}`);
       } else if (asked) {
         await save(cfg);

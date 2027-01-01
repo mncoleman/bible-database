@@ -33,7 +33,7 @@ export function paceFor(o: {
 }): Pace | null {
   const today = fromIso(o.today)!;
   if (o.plan) {
-    if (today < o.plan.start || today > o.plan.end) return null;
+    if (today < Math.min(o.plan.start, o.plan.early ?? o.plan.start) || today > o.plan.end) return null;
     const plan = buildPlan(o.plan);
     const status = readingStatus(o.plan, o.entries, null, today);
     if (status.state === "finished") return null;

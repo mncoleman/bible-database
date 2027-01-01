@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "@/lib/db";
 import { planGoals } from "./pace";
-import { parseConfig, type PlanConfig } from "./plan";
+import { countsFrom, parseConfig, storedConfig, type PlanConfig } from "./plan";
 import { todayIn } from "./status";
 import { loadPlans, savePlan } from "./store";
 
@@ -57,25 +57,35 @@ async function locked<T>(userId: string, work: (client: PoolClient, r: Row | nul
 const saveQueue = (client: PoolClient, userId: string, queue: PlanConfig[]) =>
   client.query("update reading_plans set queue = $2 where user_id = $1", [userId, JSON.stringify(queue)]);
 
-/** Moves on to the next plan once its start date has come. */
+/** Moves on to the next plan once its start date has come, or as soon as the
+ *  current one is over, so it can be begun early. Also opens a plan saved
+ *  before that was possible. */
 export async function startDuePlan(userId: string) {
   // Mostly nothing is due, and then there is no need for the lock.
-  const { rows } = await db.query<{ first: number; timezone: string | null }>(
-    `select (select min((q ->> 'start')::int) from jsonb_array_elements(p.queue) q) as first, s.timezone
-     from reading_plans p left join user_settings s on s.user_id = p.user_id where p.user_id = $1 and p.queue <> '[]'`,
+  const { rows } = await db.query<{ config: unknown; queue: unknown; timezone: string | null }>(
+    `select p.config, p.queue, s.timezone
+     from reading_plans p left join user_settings s on s.user_id = p.user_id where p.user_id = $1`,
     [userId]
   );
-  if (!rows[0] || rows[0].first > todayIn(rows[0].timezone)) return;
+  if (!rows[0]) return;
+  await loadPlans();
+  if (!nextStep(rows[0])) return;
   await locked(userId, async (client, r) => {
-    if (!r) return;
-    const queue = parseQueue(r.queue);
-    const today = todayIn(r.timezone);
-    // Away for a long time, several may have come and gone.
-    const due = queue.findLast((c) => c.start <= today);
-    if (!due) return;
-    await savePlan(client, userId, due, goalsFollow(r, parseConfig(r.config)));
-    await saveQueue(client, userId, queue.filter((c) => c.start > due.start));
+    const step = r && nextStep(r);
+    if (!step) return;
+    await savePlan(client, userId, step.plan, goalsFollow(r, storedConfig(r.config)));
+    if (step.queue) await saveQueue(client, userId, step.queue);
   });
+}
+
+function nextStep(r: Pick<Row, "config" | "queue" | "timezone">): { plan: PlanConfig; queue?: PlanConfig[] } | null {
+  const today = todayIn(r.timezone);
+  const now = storedConfig(r.config);
+  const queue = parseQueue(r.queue);
+  // Away for a long time, several may have come and gone.
+  const due = queue.findLast((c) => c.start <= today) ?? (now && today > now.end ? queue[0] : undefined);
+  if (due) return { plan: due, queue: queue.filter((c) => c.start > due.start) };
+  return now && today < countsFrom(now) ? { plan: now } : null;
 }
 
 /** For friends, reminders and everything else that reads plans on the server. */
@@ -98,7 +108,7 @@ export async function schedulePlan(userId: string, plan: PlanConfig): Promise<Pl
     if (!r) return { error: "Choose a plan first, then line up the next one." };
     const queue = parseQueue(r.queue);
     if (plan.start <= todayIn(r.timezone)) return { error: "Choose dates that start after today." };
-    if (parseConfig(r.config)?.start === plan.start || queue.some((c) => c.start === plan.start)) {
+    if (storedConfig(r.config)?.start === plan.start || queue.some((c) => c.start === plan.start)) {
       return { error: "Another of your plans already starts that day." };
     }
     if (queue.length >= SCHEDULED_MAX) return { error: `You can line up ${SCHEDULED_MAX} plans.` };
@@ -124,8 +134,8 @@ export async function stopPlan(userId: string): Promise<PlanConfig | null> {
       await client.query("delete from reading_plans where user_id = $1", [userId]);
       return null;
     }
-    await savePlan(client, userId, next, goalsFollow(r, parseConfig(r.config)));
+    const saved = await savePlan(client, userId, next, goalsFollow(r, storedConfig(r.config)));
     await saveQueue(client, userId, rest);
-    return next;
+    return saved;
   });
 }

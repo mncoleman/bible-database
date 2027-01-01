@@ -18,12 +18,6 @@ export function useDayGoals() {
     return {
       usual,
       on: (iso: string) => byDay.get(fromIso(iso) ?? -1) || usual,
-      /** The reading Today shows: today's, or the next one coming up. */
-      current: (today: string) => {
-        const from = fromIso(today) ?? 0;
-        const day = days.find((d) => d.d >= from);
-        return (day && dayVerses(day)) || usual;
-      },
     };
   }, [plan, usual]);
 }

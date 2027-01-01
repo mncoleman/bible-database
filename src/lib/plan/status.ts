@@ -6,8 +6,8 @@ import {
   freshConfig,
   inGroupPlan,
   readChapters,
-  parseConfig,
   planTitle,
+  storedConfig,
   toIso,
   type BuiltPlan,
   type PlanConfig,
@@ -58,7 +58,7 @@ export function readingStatus(
     (m, e) => (e.date <= now && (!m || e.date > m) ? e.date : m),
     null
   );
-  const config = parseConfig(rawConfig);
+  const config = storedConfig(rawConfig);
   if (!config) {
     const ranges = entries
       .filter((e) => !lookBack || e.date >= lookBack)
@@ -95,7 +95,7 @@ export function readingStatus(
  *  the group's own pace. */
 export function standingOf(config: PlanConfig, read: ReadonlySet<number>, today: number) {
   const plans = inGroupPlan(config) ? [config, freshConfig(cycleByKey(config.k)!)] : [config];
-  const running = plans.filter((c) => today >= c.start && today <= c.end).map((c) => compare(planFor(c), read, today));
+  const running = plans.filter((c) => today >= Math.min(c.start, c.early ?? c.start) && today <= c.end).map((c) => compare(planFor(c), read, today));
   return {
     over: plans.every((c) => today > c.end),
     behind: running.length ? Math.min(...running.map((r) => r.behind)) : 0,

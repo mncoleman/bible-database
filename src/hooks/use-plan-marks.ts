@@ -10,6 +10,7 @@ import {
   countsFrom,
   entriesFor,
   isDayRead,
+  openEarly,
   readChapters,
   toIso,
   type PlanConfig,
@@ -18,9 +19,13 @@ import {
 import { unmarkChapters } from "@/lib/plan/unmark";
 import type { LogEntry } from "@/lib/types";
 
+/** What they logged from here on is the plan's to undo. */
+const joinedOn = (c: PlanConfig) => Math.min(c.start, c.early ?? c.start);
+
 /** Plan progress for a signed-in reader. There's no separate progress record:
  *  what's read comes from the tracker's log, and marking a day writes to it. */
-export function usePlanMarks(config: PlanConfig | null, today: number | null, enabled = true) {
+export function usePlanMarks(plan: PlanConfig | null, today: number | null, enabled = true) {
+  const config = useMemo(() => plan && (today === null ? plan : openEarly(plan, today)), [plan, today]);
   const { data: entries, isLoading } = useLogEntries(enabled);
   const create = useBulkCreateLogEntries();
   const { mutateAsync: createOne } = useCreateLogEntry();
@@ -43,10 +48,6 @@ export function usePlanMarks(config: PlanConfig | null, today: number | null, en
       // A chapter still being saved has no id to delete by yet.
       if (!config || today === null || saving.current.size) return;
       const since = countsFrom(config);
-      if (today < since) {
-        toast.error("You can mark readings once the plan starts.");
-        return;
-      }
       try {
         if (!isDayRead(day, read)) {
           const list = [...day.ch, ...day.extra].filter((x) => !read.has(x));
@@ -69,7 +70,7 @@ export function usePlanMarks(config: PlanConfig | null, today: number | null, en
         const from = toIso(since);
         const touching = (entries ?? []).filter((e) => e.date >= from && covers(e));
         // Reading logged before they joined counts, but isn't this day's to undo.
-        const joined = toIso(config.start);
+        const joined = toIso(joinedOn(config));
         const mine = touching.filter(
           (e) => e.date >= joined && inside(e)
         );
@@ -103,10 +104,6 @@ export function usePlanMarks(config: PlanConfig | null, today: number | null, en
         return true;
       }
       const since = countsFrom(config);
-      if (today < since) {
-        toast.error("You can mark readings once the plan starts.");
-        return false;
-      }
       const { start, end } = chapterRange(x);
       let work: () => Promise<unknown>;
       if (!read.has(x)) {
@@ -114,7 +111,7 @@ export function usePlanMarks(config: PlanConfig | null, today: number | null, en
       } else {
         const touching = entries.filter((e) => e.date >= toIso(since) && e.start_verse_id <= end && e.end_verse_id >= start);
         // Reading logged before they joined counts, but isn't the plan's to undo.
-        const mine = touching.filter((e) => e.date >= toIso(config.start));
+        const mine = touching.filter((e) => e.date >= toIso(joinedOn(config)));
         if (!mine.length || mine.length < touching.length) {
           toast.message("This was logged before you joined the plan", {
             description: "You can change it on the Calendar page.",
@@ -174,10 +171,6 @@ export function usePlanMarks(config: PlanConfig | null, today: number | null, en
         return false;
       }
       const since = countsFrom(config);
-      if (today < since) {
-        toast.error("You can mark readings once the plan starts.");
-        return false;
-      }
       try {
         if (on.length) await create.mutateAsync(entriesFor(on, toIso(today)));
         if (!off.length) return true;
@@ -185,7 +178,7 @@ export function usePlanMarks(config: PlanConfig | null, today: number | null, en
           qc.getQueryData<LogEntry[]>(["log-entries"]) ?? [],
           off,
           toIso(since),
-          toIso(config.start)
+          toIso(joinedOn(config))
         );
         if (waiting) {
           wait();

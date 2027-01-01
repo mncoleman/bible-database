@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "crypto";
 import type { PoolClient } from "pg";
 import { db } from "@/lib/db";
 import Bible from "@/lib/bible/bible";
-import { countsFrom, parseConfig, toIso } from "@/lib/plan/plan";
+import { countsFrom, storedConfig, toIso } from "@/lib/plan/plan";
 import { readingStatus, todayIn } from "@/lib/plan/status";
 import { loadPlans } from "@/lib/plan/store";
 import { cleanText } from "@/lib/public-forms";
@@ -57,7 +57,7 @@ async function peopleById(ids: string[]): Promise<Person[]> {
   );
   keepUsernamesFresh(people.filter((p) => p.telegram).map((p) => p.id));
   const since = people.map((p) => {
-    const config = parseConfig(p.config);
+    const config = storedConfig(p.config);
     return config ? toIso(countsFrom(config)) : (p.look_back_date ?? "-infinity");
   });
   const { rows: log } = await db.query<{

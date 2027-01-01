@@ -49,7 +49,6 @@ import {
   bookName,
   buildPlan,
   count,
-  countsFrom,
   currentCycle,
   cycleByKey,
   dateOf,
@@ -62,6 +61,8 @@ import {
   fromHash,
   inGroupPlan,
   isCustomized,
+  officialStart,
+  samePlan,
   isDayRead,
   minutesText,
   nextCycle,
@@ -194,13 +195,13 @@ function Builder({
   });
   const [draft, setDraft] = useState<PlanConfig | null>(() => {
     if (!me) return null;
-    if (shared) return same(shared, saved) ? null : shared;
+    if (shared) return samePlan(shared, saved) ? null : shared;
     return saved ? null : local.cur ? local.plans[local.cur].cfg : null;
   });
   /** The plan as it was when the page opened, to go back to. */
   const [original] = useState(saved);
   // A plan from a link isn't theirs until they switch to it.
-  const [linked, setLinked] = useState(!!shared && !same(shared, saved));
+  const [linked, setLinked] = useState(!!shared && !samePlan(shared, saved));
   const [focus, setFocus] = useState<number | null>(null);
   const [view, setView] = useState<"list" | "calendar">("list");
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -241,8 +242,8 @@ function Builder({
     if (me) {
       // Until the log is here, a catch-up can't be worked out again.
       const saves = !!saved && !linked && !marks.isLoading && buildPlan(next).days.length > 0;
-      setDraft(saves || same(next, saved) ? null : next);
-      if (saves && !same(next, saved)) autoSave(saved, next);
+      setDraft(saves || samePlan(next, saved) ? null : next);
+      if (saves && !samePlan(next, saved)) autoSave(saved, next);
       return;
     }
     keepPlan(next, false);
@@ -254,7 +255,7 @@ function Builder({
   const edit = (patch: Partial<PlanConfig>) => {
     const next = { ...cfg, rb: null, ...patch };
     // Part way through, only what's still unread is laid out again.
-    const started = today > countsFrom(next) && read.size > 0 && !("rb" in patch);
+    const started = today > officialStart(next) && read.size > 0 && !("rb" in patch);
     change((started && rebalance(next, read, today)) || next);
   };
   const choose = (key: string) => {
@@ -287,7 +288,7 @@ function Builder({
       await save.mutateAsync({ config, setGoal: goal });
       // Bring along anything ticked off on this device before signing in.
       const done = local.plans[config.k]?.done.filter((x) => !read.has(x)) ?? [];
-      if (done.length && today >= config.start) {
+      if (done.length) {
         await createEntries.mutateAsync(entriesFor(done, toIso(today)));
       }
       if (local.plans[config.k]) {

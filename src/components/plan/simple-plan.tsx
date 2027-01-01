@@ -26,7 +26,6 @@ import {
   WEEKDAYS,
   WORDS_PER_MINUTE,
   count,
-  countsFrom,
   currentCycle,
   cycleByKey,
   cycleToJoin,
@@ -41,7 +40,10 @@ import {
   minutesText,
   nextCycle,
   planTitle,
+  officialStart,
+  planId,
   readChapters,
+  samePlan,
   readingStyle,
   rebalance,
   shortDate,
@@ -105,8 +107,8 @@ export function SimplePlan() {
   const store = (next: PlanConfig, message = "Plan saved") => {
     // Part way through, only what's still unread is laid out again.
     // Read since that plan's own start, which may be earlier than the current one's.
-    const read = readChapters(next, entries);
-    const started = !next.rb && today > countsFrom(next) && read.size > 0;
+    const read = readChapters(cfg && planId(cfg) === planId(next) ? { ...next, early: cfg.early } : next, entries);
+    const started = !next.rb && today > officialStart(next) && read.size > 0;
     save.mutate(
       { config: (started && rebalance(next, read, today)) || next, setGoal: true },
       {
@@ -149,7 +151,7 @@ export function SimplePlan() {
 
   // A plain link to the plan they are already in opens their own version.
   const theirs = !!shared && !!cfg && shared.k === cfg.k && inGroupPlan(cfg) && !isCustomized(shared);
-  const sharedSheet = shared && !theirs && !same(shared, cfg) && (
+  const sharedSheet = shared && !theirs && !samePlan(shared, cfg) && (
     <Sheet open onClose={() => setShared(null)} title={planTitle(shared)} note={`${shortDate(shared.start, true)} to ${shortDate(shared.end, true)}`}>
       <BigButton disabled={save.isPending} onClick={() => change(shared)}>{cfg ? "Choose this plan" : "Follow this plan"}</BigButton>
     </Sheet>
@@ -166,7 +168,7 @@ export function SimplePlan() {
 
   const built = r.built!;
   const upcoming = built.days.filter((d) => d.d >= today).slice(0, 7);
-  const done = r.waiting ? 0 : built.all.filter((x) => r.read.has(x)).length;
+  const done = built.all.filter((x) => r.read.has(x)).length;
   const percent = (done / Math.max(1, built.all.length)) * 100;
   const set = BOOK_SETS.find(([, b]) => same(b, cfg.books));
   const lastEnd = Math.max(today, cfg.end, ...queue.map((c) => c.end));
@@ -178,7 +180,7 @@ export function SimplePlan() {
         <div>
           <h2 className="text-2xl font-bold tracking-tight">{planTitle(cfg).replace(/ \(.*/, "")}</h2>
           <p className="mt-1 text-muted-foreground">About {count(versesADay(cfg), "verse")} a day</p>
-          <p className="text-muted-foreground">{r.waiting ? `${shortDate(cfg.start)} to ${shortDate(cfg.end, true)}` : `Ends ${shortDate(cfg.end, true)}`}</p>
+          <p className="text-muted-foreground">{r.early ? `${shortDate(cfg.start)} to ${shortDate(cfg.end, true)}` : `Ends ${shortDate(cfg.end, true)}`}</p>
         </div>
         <Bar percent={percent} label="Plan progress" />
         <p className="text-sm text-muted-foreground">{Math.floor(percent)}% read</p>

@@ -24,7 +24,6 @@ import {
   CHAPTERS,
   count,
   dayRuns,
-  dayText,
   minutesText,
   runText,
   shortDate,
@@ -62,7 +61,7 @@ function SimpleHome() {
           </div>
           <div className="h-96 animate-pulse rounded-xl bg-skeleton" />
         </div>
-      ) : !r.plan || r.over || r.waiting || !r.day ? (
+      ) : !r.plan || r.over || !r.day ? (
         <NoPlan r={r} />
       ) : (
         <Reading r={r} day={r.day} />
@@ -186,17 +185,11 @@ function NoPlan({ r }: { r: R }) {
     <>
       <Hero
         r={r}
-        source={r.waiting}
-        over={r.waiting && r.day ? dayText(r.day) : undefined}
-        title={r.waiting ? `Your plan starts ${shortDate(r.plan!.start)}` : r.over && queue[0] ? `Your next plan starts ${shortDate(queue[0].start)}` : r.over ? "You finished your plan dates" : "What would you like to read?"}
+        title={r.over && queue[0] ? `Your next plan starts ${shortDate(queue[0].start)}` : r.over ? "You finished your plan dates" : "What would you like to read?"}
       >
-        {r.waiting && next >= 0 ? (
-          <ChapterLink url={url(next)} className={bigButton}>Read {runText({ a: next, z: next })}</ChapterLink>
-        ) : (
-          <Link href="/plan" className={bigButton}>{r.waiting || (r.over && queue[0]) ? "See your plan" : "Choose a plan"}</Link>
-        )}
+        <Link href="/plan" className={bigButton}>{r.over && queue[0] ? "See your plan" : "Choose a plan"}</Link>
       </Hero>
-      {!r.waiting && next >= 0 && (
+      {next >= 0 && (
         <List>
           <Row label={`Just read ${runText({ a: next, z: next })}`} href={url(next)} external={!url(next).startsWith("/")} />
         </List>

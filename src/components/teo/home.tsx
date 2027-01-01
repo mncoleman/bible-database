@@ -30,7 +30,7 @@ import { useUserSettings } from "@/hooks/use-user-settings";
 import Bible from "@/lib/bible/bible";
 import { getPickUpWhereYouLeftOff } from "@/lib/bible/recommendations";
 import { dashboardBlocks, parseDashboard, type CardId } from "@/lib/dashboard";
-import { paceFor } from "@/lib/plan/pace";
+import { dayVerses, paceFor } from "@/lib/plan/pace";
 import { CHAPTERS, count, fromIso, minutesText, planTitle, shortDate, toIso } from "@/lib/plan/plan";
 import type { LogEntry } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -189,15 +189,13 @@ function GoalMeter({ r, entries, counts }: { r: R; entries: LogEntry[]; counts: 
   const goals = useDayGoals();
   const date = toIso(r.today!);
   const done = Bible.countUniqueRangeVerses(rangesOf(entries.filter((e) => e.date === date)));
-  return <Meter name="Daily" done={done} of={goals.current(date)} counts={counts} />;
+  return <Meter name="Daily" done={done} of={(r.day && dayVerses(r.day)) || goals.usual} counts={counts} />;
 }
 
 function CompletionMeter({ entries, from, counts }: { entries: LogEntry[]; from: string | null; counts: boolean }) {
   const done = useMemo(() => Bible.countUniqueRangeVerses(rangesOf(entries.filter((e) => !from || e.date >= from))), [entries, from]);
   return <Meter name="Bible" done={done} of={Bible.getTotalVerseCount()} counts={counts} />;
 }
-
-const NONE: ReadonlySet<number> = new Set();
 
 /** The day's chapters: tap one to open it, hold or swipe to mark it. */
 function Reading({ r }: { r: R }) {
@@ -215,33 +213,6 @@ function Reading({ r }: { r: R }) {
     );
   }
   const day = r.day;
-  // Before the plan starts, its first day is already here to look at and open.
-  if (r.waiting) {
-    const wait = day.d - r.today!;
-    const chapters = [...new Set([...day.ch, ...day.extra])];
-    return (
-      <div className="space-y-5 p-6">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight">{longDate(day.d)}</h2>
-          <p className="text-muted-foreground">
-            {wait === 1 ? "Starts tomorrow" : `Starts in ${count(wait, "day")}`}
-            {day.words > 0 && ` · ${minutesText(day.words) || "under a minute"}`}
-          </p>
-        </div>
-        <DayChapters
-          day={day}
-          read={NONE}
-          chapterUrl={url}
-          onToggleChapter={() => {
-            toast.message("You can mark readings once the plan starts.", { id: "not-yet" });
-            return false;
-          }}
-          holds
-        />
-        {chapters.length > 0 && <ChapterLink url={url(chapters[0])} className={bigButton}>Start reading</ChapterLink>}
-      </div>
-    );
-  }
   const first = r.chapters.find((x) => !r.read.has(x));
   const started = r.chapters.some((x) => r.read.has(x));
   const left = r.chapters.filter((x) => !r.read.has(x)).reduce((n, x) => n + CHAPTERS[x].w, 0);
@@ -292,7 +263,7 @@ function Reading({ r }: { r: R }) {
 }
 
 const statusOf = (r: R, entries: LogEntry[]) =>
-  r.plan && !r.waiting && !r.over ? paceFor({ plan: r.plan, entries, start: null, end: null, dailyGoal: 0, today: toIso(r.today!) }) : null;
+  r.plan && !r.over ? paceFor({ plan: r.plan, entries, start: null, end: null, dailyGoal: 0, today: toIso(r.today!) }) : null;
 
 function Status({ r, entries }: { r: R; entries: LogEntry[] }) {
   const pace = useMemo(() => statusOf(r, entries), [r, entries]);

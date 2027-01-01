@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { useProbablySignedIn } from "@/hooks/use-me";
 import type { UserSettings } from "@/lib/types";
 import { planGoals } from "@/lib/plan/pace";
-import { planId, type PlanConfig } from "@/lib/plan/plan";
+import { planId, samePlan, type PlanConfig } from "@/lib/plan/plan";
 
 const KEY = ["reading-plan"];
 const QUEUE = ["plan-schedule"];
@@ -72,7 +72,9 @@ function send(qc: QueryClient, before: PlanConfig, next: PlanConfig, undoable: b
   queue = queue.then(async () => {
     const setGoal = goalsFollow(qc, before);
     try {
-      await api("/api/plan", { method: "PUT", body: JSON.stringify({ config: next, setGoal, was: planId(before) }), keepalive: true });
+      const { config } = await api<{ config: PlanConfig }>("/api/plan", { method: "PUT", body: JSON.stringify({ config: next, setGoal, was: planId(before) }), keepalive: true });
+      // As saved, unless it has been changed again since.
+      if (!round && samePlan(qc.getQueryData<PlanConfig | null>(KEY), next)) qc.setQueryData(KEY, config);
       if (setGoal) await qc.invalidateQueries({ queryKey: ["user-settings"] });
       toast.success(undoable ? "Plan saved" : "Change undone", {
         id: "plan-saved",
@@ -92,7 +94,7 @@ function flush(qc: QueryClient) {
   if (!r) return;
   clearTimeout(r.timer);
   round = null;
-  if (JSON.stringify(r.before) !== JSON.stringify(r.next)) send(qc, r.before, r.next, true);
+  if (!samePlan(r.before, r.next)) send(qc, r.before, r.next, true);
 }
 
 /** Sends what's waiting. Anything else that writes the plan waits for this, or

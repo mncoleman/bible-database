@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth/server";
-import { buildPlan, parseConfig, planId } from "@/lib/plan/plan";
+import { buildPlan, parseConfig, planId, storedConfig, type PlanConfig } from "@/lib/plan/plan";
 import { parseQueue, startDuePlan, stopPlan } from "@/lib/plan/schedule";
 import { loadPlans, savePlan } from "@/lib/plan/store";
 
@@ -17,7 +17,7 @@ export async function GET() {
   await startDuePlan(user.id).catch((e) => console.error("[plan schedule]", e instanceof Error ? e.message : e));
   await loadPlans();
   const { rows } = await db.query("select config from reading_plans where user_id = $1", [user.id]);
-  return NextResponse.json({ config: parseConfig(rows[0]?.config) });
+  return NextResponse.json({ config: storedConfig(rows[0]?.config) });
 }
 
 export async function PUT(request: Request) {
@@ -36,6 +36,7 @@ export async function PUT(request: Request) {
   if (!plan.days.length) {
     return NextResponse.json({ error: "That plan has no reading days." }, { status: 400 });
   }
+  let saved: PlanConfig;
   const client = await db.connect();
   try {
     await client.query("begin");
@@ -45,7 +46,7 @@ export async function PUT(request: Request) {
       await client.query("rollback");
       return NextResponse.json({ error: "Your plan changed since this page opened. Here it is now." }, { status: 409 });
     }
-    await savePlan(client, user.id, config, body?.setGoal === true);
+    saved = await savePlan(client, user.id, config, body?.setGoal === true);
     // One lined up for before this plan would end it before it began.
     const queue = parseQueue(rows[0]?.queue);
     const after = queue.filter((c) => c.start > config.start);
@@ -58,7 +59,7 @@ export async function PUT(request: Request) {
   } finally {
     client.release();
   }
-  return NextResponse.json({ config });
+  return NextResponse.json({ config: saved });
 }
 
 export async function DELETE() {

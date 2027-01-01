@@ -31,6 +31,9 @@ export type PlanConfig = {
   /** Set after catching up: reschedule from this day, leaving out these
    *  chapters (inclusive index ranges, to keep the saved row tiny). */
   rb: { from: number; base: [number, number][] } | null;
+  /** Reading from this day counts, when it began before the plan's own dates.
+   *  Only the server sets it (savePlan), so parseConfig() leaves it out. */
+  early?: number;
 };
 
 export type PlanDay = {
@@ -243,7 +246,11 @@ export const defaultConfig = (today: number): PlanConfig =>
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export const isCustomized = (c: PlanConfig) =>
-  !same({ ...c, rb: null }, freshConfig(cycleByKey(c.k)!));
+  !same({ ...c, rb: null, early: undefined }, freshConfig(cycleByKey(c.k)!));
+
+/** The same choices, whenever reading began. */
+export const samePlan = (a: PlanConfig | null | undefined, b: PlanConfig | null | undefined) =>
+  same(a && { ...a, early: undefined }, b && { ...b, early: undefined });
 
 /** Whether this is still the group's plan. The goal is the whole Bible within
  *  the group's dates; the order, the days and finishing early are up to each
@@ -253,9 +260,25 @@ export function inGroupPlan(c: PlanConfig): boolean {
   return c.books.length === ALL_BOOKS.length && c.start >= g.start && c.end <= g.end;
 }
 
-/** Reading counts from here. Joining the group's plan late still counts what
+/** When the plan itself begins. Joining the group's plan late still counts what
  *  was read since the group began. */
-export const countsFrom = (c: PlanConfig) => (inGroupPlan(c) ? cycleByKey(c.k)!.start : c.start);
+export const officialStart = (c: PlanConfig) => (inGroupPlan(c) ? cycleByKey(c.k)!.start : c.start);
+
+/** Reading counts from here: the plan's start, or sooner for an early one. */
+export const countsFrom = (c: PlanConfig) => Math.min(officialStart(c), c.early ?? Infinity);
+
+/** A plan that hasn't begun can be read from today on. */
+export const openEarly = (c: PlanConfig, today: number): PlanConfig =>
+  today < countsFrom(c) ? { ...c, early: today } : c;
+
+/** What `next` should be saved as, taking over from `was`. */
+export function keepEarly(next: PlanConfig, was: PlanConfig | null, today: number): PlanConfig {
+  const plain = { ...next, early: undefined };
+  // Changing a plan, or swapping one that hadn't begun, keeps what was read.
+  const keeps = !!was && (planId(was) === planId(next) || today < officialStart(was));
+  const early = keeps ? was.early : undefined;
+  return early !== undefined && early < officialStart(plain) ? { ...plain, early } : openEarly(plain, today);
+}
 
 const BOOK_SET_NAMES: [string, number[]][] = [
   ["whole Bible", ALL_BOOKS],
@@ -321,6 +344,13 @@ export function parseConfig(v: unknown): PlanConfig | null {
     proverb: o.proverb === true,
     rb,
   };
+}
+
+/** A plan from reading_plans.config, with the day it was begun early. */
+export function storedConfig(v: unknown): PlanConfig | null {
+  const c = parseConfig(v);
+  const early = (v as { early?: unknown } | null)?.early;
+  return c && Number.isInteger(early) && (early as number) < officialStart(c) ? { ...c, early: early as number } : c;
 }
 
 export function toRanges(list: number[]): [number, number][] {
