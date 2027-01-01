@@ -190,7 +190,7 @@ The profile picture opens Settings (`account-link.tsx`): in the top right corner
 
 ## Workflows
 
-`src/instrumentation.ts` starts a 30-second scheduler in the app process (`src/lib/workflows/`), managed at `/settings/workflows`: the monthly challenge poll and the Advent readings. Chat ids and readings live in the `workflows` table because this repo is public. The unique `(workflow_key, slot)` in `workflow_runs` is what prevents a double post; a failed post is reported to the admin and not retried.
+`src/instrumentation.ts` starts a 30-second scheduler in the app process (`src/lib/workflows/`), managed at `/settings/workflows`: the monthly challenge poll and the Advent readings. Chat ids and readings live in the `workflows` table because this repo is public. The unique `(workflow_key, slot)` in `workflow_runs` is what prevents a double post. A post is only retried (for 10 minutes) when it certainly never went out (`NotSent`: the harmless `getMe` before it failed, or the connection was never made). Any other failure is final and reported to the owner through Bible Bot and on their devices.
 
 ## Data API
 

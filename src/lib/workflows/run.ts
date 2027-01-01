@@ -1,10 +1,13 @@
 import { randomUUID } from "crypto";
+import { ADMIN_EMAIL } from "@/lib/admin";
 import { db } from "@/lib/db";
 import { dateOf, fromIso, toIso } from "@/lib/plan/plan";
 import { startDuePlans } from "@/lib/plan/schedule";
 import { loadPlans } from "@/lib/plan/store";
+import { push } from "@/lib/push";
 import { sendReminders } from "@/lib/reminders";
 import {
+  NotSent,
   botCall,
   escapeHtml,
   notifyAdmin,
@@ -25,6 +28,9 @@ type Outcome = { status: "ok" | "skipped"; detail: string };
 
 /** How late a post may still go out, e.g. after a restart. */
 const GRACE_MINUTES = 180;
+
+/** How long a scheduled post keeps trying when Telegram can't be reached. */
+const RETRY_MINUTES = 10;
 
 export const WORKFLOW_NAMES: Record<WorkflowKey, string> = {
   "challenge-poll": "Monthly challenge poll",
@@ -94,12 +100,14 @@ async function runAdvent(row: Row, test: boolean, now: Date): Promise<Outcome> {
 }
 
 /** Claims the slot, runs the workflow and records what happened. Returns null
- *  if the slot was already taken. */
+ *  if the slot was already taken. With `retry`, a post that never reached
+ *  Telegram gives the slot back, and the next tick of either copy tries again. */
 async function execute(
   row: Row,
   slot: string,
   test: boolean,
-  now: Date
+  now: Date,
+  retry = false
 ): Promise<WorkflowResult | null> {
   const { rows } = await db.query<{ id: string }>(
     `insert into workflow_runs (workflow_key, slot) values ($1, $2)
@@ -109,9 +117,20 @@ async function execute(
   if (!rows[0]) return null;
   let result: WorkflowResult;
   try {
+    // A harmless call first: whatever goes wrong with it, nothing was posted.
+    if (retry) {
+      await botCall("getMe", {}).catch((e: Error) => {
+        throw new NotSent(e.message);
+      });
+    }
     result = await (row.key === "challenge-poll" ? runPoll : runAdvent)(row, test, now);
   } catch (e) {
     result = { status: "failed", detail: e instanceof Error ? e.message : String(e) };
+    if (retry && e instanceof NotSent) {
+      await db.query("delete from workflow_runs where id = $1", [rows[0].id]);
+      console.warn(`[workflow] ${row.key} ${slot}: ${result.detail}, trying again`);
+      return null;
+    }
   }
   await db.query("update workflow_runs set status = $2, detail = $3 where id = $1", [
     rows[0].id,
@@ -140,20 +159,55 @@ export async function runManually(key: WorkflowKey, test: boolean): Promise<Work
 export function dueSlot(
   row: Pick<Row, "key" | "enabled_at" | "config">,
   now = new Date(),
-  late = false
+  late = false,
+  within = GRACE_MINUTES
 ): string | null {
   const c =
     row.key === "challenge-poll" ? parsePollConfig(row.config) : parseAdventConfig(row.config);
   const { day, minutes } = zonedNow(c.timezone, now);
   const [h, m] = c.time.split(":").map(Number);
   const minutesLate = minutes - (h * 60 + m);
-  if (minutesLate < 0 || minutesLate > GRACE_MINUTES !== late) return null;
+  if (minutesLate < 0 || minutesLate > within !== late) return null;
   // Turning a workflow on after its time has passed waits for the next one.
   const dueAt = now.getTime() - minutesLate * 60_000;
   if (!row.enabled_at || dueAt < row.enabled_at.getTime() - 60_000) return null;
   if (row.key === "challenge-poll" && dateOf(day).d !== 1) return null;
   if (row.key === "advent-readings" && adventMessage(parseAdventConfig(c), day).text === null) return null;
   return toIso(day);
+}
+
+/** Tells the owner a post needs a look: on their devices, and through Bible Bot,
+ *  which keeps trying because Telegram may be what's down. */
+async function alertOwner(key: WorkflowKey, what: string, detail: string) {
+  const name = WORKFLOW_NAMES[key];
+  const toDevices = async () => {
+    const { rows } = await db.query<{ id: string }>("select id from users where lower(email) = lower($1)", [ADMIN_EMAIL]);
+    if (rows[0]) await push(rows[0].id, `${name} ${what}. ${detail}`, "/settings/workflows");
+  };
+  const toTelegram = async () => {
+    for (let left = 20; ; left--) {
+      try {
+        return await notifyAdmin(`<b>${name}</b> ${what}\n\n${escapeHtml(detail)}`);
+      } catch (e) {
+        if (!left) throw e;
+        await new Promise((r) => setTimeout(r, 30_000));
+      }
+    }
+  };
+  const failed = (e: unknown) => console.error("[workflow] alert failed", e instanceof Error ? e.message : e);
+  void toTelegram().catch(failed);
+  await toDevices().catch(failed);
+}
+
+/** A copy that stopped halfway through a post can't report it, so this does. */
+async function reportUnfinished() {
+  const { rows } = await db.query<{ workflow_key: WorkflowKey; detail: string }>(
+    `update workflow_runs set status = 'failed',
+       detail = 'The app stopped while sending it, so it may or may not have gone out. Check the group before posting again.'
+     where status = 'running' and started_at < now() - interval '5 minutes'
+     returning workflow_key, detail`
+  );
+  for (const r of rows) await alertOwner(r.workflow_key, "may not have gone out", r.detail);
 }
 
 /** Says so once when an enabled workflow won't post: its time was missed, or
@@ -179,25 +233,22 @@ async function reportSilence(row: Row, now: Date) {
     [row.key, slot, detail]
   );
   if (!rows[0]) return;
-  await notifyAdmin(`<b>${WORKFLOW_NAMES[row.key]}</b> didn't go out\n\n${escapeHtml(detail)}`).catch((e) =>
-    console.error("[workflow] alert failed", e.message)
-  );
+  await alertOwner(row.key, "didn't go out", detail);
 }
 
 export async function tick(now = new Date()): Promise<void> {
   await startDuePlans().catch((e) => console.error("[plan schedule]", e instanceof Error ? e.message : e));
+  await reportUnfinished();
   const { rows } = await db.query<Row>("select * from workflows where enabled");
   for (const row of rows) {
     await reportSilence(row, now);
     const slot = dueSlot(row, now);
     if (!slot) continue;
-    const result = await execute(row, slot, false, now);
+    const result = await execute(row, slot, false, now, !!dueSlot(row, now, false, RETRY_MINUTES));
     if (!result) continue;
     console.log(`[workflow] ${row.key} ${slot}: ${result.status} ${result.detail}`);
     if (result.status === "failed" || result.detail.includes("problem")) {
-      await notifyAdmin(
-        `<b>${WORKFLOW_NAMES[row.key]}</b> ${result.status === "failed" ? "didn't go out" : "needs a look"}\n\n${escapeHtml(result.detail)}`
-      ).catch((e) => console.error("[workflow] alert failed", e.message));
+      await alertOwner(row.key, result.status === "failed" ? "didn't go out" : "needs a look", result.detail);
     }
   }
 }

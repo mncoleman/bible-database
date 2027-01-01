@@ -4,6 +4,23 @@ import "server-only";
 // is a different bot from TELEGRAM_BOT_TOKEN, which only handles sign-in.
 export type TelegramMessage = { message_id: number; chat: { id: number } };
 
+/** Nothing can have been posted, so trying again can't post twice. */
+export class NotSent extends Error {}
+
+type NetError = { code?: string; name?: string; syscall?: string; message?: string; errors?: NetError[] };
+
+/** Whether fetch failed before the request could leave. Anything unclear, such
+ *  as no answer in time, counts as sent. */
+function neverLeft(e: NetError): boolean {
+  if (e.errors?.length) return e.errors.every(neverLeft);
+  return (
+    e.syscall === "connect" ||
+    e.syscall === "getaddrinfo" ||
+    e.code === "UND_ERR_CONNECT_TIMEOUT" ||
+    !!e.message?.startsWith("Client network socket disconnected before secure TLS connection")
+  );
+}
+
 export async function botCall<T = unknown>(
   method: string,
   body: Record<string, unknown>
@@ -18,9 +35,13 @@ export async function botCall<T = unknown>(
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(15000),
     });
-  } catch {
+  } catch (e) {
     // Never rethrow the original: its message can contain the URL and token.
-    throw new Error(`Telegram did not answer (${method})`);
+    const cause = ((e as { cause?: NetError }).cause ?? e) as NetError;
+    const why = `${method}, ${cause.code ?? cause.errors?.[0]?.code ?? cause.name ?? "unknown"}`;
+    throw neverLeft(cause)
+      ? new NotSent(`Could not connect to Telegram (${why})`)
+      : new Error(`Telegram did not answer (${why})`);
   }
   const json = (await res.json().catch(() => null)) as
     | { ok: boolean; result?: T; description?: string }
